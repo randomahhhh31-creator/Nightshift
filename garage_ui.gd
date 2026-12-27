@@ -55,7 +55,9 @@ func garage(g):
 	button(g,Rect2(1031,25,222,87),"SETTINGS","settings",BASE,22)
 	var y=586
 	block(g,Rect2(550,520,704,55),Color(.036,.047,.119,.91))
-	g.label("TWO PLAYER    /    PC + ANDROID",575,556,20,g.ICE,true)
+	if not g.social.board.offer:
+		block(g,Rect2(550,470,704,42),Color(.036,.047,.119,.88))
+		g.label("Visible   /   Name and lap times shared   ·   Tap below to hide" if g.social.board.enabled else "Hidden   /   Tap below to appear online",571,498,17,LIGHT,true)
 	g.label("LAN",1198,556,19,LIGHT,true,1)
 	buttons.append([Rect2(1134,490,120,91),KEY_U])
 	button(g,Rect2(550,y,346,107),"HOST ROOM","host",g.ICE,27)
@@ -109,6 +111,7 @@ func room(g):
 				grouped+=l.code[j]
 			g.label(grouped,640,329,41,LIGHT,true,1)
 			if l.server:
+				if g.social.board.target: g.label("Inviting "+g.social.board.target.nick,640,390,18,g.ICE,true,1)
 				button(g,Rect2(358,408,564,111),"COPIED" if Time.get_ticks_msec()<copied_until else "COPY ROOM CODE",KEY_C,g.Y,28)
 				if l.peer: button(g,Rect2(358,541,564,92),"CHANGE NETWORK   /   "+l.addresses[l.selected],KEY_TAB,BUTTON,21)
 	else:

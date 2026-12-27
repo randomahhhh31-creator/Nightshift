@@ -3,6 +3,7 @@ extends RefCounted
 # time from input acknowledgements: held inputs are sent less frequently.
 const DT=1./60.
 const MAX_REPLAY=12
+var correction=0.
 var last_stamp=-1.
 var history=[]
 var errors=[]
@@ -29,11 +30,18 @@ func before_snapshot(sim):
 func reconcile(sim,stamp,final):
 	# Correct the whole pack to the same tick, even when packets arrive
 	# together. Bound catch-up work on slow phones and during relay stalls.
-	var steps=clampi(roundi((sim.clock-stamp)/DT),0,mini(history.size(),MAX_REPLAY))
+	var age=clampf(sim.clock-stamp,0.,.35)
+	var steps=clampi(roundi(age/DT),0,mini(history.size(),MAX_REPLAY))
+	correction=0.
 	last_stamp=stamp
 	since_packet=0.
 	sim.clock=stamp
 	if final: return
+	var lead=maxf(0.,age-steps*DT)
+	if lead>0.:
+		for c in sim.cars:
+			if not c.place: shift(sim,c,clampf(c.x+c.lateral*lead,-7.3,7.3),c.d+c.v*lead)
+		sim.clock+=lead
 	for i in range(history.size()-steps,history.size()):
 		advance(sim,history[i],false)
 	for c in sim.cars:
@@ -42,7 +50,8 @@ func reconcile(sim,stamp,final):
 		errors[c.id]=Vector2.ZERO
 		yaw_errors[c.id]=0.
 		# Explicit recovery and major resyncs must not sweep across the grid.
-		if c.place or delta.length()>16.: continue
+		correction=maxf(correction,delta.length())
+		if c.place or delta.length()>80.: continue
 		errors[c.id]=delta
 		shift(sim,c,old.x,old.y)
 		yaw_errors[c.id]=wrapf(old.z-sim.heading(c),-PI,PI)
@@ -58,7 +67,6 @@ func tick(sim,keys):
 	history.append(keys)
 	if history.size()>MAX_REPLAY: history.pop_front()
 	since_packet+=DT
-	if since_packet>.4: return
 	advance(sim,keys,true)
 
 func advance(sim,keys,correct):
@@ -71,7 +79,7 @@ func advance(sim,keys,correct):
 		for i in 3: sim.chassis.step(p,sim.road,DT/3.,keys)
 	for c in sim.cars:
 		if c.place: continue
-		if c!=p:
+		if c!=p and (not correct or since_packet<1.5):
 			# Humans follow the curve radius. Bot speed includes lateral travel.
 			if c.motor:
 				c.d+=DT*c.v/maxf(.65,1.-sim.road.bend(c.d)*c.x)
@@ -83,7 +91,8 @@ func advance(sim,keys,correct):
 		if correct:
 			var step=errors[c.id]*(1.-exp(-DT*11.))
 			step.x=clampf(step.x,-.12,.12)
-			step.y=clampf(step.y,-.32,.32)
+			var limit=clampf(absf(errors[c.id].y)*.045,.32,.82)
+			step.y=clampf(step.y,-limit,limit)
 			shift(sim,c,clampf(c.x+step.x,-7.3,7.3),c.d+step.y)
 			errors[c.id]-=step
 			yaw_errors[c.id]*=exp(-DT*16.)

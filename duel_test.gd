@@ -18,6 +18,7 @@ func run():
 	root.add_child(game)
 	var link=game.link
 	var host=OS.get_cmdline_user_args().has("host")
+	link.test_loopback=OS.get_cmdline_user_args().has("localudp")
 	link.panel=true
 	link.username="Atlas" if host else "Echo"
 	var online=OS.get_cmdline_user_args().has("online")
@@ -73,7 +74,15 @@ func run():
 				print("ROOM FAILED ",link.names,link.messages,game.sim.cars.size())
 				quit(1)
 				return
+			print("ROUTE ",link.stats.summary()," ",link.stats.diagnosis)
+			if link.test_loopback and not link.relay.direct.ready:
+				print("DIRECT FAILED ",link.relay.direct.remote!=""," ",link.relay.direct.last_seq," ",link.relay.direct.seq)
+				quit(1)
+				return
 			print("ROOM PASS ",link.names," 12 AI ",game.sim.cars[3].v," chat ",link.messages)
+			if online and OS.get_cmdline_user_args().has("fallback"):
+				link.relay.direct.close()
+				link.relay.direct.ready=false
 			second=true
 			driven=false
 			damaged=false
@@ -103,6 +112,7 @@ func run():
 				print("SYNC FAILED ", game.sim.player.place," ",game.sim.player.v," ",game.sim.cars[0].wear)
 				quit(1)
 				return
+			print("REMATCH ROUTE ",link.stats.summary())
 			print("DUEL PASS touch=",game.touch.enabled," host=",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
 			assert(game.sim.player.place>0 and game.sim.cars[0].wear.length()>.1)
 			if host:

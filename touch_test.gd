@@ -13,6 +13,7 @@ func tap(x,y):
 func run():
 	g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
+	g.link.username="Apex"
 	await RenderingServer.frame_post_draw
 	assert(g.touch.enabled)
 	g.touch.path="user://test-only-layout.cfg"

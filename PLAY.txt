@@ -5,6 +5,15 @@ Android players can install and update the game through NightshiftLauncher.apk.
 In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
+ONLINE
+Open Global Leaderboard, select a circuit and invite an available player.
+Accept from the garage to skip typing a code. Visible players share names
+and best laps publicly. Tap Visible to hide. Direct P2P shares your
+public IP with the other player. Only accept invites you trust.
+
+The HUD shows route, round trip time and estimated probe loss.
+Use Room > Copy Network Report during a race to copy recent local samples.
+
 HEAD TO HEAD
 Choose your car in the garage. Tap Username to change your display name.
 You can also rename yourself in the lobby or through Room during a race.

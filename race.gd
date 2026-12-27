@@ -208,7 +208,7 @@ func _notification(what):
 		touch.clear()
 		if mode=="race" and not link.active: mode="paused"
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
+		if social.board.shown or front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
 		elif mode in ["paused","race"]: touch.key(self,KEY_P)
 		elif mode!="menu": menu()
 		else: get_tree().quit()
@@ -376,6 +376,7 @@ func position_cars(dt):
 	if mode=="race": sound.wind.volume_db+=gravity*5.
 func _process(dt):
 	if demo: return
+	social.board.tick()
 	time+=dt
 	if mode!="race": rush.hide()
 	if mode=="menu":

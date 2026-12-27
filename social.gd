@@ -1,15 +1,18 @@
 extends RefCounted
 var g
 var room
+var board=preload("res://paddock.gd").new()
 var field=LineEdit.new()
 var profile_path="user://touring.cfg"
 var naming=false
 var options=false
 var actions=[]
 var scroll=0
+var copied_until=0
 func attach(game):
 	g=game
 	room=g.link
+	board.attach(game)
 	room.username=room.clean(g.store.get_value("profile","name","Driver"),12)
 	g.ui.add_child(field)
 	field.position=Vector2(62,110)
@@ -57,6 +60,9 @@ func event(e):
 		else: return true
 		g.get_viewport().set_input_as_handled()
 		return true
+	if pressed and board.shown:
+		if e.keycode==KEY_ESCAPE: board.browse()
+		return true
 	if pressed and room.active:
 		match e.keycode:
 			KEY_Y: open()
@@ -77,7 +83,7 @@ func event(e):
 				actions.clear()
 				command.call()
 				return true
-	return blocked() or (room.active and g.mode in ["menu","finish"])
+	return board.shown or blocked() or (room.active and g.mode in ["menu","finish"])
 func btn(x,y,w,h,title,fn,col=Color("272c4a"),size=21):
 	var box=Rect2(x,y,w,h)
 	g.front.block(g,box,col,12)
@@ -174,10 +180,14 @@ func draw():
 		return
 	if not room.active:
 		if g.mode=="menu" and not room.panel and not g.front.settings:
-			btn(800,124,454,74,"USERNAME    /    "+fit(room.username,238,22),open.bind(true))
+			if not board.shown: btn(800,124,454,74,"USERNAME    /    "+fit(room.username,238,22),open.bind(true))
+			board.draw(self)
 		return
 	if g.mode in ["menu","finish"]:
 		lobby()
+		g.label(room.stats.summary(),42,94,16,g.SMOKE,true)
+		if room.stats.recent:
+			btn(327,71,230,30,"COPIED" if Time.get_ticks_msec()<copied_until else "COPY NET REPORT",copy_report,g.front.BUTTON,15)
 		return
 	if options:
 		g.rect(0,0,1280,720,Color(.02,.03,.09,.85))
@@ -186,8 +196,13 @@ func draw():
 		btn(398,242,484,88,"CHAT",open)
 		if room.server: btn(398,344,484,88,"END RACE   /   RETURN TO ROOM",room.return_room)
 		btn(398,446,484,88,"LEAVE ROOM",room.shutdown)
+		g.label(room.stats.summary()+"    /    JITTER %d ms"%roundi(room.stats.jitter),640,595,22,g.ICE,true,1)
+		btn(294,620,692,72,"COPIED" if Time.get_ticks_msec()<copied_until else room.stats.diagnosis+"    /    COPY NETWORK REPORT",copy_report)
 		return
 	if g.hudless: return
+	var net=room.stats
+	panel(939,115,309,42)
+	g.label(net.summary(),1094,143,16,g.Y if net.ping>160 or net.loss>3 else g.ICE,true,1)
 	if not g.touch.enabled or not g.touch.controls.values().any(func(box): return box.intersects(Rect2(246,25,116,70))):
 		btn(246,25,116,70,"CHAT",open)
 	if Time.get_ticks_msec()<room.notice_until:
@@ -200,4 +215,7 @@ func draw():
 		var y=139+(i-first)*31
 		panel(29,y,222,30)
 		g.label("%02d   "%(i+1)+fit(room.driver(c.id),162,17),41,y+21,17,tint(c.id))
+func copy_report():
+	room.stats.copy_report()
+	copied_until=Time.get_ticks_msec()+2000
 func resume(): options=false

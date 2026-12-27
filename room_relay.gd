@@ -17,6 +17,8 @@ var last=0
 var ping=0.
 var pong=0.
 var packets=[]
+var direct=preload("res://direct_path.gd").new()
+var dropped=0
 
 func start(code,host):
 	for direction in (["host","guest"] if host else ["guest","host"]):
@@ -95,14 +97,18 @@ func parse(kind,data):
 		receive(data.slice(inbox.size()))
 func sign_data(key,data):
 	return crypto.hmac_digest(HashingContext.HASH_SHA256,key,data)
-func send(op,values=[],fast=false):
+func send(op,values=[],fast=false,probe=false):
 	if not online: return
-	if fast and socket.get_current_outbound_buffered_amount()>4096: return
+	var via_udp=probe or (fast and direct.ready)
+	if fast and not via_udp and socket.get_current_outbound_buffered_amount()>3072:
+		dropped+=1
+		return
 	var bytes=PackedFloat32Array(values).to_byte_array()
 	var body=PackedByteArray()
 	body.resize(8)
-	seq+=1
-	body.encode_u32(0,seq)
+	if via_udp: direct.seq+=1
+	else: seq+=1
+	body.encode_u32(0,direct.seq if via_udp else seq)
 	body.encode_u16(4,op)
 	body.encode_u16(6,bytes.size())
 	body.append_array(bytes)
@@ -112,8 +118,13 @@ func send(op,values=[],fast=false):
 	aes.start(AESContext.MODE_CBC_ENCRYPT,enc[0],iv)
 	var sealed=iv+aes.update(body)
 	aes.finish()
-	write(48,outbox+sealed+sign_data(mac[0],sealed))
-func receive(data):
+	var payload=sealed+sign_data(mac[0],sealed)
+	if via_udp:
+		if direct.send(payload) or probe: return
+		direct.ready=false
+		send(op,values,fast)
+	else: write(48,outbox+payload)
+func receive(data,via_udp=false):
 	if data.size()<64 or data.size()>2048 or data.size()%16!=0: return
 	var sealed=data.slice(0,data.size()-32)
 	if not crypto.constant_time_compare(sign_data(mac[1],sealed),data.slice(data.size()-32)): return
@@ -123,13 +134,24 @@ func receive(data):
 	aes.finish()
 	var number=body.decode_u32(0)
 	var count=body.decode_u16(6)
-	if number<=last or count>body.size()-8 or count%4: return
+	if number<=(direct.last_seq if via_udp else last) or count>body.size()-8 or count%4: return
 	var values=body.slice(8,count+8).to_float32_array()
 	for x in values:
 		if not is_finite(x) or absf(x)>100000000.: return
-	last=number
-	packets.append([body.decode_u16(4),values])
+	var op=body.decode_u16(4)
+	if via_udp:
+		if op not in [5,7,9,20,21,23,24]: return
+		direct.last_seq=number
+		if op==23 and values.size()==1:
+			send(24,values,false,true)
+			return
+		if op==24 and values.size()==1:
+			direct.echo(int(values[0]))
+			return
+	else: last=number
+	packets.append([op,values])
 func close():
+	direct.close()
 	if online:
 		send(10)
 		write(224,PackedByteArray())

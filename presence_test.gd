@@ -1,0 +1,34 @@
+extends SceneTree
+func _initialize(): call_deferred("run")
+func run():
+	var g=preload("res://main.tscn").instantiate()
+	root.add_child(g)
+	var board=g.social.board
+	var host=OS.get_cmdline_user_args().has("host")
+	board.topic="nightshift/test/"+OS.get_cmdline_user_args()[-1]
+	board.enabled=true
+	g.link.username="Atlas" if host else "Delta"
+	g.link.test_loopback=true
+	g.store=ConfigFile.new()
+	g.store.set_value("time","course_0",65. if host else 59.)
+	var sent=false
+	var accepted=false
+	for i in 2700:
+		await physics_frame
+		if i%300==0: print(board.status," drivers ",board.people.size()," active ",g.link.active," ",g.link.message)
+		if board.people.size()==2 and not sent and host:
+			for row in board.people.values():
+				if row.nick=="Delta" and row.laps[0]==59000:
+					board.invite(row)
+					sent=true
+		if not host and board.offer and not accepted:
+			board.accept()
+			accepted=true
+		if g.link.active and g.link.relay.direct.ready and g.link.stats.ping>=0:
+			print("INVITE PASS ",g.link.names," ",g.link.stats.summary())
+			await create_timer(1.2).timeout
+			g.link.shutdown()
+			quit()
+			return
+	print("INVITE FAILED ",sent,accepted)
+	quit(1)

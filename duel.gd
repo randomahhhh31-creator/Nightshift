@@ -19,6 +19,8 @@ var elapsed=0.
 var deadline=0.
 var frames=0
 var ack=0
+var stats=preload("res://net_stats.gd").new()
+var test_loopback=false
 var motion=preload("res://guest_motion.gd").new()
 var last_input=Vector3.ZERO
 var old_laps=0
@@ -41,6 +43,15 @@ var notice_until=0
 var round_id=0
 var final_received=false
 var repeat_final=0.
+var recorded_lap=0
+func record_lap():
+	var p=game.sim.player
+	if p.lap<=recorded_lap or p.split<10.: return
+	recorded_lap=p.lap
+	if not game.best or p.split<game.best:
+		game.best=p.split
+		game.store.set_value("time",game.record_key(),game.best)
+		game.store.save("user://touring.cfg")
 var last_chat=-1000
 
 func clean(value,limit):
@@ -90,7 +101,16 @@ func config():
 	return [circuit,rounds,bots,host_model,round_id]+encode_text(username)
 func advertise():
 	transmit(13,config())
+func probe(op,id):
+	if relay: relay.send(op,[id],true)
+	elif peer and opponent: measure.rpc_id(opponent,op,id)
+@rpc("any_peer","call_remote","unreliable",3)
+func measure(op:int,id:int):
+	if active and sender()==opponent and op in [20,21]: handle(op,[id])
 func enter_room():
+	stats=preload("res://net_stats.gd").new()
+	if peer or relay: stats.start(server)
+	if relay: relay.direct.start(test_loopback)
 	old_laps=game.laps
 	old_rivals=game.rivals
 	active=true
@@ -139,6 +159,7 @@ func connect_room(as_host):
 	relay.start(code,server)
 func poll_room(dt):
 	relay.poll(dt)
+	if active: relay.direct.poll(dt,relay)
 	if relay.error!="":
 		shutdown(relay.error)
 		return
@@ -166,8 +187,17 @@ func poll_room(dt):
 	if active and idle>14.:
 		failed()
 		return
+	# A burst of obsolete snapshots should cost one replay, not one per packet.
+	var latest=-1
+	for i in relay.packets.size():
+		if relay.packets[i][0]==7: latest=i
+	var index=-1
 	while relay and relay.packets.size():
 		var packet=relay.packets.pop_front()
+		index+=1
+		if packet[0]==7 and index!=latest:
+			stats.skipped+=1
+			continue
 		handle(packet[0],packet[1])
 func send_state(sim,final):
 	var data=PackedFloat32Array([sim.clock,ack,round_id])
@@ -179,7 +209,9 @@ func send_state(sim,final):
 		data.append_array(details)
 	for c in sim.cars.slice(2):
 		for k in BOT_FIELDS: data.append(float(c.get(k)))
-	if relay: relay.send(9 if final else 7,data,not final)
+	if relay:
+		if final and relay.direct.ready: relay.send(9,data,true)
+		relay.send(9 if final else 7,data,not final)
 	elif final: transmit(9,data)
 	else: state.rpc_id(opponent,data)
 const BOT_FIELDS=["d","x","v","lateral","steering","drift","twist","braking","lap","place","finish"]
@@ -197,6 +229,13 @@ func pack_damage(c):
 func handle(op,v):
 	idle=0.
 	var n=v.size()
+	if active and op==22 and relay:
+		relay.direct.candidate(v)
+		return
+	if active and op in [20,21] and n==1:
+		if op==20: probe(21,int(v[0]))
+		else: stats.pong(int(v[0]))
+		return
 	if op==10:
 		shutdown("Other driver left the room.")
 		return
@@ -266,6 +305,7 @@ func handle(op,v):
 				if v[end+1]>game.sim.cars[i].damage_version: handle(8,v.slice(end,end+length))
 				end+=length
 			if n-end!=bots*BOT_FIELDS.size(): return
+			stats.mark()
 			motion.before_snapshot(game.sim)
 			for bot in game.sim.cars.slice(2):
 				for k in BOT_FIELDS:
@@ -280,6 +320,8 @@ func handle(op,v):
 			unpack(game.sim.cars[0],a)
 			unpack(game.sim.cars[1],b)
 			motion.reconcile(game.sim,v[0],op==9)
+			record_lap()
+			stats.peak=maxf(stats.peak,motion.correction)
 			if op==9:
 				game.social.options=false
 				game.mode="finish"
@@ -303,6 +345,7 @@ func _ready():
 	multiplayer.peer_connected.connect(arrived)
 
 func shutdown(reason=""):
+	stats.log_file=null
 	if relay:
 		relay.close()
 		relay=null
@@ -333,6 +376,7 @@ func arrived(id):
 	if server and not opponent: deadline=6.
 func _process(dt):
 	if relay: poll_room(dt)
+	if active and (relay or peer): stats.tick(self,dt)
 	if server and peer and not opponent and deadline>0. and deadline<=dt:
 		for id in multiplayer.get_peers(): peer.disconnect_peer(id)
 		deadline=0.
@@ -412,6 +456,7 @@ func begin(count):
 	active=true
 	panel=false
 	ack=0
+	recorded_lap=0
 	final_received=false
 	repeat_final=.25
 	previous_throttle=-1.
@@ -437,6 +482,7 @@ func go():
 func drive(race_id:int,seq:int,keys:Vector3):
 	if race_id!=round_id: return
 	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent or seq<=ack or not keys.is_finite(): return
+	stats.mark()
 	ack=seq
 	last_input=keys.clamp(-Vector3.ONE,Vector3.ONE)
 	elapsed=0.
@@ -486,14 +532,15 @@ func tick(dt,keys):
 		elapsed+=dt
 		sim.remote_input=last_input if elapsed<(.7 if relay else .36) else Vector3.ZERO
 		sim.tick(dt,keys)
+		record_lap()
 		if sim.cars[0].place and sim.cars[1].place:
 			send_state(sim,true)
 			game.mode="finish"
 			game.social.options=false
-		elif frames%(3 if relay else 2)==0: send_state(sim,false)
+		elif frames%(3 if relay and not relay.direct.ready else 2)==0: send_state(sim,false)
 	else:
 		if relay:
-			if frames%6==0 or keys!=last_input:
+			if frames%(3 if relay.direct.ready else 6)==0 or keys!=last_input:
 				relay.send(5,[frames,keys.x,keys.y,keys.z,round_id],true)
 				last_input=keys
 		else: drive.rpc_id(1,round_id,frames,keys)

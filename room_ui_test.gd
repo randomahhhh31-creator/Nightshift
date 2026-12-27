@@ -12,6 +12,24 @@ func run():
 	g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
 	await RenderingServer.frame_post_draw
+	tap(717,548)
+	assert(g.social.board.shown)
+	var board=g.social.board
+	board.uid="1d000"
+	board.status="Preview"
+	board.retry=Time.get_ticks_msec()+60000
+	board.enabled=true
+	for i in 5:
+		var nick=["Apex","Delta","Sky","Nova","Echo"][i]
+		var id=["1d000","e2a65","eed91","d0936","38ad6"][i]
+		board.people[id]={"id":id,"nick":nick,"laps":[60892+i*813,0,0,0,0,0,0],"free":i!=3}
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_jpg("res://docs/board.jpg",.94)
+	tap(86,61)
+	assert(not board.shown)
+	board.enabled=false
+	board.people.clear()
+	await RenderingServer.frame_post_draw
 	tap(932,158)
 	assert(g.social.field.visible)
 	g.social.profile_path="user://test-room-profile.cfg"

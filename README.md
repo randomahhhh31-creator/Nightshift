@@ -24,6 +24,14 @@ Open **Settings → Edit Touch Layout**, drag buttons into position and tap **Sa
 
 Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Gas** to feather the throttle. Tap **Slide** while turning to start a drift. Release the throttle or countersteer to recover.
 
+## Global leaderboard and invites
+
+Open **Global Leaderboard** in the garage. Change circuits with the arrows. The board ranks currently visible drivers by their locally recorded best lap for that circuit. Drivers without a time appear last. It is a live, unofficial list with no permanent account or verified results. Names can repeat. The short ID distinguishes sessions.
+
+![Example online list with sample lap times](docs/board.jpg)
+
+**Invite** opens a room and sends the selected driver an invitation for up to 45 seconds. The other player accepts from their garage. Room codes still work. The leaderboard uses a public MQTT channel. Visibility is on by default and publishes the in-game name, lap times, availability and a temporary session public key. Select **Visible** to hide and disconnect from the list. Stale entries expire in about 17 seconds. The invite payload is encrypted for the receiving session. Treat display names as unverified and accept invitations only from people you trust.
+
 ## Two players
 
 Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. Tap **Host Room** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
@@ -40,7 +48,17 @@ The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **S
 
 ![Room keypad](docs/join.jpg)
 
-The host runs the authoritative simulation. The guest predicts nearby car movement and contact together, then eases position and heading corrections into the following frames. Damage and finishing order come from the host. Network stalls longer than 400 ms can still cause pauses or resynchronization.
+The host runs the authoritative simulation. The guest predicts nearby car movement and contact together, then eases position and heading corrections into the following frames. Damage and finishing order come from the host. During a stall the local car continues driving. The guest skips superseded updates and spreads corrections across frames. Extended outages can still cause a resync or disconnect.
+
+**P2P** means both drivers have established a direct IPv4 UDP path using STUN discovery. This shares your public IP with the other player. Driving updates run at up to 30 Hz. **Relay** means updates travel through the shared service at up to 20 Hz. Session setup, chat and control messages still depend on the relay. Direct connections depend on firewall and NAT behavior. **LAN** uses ENet.
+
+### Diagnosing stutters
+
+The HUD shows the route, smoothed round trip in milliseconds and estimated loss. Loss counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest.csv` or `network-host.csv`. Reports are local only. They omit names, addresses, codes and chat.
+
+- High RTT or jitter with normal frame times suggests transport delays.
+- Long update gaps or coalesced packets indicate delayed or bursty delivery. Compare both reports for host stalls.
+- High frame time can indicate local rendering, loading or simulation stalls. Correction distance measures how far the predicted pack diverged from the host.
 
 Online rooms connect to the shared EMQX MQTT broker over secure WebSockets on port 8084. Messages are encrypted and authenticated using the private invite. Keep the code private. The shared service can be unavailable or slow. LAN and single-player modes run without it.
 
