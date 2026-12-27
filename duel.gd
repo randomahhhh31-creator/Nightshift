@@ -138,7 +138,7 @@ func poll_room(dt):
 			if not server: relay.send(1,[game.choice,int(game.automatic)]+encode_text(username))
 		elif game.mode=="count" and game.countdown>10.:
 			if server: relay.send(2,config())
-			else: relay.send(3)
+			else: relay.send(3,[round_id])
 		elif game.mode=="menu" and server: advertise()
 		elif game.mode=="finish" and server:
 			send_state(game.sim,true)
@@ -189,14 +189,15 @@ func handle(op,v):
 		if op==1 and not active and n>2 and v[0]>=0 and v[0]<=3:
 			hello(0,int(v[0]),v[1]>.5,decode_text(v.slice(2),12))
 		elif active and game.mode in ["race","count"]:
+			if n==0 or v[-1]!=round_id: return
 			if op==3 and game.mode=="count":
 				if game.countdown>10.: loaded()
-				else: relay.send(4,[game.countdown])
-			elif op==12 and n==1 and game.mode=="count":
+				else: relay.send(4,[game.countdown,round_id])
+			elif op==12 and n==2 and game.mode=="count":
 				last_input=Vector3(0,clampf(v[0],0.,1.),0)
 				elapsed=0.
-			elif op==5 and n==4: drive(int(v[0]),Vector3(v[1],v[2],v[3]))
-			elif op==6 and n==1: command(int(v[0]))
+			elif op==5 and n==5: drive(round_id,int(v[0]),Vector3(v[1],v[2],v[3]))
+			elif op==6 and n==2: command(int(v[0]))
 		return
 	if op==16 and active and n==1 and v[0]==round_id:
 		return_room()
@@ -215,10 +216,10 @@ func handle(op,v):
 		if op==2:
 			round_id=int(v[4])
 			begin(rounds)
-			if relay: relay.send(3)
+			if relay: relay.send(3,[round_id])
 			else: loaded.rpc_id(1)
 	elif active and game.mode in ["count","race"]:
-		if op==4 and n==1 and game.mode=="count" and game.countdown>10.:
+		if op==4 and n==2 and v[1]==round_id and game.mode=="count" and game.countdown>10.:
 			go()
 			game.countdown=clampf(v[0],0.,3.)
 		elif op in [7,9] and n>=24+2*(BODY.size()+ENGINE.size()+20):
@@ -377,6 +378,7 @@ func begin(count):
 	active=true
 	panel=false
 	ack=0
+	previous_throttle=-1.
 	frames=0
 	last_input=Vector3.ZERO
 	game.start()
@@ -388,14 +390,15 @@ func loaded():
 	if server and sender()==opponent and game.countdown>10.:
 		deadline=0.
 		game.countdown=3.
-		if relay: relay.send(4,[3.])
+		if relay: relay.send(4,[3.,round_id])
 		else: go.rpc_id(opponent)
 @rpc("authority","call_remote","reliable")
 func go():
 	deadline=0.
 	game.countdown=3.
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func drive(seq:int,keys:Vector3):
+func drive(race_id:int,seq:int,keys:Vector3):
+	if race_id!=round_id: return
 	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent or seq<=ack or not keys.is_finite(): return
 	ack=seq
 	last_input=keys.clamp(-Vector3.ONE,Vector3.ONE)
@@ -436,7 +439,7 @@ func prelaunch():
 	if not relay or server or game.countdown>1.: return
 	var pedal=game.gas()
 	if previous_throttle!=pedal or frames%12==0:
-		relay.send(12,[pedal])
+		relay.send(12,[pedal,round_id])
 		previous_throttle=pedal
 	frames+=1
 func tick(dt,keys):
@@ -454,9 +457,9 @@ func tick(dt,keys):
 	else:
 		if relay:
 			if frames%6==0 or keys!=last_input:
-				relay.send(5,[frames,keys.x,keys.y,keys.z],true)
+				relay.send(5,[frames,keys.x,keys.y,keys.z,round_id],true)
 				last_input=keys
-		else: drive.rpc_id(1,frames,keys)
+		else: drive.rpc_id(1,round_id,frames,keys)
 		history.append([frames,keys])
 		if history.size()>36: history.pop_front()
 		sim.clock+=dt
@@ -507,7 +510,7 @@ func key(e):
 			return true
 		if game.mode in ["menu","finish"]: return true
 		if not server and (k==KEY_G or (game.mode=="race" and k in [KEY_Q,KEY_E,KEY_F])):
-			if relay: relay.send(6,[k])
+			if relay: relay.send(6,[k,round_id])
 			else: command.rpc_id(1,k)
 		return k in [KEY_R,KEY_P,KEY_ENTER] or (game.sim.player.place and k in [KEY_F,KEY_Q,KEY_E])
 	if not panel: return false

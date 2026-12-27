@@ -80,6 +80,8 @@ func run():
 				link.bots=3
 				link.advertise()
 				link.launch()
+				link.handle(5,[9999,0,0,0,1])
+				assert(link.ack==0)
 			continue
 		if game.mode=="finish" and link.round_id==2:
 			if game.sim.cars.size()!=5 or game.track_id!=2 or link.messages.size()!=2:
@@ -87,7 +89,7 @@ func run():
 				quit(1)
 				return
 			if game.sim.player.place<=0 or game.sim.cars[0].wear.length()<.1 or game.sim.player.v<10.:
-				print("SYNC FAILED")
+				print("SYNC FAILED ", game.sim.player.place," ",game.sim.player.v," ",game.sim.cars[0].wear)
 				quit(1)
 				return
 			print("DUEL PASS touch=",game.touch.enabled," host=",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
