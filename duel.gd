@@ -19,7 +19,7 @@ var elapsed=0.
 var deadline=0.
 var frames=0
 var ack=0
-var history=[]
+var motion=preload("res://guest_motion.gd").new()
 var last_input=Vector3.ZERO
 var old_laps=0
 var old_rivals=0
@@ -31,6 +31,7 @@ var idle=0.
 var retry=0.
 var username="Driver"
 var names=["Host","Guest"]
+var raw_names=[]
 var bots=0
 var circuit=0
 var rounds=1
@@ -69,7 +70,7 @@ func control(op:int,v:PackedFloat32Array):
 	if not active:
 		if server or sender()!=1 or op!=13: return
 	elif sender()!=opponent: return
-	if op not in [2,9,13,14,16]: return
+	if op not in [2,9,13,14,15,16]: return
 	for x in v:
 		if not is_finite(x) or absf(x)>100000000.: return
 	handle(op,v)
@@ -94,9 +95,23 @@ func enter_room():
 	panel=false
 	deadline=0.
 	game.touch.clear()
+	raw_names=names.duplicate()
+	update_name(0,raw_names[0])
+func rename_driver(nick):
+	username=nick
+	if active:
+		update_name(0 if server else 1,nick)
+		transmit(15,encode_text(nick))
+func update_name(id,nick):
+	raw_names[id]=nick
+	names=raw_names.duplicate()
 	if names[0].to_lower()==names[1].to_lower():
 		names[0]+=" · H"
 		names[1]+=" · G"
+	if game.sim:
+		for c in game.sim.cars.slice(0,2):
+			var tag=c.node.get_node_or_null("DriverTag")
+			if tag: tag.text=driver(c.id)
 func launch():
 	if not server or not active or game.mode not in ["menu","finish"]: return
 	round_id+=1
@@ -180,6 +195,10 @@ func handle(op,v):
 	if op==10:
 		shutdown("Other driver left the room.")
 		return
+	if active and op==15:
+		var nick=decode_text(v,12)
+		if nick: update_name(1 if server else 0,nick)
+		return
 	if active and op==14:
 		if Time.get_ticks_msec()-last_chat>=150:
 			last_chat=Time.get_ticks_msec()
@@ -223,7 +242,7 @@ func handle(op,v):
 			go()
 			game.countdown=clampf(v[0],0.,3.)
 		elif op in [7,9] and n>=24+2*(BODY.size()+ENGINE.size()+20):
-			if v[2]!=round_id: return
+			if v[2]!=round_id or (op==7 and v[0]<=motion.last_stamp): return
 			var mid=3+BODY.size()+ENGINE.size()+20
 			var a=v.slice(3,mid)
 			var end=2*mid-3
@@ -236,6 +255,7 @@ func handle(op,v):
 				if v[end+1]>game.sim.cars[i].damage_version: handle(8,v.slice(end,end+length))
 				end+=length
 			if n-end!=bots*BOT_FIELDS.size(): return
+			motion.before_snapshot(game.sim)
 			for bot in game.sim.cars.slice(2):
 				for k in BOT_FIELDS:
 					bot.set(k,type_convert(v[end],typeof(bot.get(k))))
@@ -246,8 +266,12 @@ func handle(op,v):
 			if game.mode=="count":
 				deadline=0.
 				game.mode="race"
-			if op==9: results(v[0],a,b)
-			else: snapshot(v[0],int(v[1]),a,b)
+			unpack(game.sim.cars[0],a)
+			unpack(game.sim.cars[1],b)
+			motion.reconcile(game.sim,v[0],op==9)
+			if op==9:
+				game.social.options=false
+				game.mode="finish"
 		elif op==8 and n>=10 and n<=94 and (n-10)%7==0:
 			var hits=[]
 			var marks=[]
@@ -290,7 +314,6 @@ func shutdown(reason=""):
 	entry=false
 	code=""
 	deadline=0.
-	history.clear()
 func failed(): shutdown("Connection lost. Check the network and host code.")
 func departed(id):
 	if id==opponent: failed()
@@ -371,7 +394,6 @@ func begin(count):
 	game.social.close()
 	game.social.options=false
 	game.touch.clear()
-	history.clear()
 	if game.sim: game.menu()
 	if game.track_id!=circuit: game.switch_track(circuit-game.track_id)
 	game.laps=count
@@ -383,6 +405,7 @@ func begin(count):
 	last_input=Vector3.ZERO
 	game.start()
 	if server: game.sim.cars[1].motor.automatic=remote_auto
+	else: motion.reset(game.sim)
 	game.countdown=30.
 	deadline=25.
 @rpc("any_peer","call_remote","reliable")
@@ -453,26 +476,17 @@ func tick(dt,keys):
 			send_state(sim,true)
 			game.mode="finish"
 			game.social.options=false
-		elif frames%(6 if relay else 3)==0: send_state(sim,false)
+		elif frames%(3 if relay else 2)==0: send_state(sim,false)
 	else:
 		if relay:
-			if frames%6==0 or keys!=last_input:
+			if frames%3==0 or keys!=last_input:
 				relay.send(5,[frames,keys.x,keys.y,keys.z,round_id],true)
 				last_input=keys
 		else: drive.rpc_id(1,round_id,frames,keys)
-		history.append([frames,keys])
-		if history.size()>36: history.pop_front()
-		sim.clock+=dt
-		for other in sim.cars:
-			if other!=sim.player and not other.place:
-				other.d+=other.v*dt
-				other.x+=other.lateral*dt
-		if not sim.player.place: predict(keys)
-func predict(keys):
-	var sim=game.sim
-	sim.player.braking=keys.y<0. or keys.z>.5
-	sim.player.jolt=maxf(0.,sim.player.jolt-2.6/60.)
-	for i in 3: sim.chassis.step(sim.player,sim.road,1./180.,keys)
+		motion.tick(sim,keys)
+func visual_yaw(c):
+	if not active or server or game.mode!="race": return 0.
+	return motion.yaw_errors[c.id]
 @rpc("authority","call_remote","reliable")
 func damage(id:int,dents:Array,strikes:Array,wear:Vector4,wheels:Vector4,hit:float):
 	if not active or id<0 or id>1 or dents.size()>12 or strikes.size()!=dents.size(): return
@@ -485,22 +499,6 @@ func damage(id:int,dents:Array,strikes:Array,wear:Vector4,wheels:Vector4,hit:flo
 	c.suspension=Vector2(1.-wear.y*.105,1.-wear.z*.078)
 	c.damage_version+=1
 	c.crash=hit
-@rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(clock:float,seq:int,a:PackedFloat32Array,b:PackedFloat32Array):
-	if not active or game.mode=="finish": return
-	var sim=game.sim
-	sim.clock=clock
-	unpack(sim.cars[0],a)
-	unpack(sim.cars[1],b)
-	while history.size() and history[0][0]<=seq: history.pop_front()
-	if not sim.player.place:
-		for pair in history: predict(pair[1])
-@rpc("authority","call_remote","reliable")
-func results(clock:float,a:PackedFloat32Array,b:PackedFloat32Array):
-	game.social.options=false
-	snapshot(clock,frames,a,b)
-	game.mode="finish"
-
 func key(e):
 	if not e is InputEventKey or not e.pressed or e.echo: return panel
 	var k=e.keycode

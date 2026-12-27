@@ -26,7 +26,7 @@ Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Ga
 
 ## Two players
 
-Both drivers need the same version. Select **Edit Name** in the garage to save a name of up to 12 characters on your device. Choose a car before joining. Tap **Host Room** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
+Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. Tap **Host Room** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
 
 ![Multiplayer room](docs/room.jpg)
 
@@ -39,6 +39,8 @@ The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **S
 ![Race with driver labels and live standings](docs/grid.jpg)
 
 ![Room keypad](docs/join.jpg)
+
+The host runs the authoritative simulation. The guest predicts nearby car movement and contact together, then eases position and heading corrections into the following frames. Damage and finishing order come from the host. Network stalls longer than 400 ms can still cause pauses or resynchronization.
 
 Online rooms connect to the shared EMQX MQTT broker over secure WebSockets on port 8084. Messages are encrypted and authenticated using the private invite. Keep the code private. The shared service can be unavailable or slow. LAN and single-player modes run without it.
 
@@ -60,6 +62,7 @@ The main scene is built at runtime. race.gd handles presentation, touch.gd handl
 godot --headless --fixed-fps 60 --script controls_test.gd
 godot --script touch_test.gd --fixed-fps 60 -- --touch
 godot --script room_ui_test.gd --fixed-fps 60 -- --touch
+godot --headless --script motion_test.gd
 godot --headless --script circuit_test.gd
 ```
 

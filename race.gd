@@ -142,6 +142,7 @@ func start():
 		world.prepare_car(c.node)
 		if link.active:
 			var tag=Label3D.new()
+			tag.name="DriverTag"
 			tag.text=link.driver(c.id)
 			tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			tag.modulate=social.tint(c.id)
@@ -300,12 +301,12 @@ func position_cars(dt):
 	for c in sim.cars:
 		var t=road.frame(c.d,c.x)
 		if c!=sim.player:
-			var heading=-sim.heading(c)
+			var heading=-sim.heading(c)-link.visual_yaw(c)
 			c.node.transform=t*Transform3D(Basis(Vector3.UP,heading)*Basis(Vector3.BACK,c.steering*.023),Vector3.ZERO)
 			c.node.roll(c.v*dt)
 		else:
 			var a=sim.chassis
-			var forward=(-t.basis.z).slide(Vector3.UP).normalized().rotated(Vector3.UP,-a.yaw)
+			var forward=(-t.basis.z).slide(Vector3.UP).normalized().rotated(Vector3.UP,-a.yaw-link.visual_yaw(c))
 			var body=Basis.looking_at(forward)*Basis(Vector3.RIGHT,a.pitch)*Basis(Vector3.BACK,-a.roll)
 			t.origin.y=a.height
 			c.node.transform=Transform3D(body,t.origin)
@@ -334,7 +335,7 @@ func position_cars(dt):
 	var a=sim.chassis
 	gear=a.gear
 	var base=road.frame(p.d,p.x)
-	var angle=a.yaw-clampf(a.beta,-.85,.85)*.68*smoothstep(5.,18.,p.v)
+	var angle=a.yaw+link.visual_yaw(p)-clampf(a.beta,-.85,.85)*.68*smoothstep(5.,18.,p.v)
 	var heading=atan2(-base.basis.z.x,base.basis.z.z)
 	var target=heading+angle
 	chase_heading=lerp_angle(chase_heading,target,1.-exp(-dt*7.8)) if dt>0. and mode=="race" else target

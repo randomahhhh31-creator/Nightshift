@@ -2,6 +2,7 @@ extends RefCounted
 var g
 var room
 var field=LineEdit.new()
+var profile_path="user://touring.cfg"
 var naming=false
 var options=false
 var actions=[]
@@ -25,7 +26,9 @@ func open(profile=false):
 	field.placeholder_text="Your driver name" if naming else "Message your room"
 	field.show()
 	field.grab_focus()
-	if naming: field.select_all()
+	if naming:
+		field.caret_column=field.text.length()
+		field.select_all()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_show(field.text,field.get_global_rect(),DisplayServer.KEYBOARD_TYPE_DEFAULT,field.max_length)
 func close():
@@ -38,9 +41,9 @@ func submit(value):
 	if naming:
 		var nick=room.clean(value,12)
 		if nick.is_empty(): return
-		room.username=nick
+		room.rename_driver(nick)
 		g.store.set_value("profile","name",nick)
-		g.store.save("user://touring.cfg")
+		g.store.save(profile_path)
 	elif room.active: room.post(value)
 	close()
 func blocked():
@@ -96,6 +99,7 @@ func panel(x,y,w,h):
 func lobby():
 	g.rect(0,0,1280,720,Color(.024,.03,.08,.89))
 	g.label("NIGHTSHIFT    /    ROOM %02d"%(room.round_id+1),42,66,30,g.ICE,true)
+	btn(590,20,265,66,"USERNAME",open.bind(true))
 	btn(870,20,185,66,"CHAT   /   Y",open,g.ICE)
 	btn(1070,20,172,66,"LEAVE",room.shutdown)
 	panel(38,104,556,497)
@@ -160,7 +164,7 @@ func draw():
 	if g.touch.editing or (g.credits and g.credits.visible): return
 	if field.visible:
 		g.rect(0,0,1280,720,Color(.02,.03,.09,.96))
-		g.label("DRIVER NAME    /    12 CHARACTERS" if naming else "ROOM CHAT",62,76,27,g.ICE,true)
+		g.label("USERNAME    /    12 CHARACTERS" if naming else "ROOM CHAT",62,76,27,g.ICE,true)
 		btn(875,110,171,82,"SAVE" if naming else "SEND",func(): submit(field.text),g.Y)
 		btn(1060,110,162,82,"BACK",close)
 		if not naming:
@@ -170,13 +174,14 @@ func draw():
 		return
 	if not room.active:
 		if g.mode=="menu" and not room.panel and not g.front.settings:
-			btn(800,124,454,74,"EDIT NAME    /    "+fit(room.username,238,22),open.bind(true))
+			btn(800,124,454,74,"USERNAME    /    "+fit(room.username,238,22),open.bind(true))
 		return
 	if g.mode in ["menu","finish"]:
 		lobby()
 		return
 	if options:
 		g.rect(0,0,1280,720,Color(.02,.03,.09,.85))
+		btn(398,38,484,88,"USERNAME",open.bind(true))
 		btn(398,140,484,88,"RESUME",resume,g.Y)
 		btn(398,242,484,88,"CHAT",open)
 		if room.server: btn(398,344,484,88,"END RACE   /   RETURN TO ROOM",room.return_room)

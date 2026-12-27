@@ -46,6 +46,7 @@ func run():
 		if not link.peer and not link.relay: break
 		if link.active and not chatted:
 			chatted=true
+			link.rename_driver("NightOwl" if host else "Slipstream")
 			link.post("Hello "+link.username)
 		if link.active and game.mode=="menu" and host and link.messages.size()==2:
 			link.bots=12
@@ -59,6 +60,8 @@ func run():
 			if not driven:
 				driven=true
 				accelerate()
+			if game.sim.clock>.8:
+				assert(game.sim.cars[1].node.get_node("DriverTag").text=="Slipstream")
 			if host and game.sim.clock>.8 and not damaged:
 				game.sim.player.dent(Vector2(.8,-1.8),22.)
 				damaged=true
@@ -66,7 +69,7 @@ func run():
 				assert(game.sim.cars[1].v>7.)
 				for c in game.sim.cars.slice(0,2): c.d=game.road.LENGTH-.05
 		if game.mode=="finish" and not second:
-			if link.names!=["Atlas","Echo"] or link.messages.size()!=2 or game.sim.cars.size()!=14 or game.sim.cars[3].v<1.:
+			if link.names!=["NightOwl","Slipstream"] or link.messages.size()!=2 or game.sim.cars.size()!=14 or game.sim.cars[3].v<1.:
 				print("ROOM FAILED ",link.names,link.messages,game.sim.cars.size())
 				quit(1)
 				return

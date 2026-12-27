@@ -6,7 +6,8 @@ In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
 HEAD TO HEAD
-Use Edit Name and choose cars in the garage.
+Choose your car in the garage. Tap Username to change your display name.
+You can also rename yourself in the lobby or through Room during a race.
 
 1. Host taps Host Room (PC shortcut U then H). Wait until a code appears.
 2. Tap Copy Room Code or press C to copy the invite and send it privately to the other driver.

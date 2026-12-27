@@ -31,6 +31,7 @@ class Car:
 	var residual=0.
 	var dents=[]
 	var damage_version=0
+	var predicted=false
 	var crash=0.
 	# Engine, steering, rear suspension, body. Contact speeds in m/s.
 	var wear=Vector4.ZERO
@@ -40,6 +41,7 @@ class Car:
 	var wheel_damage=Vector4.ZERO
 	var motor
 	func dent(local,velocity,normal=Vector2.ZERO,sweep=0.):
+		if predicted: return
 		if velocity<1.6 and absf(sweep)<12.: return
 		if normal.is_zero_approx(): normal=local.normalized()
 		crash=maxf(crash,velocity)
@@ -247,6 +249,9 @@ func tick(dt,input):
 	for c in cars:
 		if c.place: continue
 		advance(c,dt,input)
+	contacts()
+
+func contacts():
 	if not collisions: return
 	for i in cars.size():
 		var a=cars[i]
@@ -329,16 +334,3 @@ func resolve_pair(a,b,delta):
 	var impulse=n*normal_impulse+tangent*shear
 	kick(a,arm_a,impulse,aa,closing,-n,relative.dot(tangent))
 	kick(b,arm_b,-impulse,ab,closing,n,relative.dot(tangent))
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -14,13 +14,26 @@ func run():
 	await RenderingServer.frame_post_draw
 	tap(932,158)
 	assert(g.social.field.visible)
-	g.social.close()
+	g.social.profile_path="user://test-room-profile.cfg"
+	g.social.field.text="Atlas"
+	await RenderingServer.frame_post_draw
+	tap(953,140)
+	var profile=ConfigFile.new()
+	assert(profile.load(g.social.profile_path)==OK and profile.get_value("profile","name")=="Atlas")
+	assert(g.link.username=="Atlas")
 	var link=g.link
 	link.server=true
 	link.names=["Atlas","Echo"]
 	link.enter_room()
 	link.bots=6
 	link.log_line(1,"Ready for another lap?")
+	await RenderingServer.frame_post_draw
+	tap(711,50)
+	assert(g.social.field.visible and g.social.naming)
+	g.social.field.text="Apex"
+	await RenderingServer.frame_post_draw
+	tap(953,140)
+	assert(link.names[0]=="Apex")
 	await RenderingServer.frame_post_draw
 	tap(939,58)
 	assert(g.social.field.visible)
