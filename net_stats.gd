@@ -1,5 +1,7 @@
 extends RefCounted
-const HEADER="ms,path,rtt_ms,jitter_ms,probe_timeout_pct,max_update_gap_ms,max_frame_ms,max_correction_m,coalesced_snapshots,send_skips,assessment,median_ms,p95_ms,age_since_update_ms,role,max_poll_us,interruptions,stale_snapshots,nat,endpoint,region,tx_pps,rx_pps,up_payload_Bps,down_payload_Bps,ws_queue_B,udp_missing_after64,udp_observed_window_total,late,duplicates,stale_datagrams,max_payload_B,pending_probes,reliable_backlog"
+const HEADER="ms,path,rtt_ms,jitter_ms,probe_timeout_pct,max_update_gap_ms,max_frame_ms,max_correction_m,coalesced_snapshots,send_skips,assessment,median_ms,p95_ms,age_since_update_ms,role,max_poll_us,interruptions,stale_snapshots,nat,endpoint,region,tx_pps,rx_pps,up_payload_Bps,down_payload_Bps,ws_queue_B,udp_missing_after64,udp_observed_window_total,late,duplicates,stale_datagrams,max_payload_B,pending_probes,wss_unconfirmed,enet_loss_pct,stun_attempts,mapped4,local6,remote4,remote6"
+var acked=0
+var frame_at=0
 var cpu=0
 var stale=0
 var interruptions=0
@@ -51,7 +53,8 @@ func pong(id):
 	sample(true)
 func tick(link,dt):
 	var now=Time.get_ticks_msec()
-	frame=maxf(frame,dt*1000.)
+	frame=maxf(frame,now-frame_at if frame_at else dt*1000.)
+	frame_at=now
 	var path="LAN"
 	if link.relay: path="P2P" if link.relay.direct.ready else "WSS"
 	if path!=route:
@@ -92,6 +95,7 @@ func tick(link,dt):
 	var tail=sorted[ceili(sorted.size()*.95)-1] if sorted else -1
 	var fields=[median,tail,age,role,cpu,interruptions,stale]
 	var bus=link.relay
+	var enet_loss="NA"
 	var sec=maxf(.001,(now-stamp)*.001)
 	stamp=now
 	if bus:
@@ -104,9 +108,20 @@ func tick(link,dt):
 		extra="%s   med/p95 %d/%d   age %d   tx/rx %d/%d   queue %d B   gaps %d/%d   late %d dup %d"%[d.describe(),median,tail,age,fields[10],fields[11],fields[14],d.missing,d.confirmed,d.reordered,d.duplicates]
 	else:
 		fields.append_array(["LAN","ENet","local"])
-		for i in 11: fields.append("NA")
+		var h=link.peer.host
+		for metric in [ENetConnection.HOST_TOTAL_SENT_PACKETS,ENetConnection.HOST_TOTAL_RECEIVED_PACKETS,ENetConnection.HOST_TOTAL_SENT_DATA,ENetConnection.HOST_TOTAL_RECEIVED_DATA]:
+			fields.append(roundi(h.pop_statistic(metric)/sec))
+		for i in 7: fields.append("NA")
+		for peer in h.get_peers():
+			enet_loss=str(snappedf(peer.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS)*100./ENetPacketPeer.PACKET_LOSS_SCALE,.001))
 		extra="ENet UDP   med/p95 %d/%d   update age %d   max poll %d us"%[median,tail,age,cpu]
-	fields.append_array([pending.size(),"NA"])
+	fields.append_array([pending.size(),str(bus.seq-acked) if bus else "NA",enet_loss])
+	if bus:
+		var d=bus.direct
+		fields.append_array([d.attempts,int(not d.local.is_empty()),int(not d.local6.is_empty()),int(d.remote!=""),int(not d.remote6.is_empty())])
+		bus.send(25,[bus.last])
+	else:
+		fields.append_array(["NA","NA","NA","NA","NA"])
 	cpu=0
 	if log_file:
 		var row=PackedStringArray([str(now),route,str(roundi(ping)),str(roundi(jitter)),str(roundi(loss)),str(gap),str(roundi(frame)),str(snappedf(peak,.01)),str(skipped),str(link.relay.dropped if link.relay else 0),diagnosis])

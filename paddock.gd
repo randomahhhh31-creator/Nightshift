@@ -63,7 +63,7 @@ var republish_at=0
 func attach(game):
 	g=game
 	cloud.attach(self)
-	enabled=g.store.get_value("profile","presence",true)
+	enabled=false # Lab never publishes presence to the released game.
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().has("--touch"): enabled=false
 func available():
 	return g.mode=="menu" and not g.link.panel and not g.link.active
@@ -196,7 +196,8 @@ func accept():
 	g.link.join()
 	next=0
 func toggle():
-	enabled=not enabled
+	enabled=false
+	status="Net Lab uses private rooms only"
 	g.store.set_value("profile","presence",enabled)
 	g.store.save("user://touring.cfg")
 	if not enabled:

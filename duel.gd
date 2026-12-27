@@ -275,6 +275,9 @@ func pack_damage(c):
 func handle(op,v):
 	idle=0.
 	var n=v.size()
+	if active and op==25 and relay and n==1:
+		stats.acked=clampi(int(v[0]),stats.acked,relay.seq)
+		return
 	if active and op==22 and relay:
 		relay.direct.candidate(v)
 		return
@@ -393,6 +396,7 @@ func _ready():
 	multiplayer.peer_connected.connect(arrived)
 
 func shutdown(reason=""):
+	damage_sent.clear()
 	stats.log_file=null
 	if grid:
 		if game.social is RefCounted and "board" in game.social: game.social.board.shown=false
