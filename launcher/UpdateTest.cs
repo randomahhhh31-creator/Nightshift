@@ -6,7 +6,7 @@ class UpdateTest {
     static int Main(string[] args) {
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         var folder=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"NightshiftTest-"+Guid.NewGuid())).FullName;
-        var updater=new Nightshift.Updater(folder);
+        var updater=new Nightshift.Updater(folder,Array.IndexOf(args,"--air")>=0);
         File.WriteAllText(updater.Game,"old-test-build");
         string file=Path.Combine(folder,"test-download");
         File.WriteAllText(file,"new-test-build");

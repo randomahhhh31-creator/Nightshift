@@ -4,6 +4,10 @@ A Godot 4.5 arcade racer with four cars, seven circuits, up to twelve AI opponen
 
 [Windows launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.exe) · [Windows game](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.exe) · [Android launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.apk) · [Android APK](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.apk) · [Releases and checksums](https://github.com/randomahhhh31-creator/Nightshift/releases/latest)
 
+## Two-game launcher
+
+Install the current launcher once for side-by-side access to Racing and Nightshift Air. Earlier launchers can update Racing only. The two games install independently. Android requires system installer confirmation. Open Air's F2 or SYS menu for pilot name, online list, persistent best scores and account linking. Press Enter in a room for chat. Air binaries and [credits](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Air-Credits.zip) are included in the release. This repository contains Racing, the launchers and directory backend.
+
 ![Garage](docs/garage.jpg)
 
 ![Driving in Halcyon with the touch controls visible](docs/touch.jpg)
