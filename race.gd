@@ -2,6 +2,7 @@ extends Node3D
 const Course=preload("res://course.gd")
 const Drive=preload("res://drive.gd")
 const Auto=preload("res://cars.gd")
+var front=preload("res://garage_ui.gd").new()
 var touch=preload("res://touch.gd").new()
 var link=preload("res://duel.gd").new()
 var world=preload("res://world.gd").new()
@@ -67,6 +68,7 @@ const DARK=Color("111226")
 const SMOKE=Color("bcc0d1")
 const ICE=Color("6cf1e7")
 func _ready():
+	touch.restore()
 	if touch.enabled:
 		tracing=false
 		speed_fx=false
@@ -96,7 +98,7 @@ func _ready():
 	layer.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.draw.connect(draw)
-	if touch.enabled: ui.draw.connect(touch.draw.bind(self))
+	ui.draw.connect(touch.draw.bind(self))
 	font.font_names=["Arial"]
 	font.font_weight=700
 	bold.font_names=["Arial Black","Arial"]
@@ -190,7 +192,7 @@ func _notification(what):
 		touch.clear()
 		if mode=="race" and not link.active: mode="paused"
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
+		if front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
 		elif mode in ["paused","race"]: touch.key(self,KEY_P)
 		elif mode!="menu": menu()
 		else: get_tree().quit()
@@ -199,23 +201,10 @@ func _input(e):
 	if credits and credits.visible:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_I]: credits.hide()
 		return
+	if front.settings and e is InputEventKey and e.pressed:
+		if e.keycode==KEY_ESCAPE: front.settings=false
+		if e.keycode not in [KEY_G,KEY_N,KEY_B,KEY_M,KEY_I,KEY_L,KEY_V]: return
 	if link.key(e): return
-	if e is InputEventMouseButton and e.pressed and mode=="menu":
-		var p=e.position
-		if p.x>839 and p.x<1242 and p.y>=421 and p.y<471: switch_track(6-track_id)
-		elif p.x>839 and p.x<1242 and p.y>=471 and p.y<525: link.panel=true
-		elif p.x>839 and p.x<1242 and p.y>=530 and p.y<577:
-			switch_track(5-track_id)
-		elif p.x>839 and p.x<1242 and p.y>=583 and p.y<634:
-			practice()
-		elif (p.x<510 and p.y>90 and p.y<165) or (p.x>548 and p.x<775 and p.y<236):
-			row=3
-			switch_track(-1 if p.x<265 else 1)
-		elif p.x<505 and p.y>165 and p.y<580:
-			row=0 if p.y<459 else (1 if p.y<520 else 2)
-			change(-1 if p.x<265 else 1)
-		elif p.x<505 and p.y>=580: start()
-		return
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	match e.keycode:
 		KEY_M: sound.mute=not sound.mute
@@ -376,7 +365,7 @@ func _process(dt):
 		var t=garage.transform
 		cam.fov=41.
 		cam.position=t*Vector3(-5.85+sin(time*.4)*.45,2.08,5.35)
-		cam.look_at(t*Vector3(-1.43,.79,-1.11))
+		cam.look_at(t*Vector3(-1.43,.40,-1.11))
 		sound.mix_car(Drive.Car.new(),1,false,0.)
 	elif mode!="paused": position_cars(dt)
 	else:
@@ -398,10 +387,9 @@ func label(s,x,y,size,col=Color.WHITE,style=false,align=0):
 func slant(x,y,w,h,col):
 	ui.draw_colored_polygon(PackedVector2Array([Vector2(x+14,y),Vector2(x+w+14,y),Vector2(x+w,y+h),Vector2(x,y+h)]),col)
 func draw():
-	if hudless and mode=="race": return
+	if touch.editing or (hudless and mode=="race"): return
 	if mode=="menu":
-		draw_menu()
-		if link.panel and not touch.enabled: link.draw()
+		front.draw(self)
 		return
 	var p=sim.player
 	if not touch.enabled and sound.banner>0. and sound.radio and not sound.mute and mode=="race":
@@ -476,63 +464,3 @@ func draw():
 		if mode=="paused": label(("Hold S    Brake / reverse" if automatic else "Q / E    Shift gears")+"        Space    Handbrake        F    Recover        C    Camera     T    Telemetry     V    Blur",640,540,19,Y,false,1)
 		label(Course.NAMES[track_id].to_upper()+"    /    "+fmt(p.finish if p.place else sim.clock),640,370,28,Color.WHITE,true,1)
 		label("ESC   Leave room" if link.active else "ENTER   Race again          ESC   Garage" if mode=="finish" else "P   Resume          R   Restart          ESC   Garage",640,462,22,Color.WHITE,false,1)
-func draw_menu():
-	ui.draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(550,0),Vector2(474,720),Vector2(0,720)]),Color(.047,.051,.115,.975))
-	rect(0,0,1280,8,Y)
-	rect(0,654,1280,66,DARK)
-	for i in 3: slant(48+i*18,54,11,34,Y)
-	label("NIGHTSHIFT",115,89,49,Color.WHITE,true)
-	label("<   "+Course.NAMES[track_id].to_upper()+"   >",53,133,22,Y,true)
-	label("%.2f KM"%(road.LENGTH*.001),448,132,16,SMOKE,true,2)
-	if row==3: rect(30,107,5,33,Y)
-	slant(554,23,208,216,DARK)
-	ui.draw_polyline(preview,ICE,3.,true)
-	ui.draw_circle(preview[0],6.,Y)
-	label("[   ]    TRACK    %02d / %02d"%[track_id+1,Course.NAMES.size()],665,224,15,Y,true,1)
-	rect(53,160,395,2,Color("433e54"))
-	label("01    /    SELECT MACHINE",54,200,16,SMOKE)
-	var paint=Color(Drive.PAINT[choice])
-	label(Drive.NAMES[choice].to_upper(),54,256,42,paint,true)
-	label(Drive.STYLE[choice],56,287,15,Color.WHITE)
-	for i in 4: slant(54+i*52,310,41,7,Color(Drive.PAINT[i]) if i==choice else Color("414056"))
-	var specs=Drive.Chassis.SETUP[choice]
-	label("%d kW   /   %d kg   /   %s   /   %s"%[int(specs[0]),int(specs[1]),"AWD" if specs[5]>0. else "RWD",["TURBO I6","ROTARY","V8","V12"][choice]],53,452,16,SMOKE)
-	var feel=Drive.Chassis.FEEL[choice]
-	for i in 3:
-		var v=[Drive.TOP[choice]/77.,feel[0]/10.2,specs[2]/2.91][i]
-		label(["TOP SPEED","ACCELERATION","GRIP"][i],55,361+i*31,14,SMOKE)
-		rect(210,351+i*31,222,7,Color("39374c"))
-		rect(210,351+i*31,222*v,7,paint)
-	for i in 2:
-		var y=483+i*53
-		label(["RIVALS","LAPS"][i],55,y,18,Y if row==i+1 else Color.WHITE)
-		label("<   %02d   >"%[rivals if i==0 else laps],433,y,21,Y if row==i+1 else Color.WHITE,true,2)
-	slant(43,567,385,60,Y)
-	label("RACE" if touch.enabled else "ENTER    /    RACE",239,607,25,DARK,true,1)
-	slant(848,24,405,51,DARK)
-	label("%02d    /    %s"%[track_id+1,Course.STYLE[track_id].to_upper()],1236,59,18,Y,true,2)
-	label("0%d"%[choice+1],666,599,81,Color.WHITE,true,2)
-	label("MACHINE    /    04",663,622,14,Y,false,2)
-	if not touch.enabled: slant(1042,221,206,39,DARK)
-	if not touch.enabled: label("I    Credits",1231,247,16,SMOKE,false,2)
-	slant(839,424,389,45,DARK)
-	label(("" if touch.enabled else "Y     /     ")+"HALCYON     ·     SKY SANCTUARY",1040,455,16,Color("ffc3c2"),true,1)
-	slant(839,477,389,45,DARK)
-	label(("" if touch.enabled else "U     /     ")+"TWO PLAYER     ·     HOST OR JOIN",1040,508,16,Y,true,1)
-	slant(839,530,389,45,DARK)
-	label(("" if touch.enabled else "X     /     ")+"EVENTIDE     ·     BLACK HOLE",1040,561,16,ICE,true,1)
-	slant(839,583,389,49,DARK)
-	label(("" if touch.enabled else "O     /     ")+"DRIFT PRACTICE     ·     ORBIT PARK",1040,614,16,ICE,true,1)
-	for i in 3:
-		if row==i: rect(30,[222,462,515][i],5,[64,27,27][i],Y)
-	if touch.enabled: return
-	label("↑  ↓    Select         ←  →    Change         1 – 4    Car",52,694,17,Color.WHITE)
-	label("G    Automatic      SPACE    Handbrake" if automatic else "G   Manual     Q / E   Shift     SPACE   Handbrake",534,694,15,Y)
-	if sound.radio and not sound.mute:
-		slant(846,87,407,44,DARK)
-		label(sound.SONGS[sound.index].to_upper()+"    /    "+sound.artist(),1234,116,16,ICE,true,2)
-		slant(1053,132,198,39,DARK)
-		label("N    Next track",1231,158,16,Color.WHITE,false,2)
-	slant(1042,176,206,39,DARK)
-	label("L    Ray tracing  "+("ON" if tracing else "OFF"),1231,202,16,ICE,false,2)
-	label("B   Music %s      M   Sound %s"%["on" if sound.radio else "off","off" if sound.mute else "on"],1226,694,16,SMOKE,false,2)

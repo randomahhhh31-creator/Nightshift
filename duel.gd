@@ -422,29 +422,3 @@ func key(e):
 			entry=true
 			message="Type the invite or paste with Ctrl + V, then press Enter"
 	return true
-func draw():
-	game.rect(0,0,1280,720,Color(.02,.025,.065,.84))
-	game.slant(236,133,795,446,game.DARK)
-	game.label("HEAD TO HEAD",640,211,46,game.Y,true,1)
-	game.label(message,640,266,20,Color.WHITE,false,1)
-	if relay or peer or entry:
-		if not relay or ready_online:
-			var shown=""
-			for j in code.length():
-				if j and j%4==0: shown+=" "
-				shown+=code[j]
-			game.label(shown+("_" if entry else ""),640,342,29,game.ICE,true,1)
-		if relay and server and ready_online:
-			game.label("C    /    Copy private room code",640,404,22,game.Y,true,1)
-		if peer and server:
-			game.label("C   Copy invite      TAB   Change network      "+addresses[selected],640,393,18,Color.WHITE,false,1)
-			game.label("Direct LAN room   /   Both players on the same network",640,430,16,game.SMOKE,false,1)
-	else:
-		game.label("H    HOST ONLINE       /       J    JOIN CODE",640,344,27,game.ICE,true,1)
-		game.label("Choose your cars first. Host sets circuit and laps.",640,397,19,Color.WHITE,false,1)
-	game.label("L   Host on LAN      ·      Online via EMQX public relay      ·      Keep your code private.",640,486,17,game.SMOKE,false,1)
-	game.label("ESC    /    BACK",640,541,17,game.Y,true,1)
-
-
-
-

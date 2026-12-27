@@ -1,6 +1,18 @@
 extends SceneTree
 var game
 func _initialize(): call_deferred("run")
+func accelerate():
+	if game.touch.enabled:
+		var finger=InputEventScreenTouch.new()
+		finger.index=1
+		finger.pressed=true
+		finger.position=game.touch.controls.gas.get_center()
+		game._input(finger)
+	else:
+		var key=InputEventKey.new()
+		key.keycode=KEY_W
+		key.pressed=true
+		Input.parse_input_event(key)
 func run():
 	game=preload("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -30,18 +42,13 @@ func run():
 		if i%180==0: print(game.mode," ",link.message," ",link.ack)
 		if not link.peer and not link.relay: break
 		if game.mode=="count" and game.countdown<2. and not driven:
-			var held=InputEventKey.new()
-			held.keycode=KEY_W
-			held.pressed=true
-			Input.parse_input_event(held)
+			driven=true
+			accelerate()
 		if game.mode=="race":
 			assert(game.track_id==6 and game.sim.cars[1].model==3 and game.sim.cars[0].model==1)
 			if not driven:
 				driven=true
-				var e=InputEventKey.new()
-				e.keycode=KEY_W
-				e.pressed=true
-				Input.parse_input_event(e)
+				accelerate()
 			if host and game.sim.clock>.8 and not damaged:
 				game.sim.player.dent(Vector2(.8,-1.8),22.)
 				damaged=true
@@ -53,7 +60,7 @@ func run():
 				print("SYNC FAILED")
 				quit(1)
 				return
-			print("DUEL PASS ",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
+			print("DUEL PASS touch=",game.touch.enabled," host=",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
 			assert(game.sim.player.place>0 and game.sim.cars[0].wear.length()>.1)
 			if host: await create_timer(1.6).timeout
 			link.shutdown()
@@ -63,11 +70,3 @@ func run():
 			return
 	print("TIMEOUT ",game.mode," ",link.message)
 	quit(1)
-
-
-
-
-
-
-
-

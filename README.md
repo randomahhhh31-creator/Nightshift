@@ -2,7 +2,9 @@
 
 A Godot 4.5 arcade racer with four cars, seven circuits, up to twelve AI opponents and two-player online races.
 
-[Windows launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.exe) · [Windows game](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.exe) · [Android APK](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.apk) · [Releases and checksums](https://github.com/randomahhhh31-creator/Nightshift/releases/latest)
+[Windows launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.exe) · [Windows game](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.exe) · [Android launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.apk) · [Android APK](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.apk) · [Releases and checksums](https://github.com/randomahhhh31-creator/Nightshift/releases/latest)
+
+![Garage](docs/garage.jpg)
 
 ![Driving in Halcyon with the touch controls visible](docs/touch.jpg)
 
@@ -14,13 +16,19 @@ The launcher manages %LOCALAPPDATA%\Nightshift\Game. A standalone copy elsewhere
 
 ## Android
 
-Install the signed APK on a 64-bit ARM or x86-64 Android device with Android 7.0 or newer and OpenGL ES 3.0. Download new APK releases over the existing installation for updates. The APK has been checked for signature and alignment. Physical phone performance has yet to be measured.
+Install NightshiftLauncher.apk on a 64-bit ARM or x86-64 Android device running Android 7.0 or newer with OpenGL ES 3.0. Open the launcher and tap **Install** or **Update**. Android may ask you to allow installs from this launcher. Confirm the game installation in Android. You can also install Nightshift.apk directly. Physical phone performance has yet to be measured.
 
-Tap either side of the garage rows to choose a circuit, car, grid size or lap count. Tap **Race**. Use the arrows with your left thumb and the pedals with your right. Slide to **65% Gas** to feather the throttle. Tap **Slide** while turning to start a drift. Release the throttle or countersteer to recover. Manual gears can be enabled from the garage.
+Open **Settings → Edit Touch Layout**, drag buttons into position and tap **Save**. Red indicates overlap. You can also edit from the pause menu. **Reset** restores the defaults and **Cancel** discards changes.
+
+![Control editor](docs/layout.jpg)
+
+Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Gas** to feather the throttle. Tap **Slide** while turning to start a drift. Release the throttle or countersteer to recover.
 
 ## Two players
 
-Use the same release. Choose your cars first. The host chooses the circuit and laps. Open **Two player** (U on PC), select **Host online** (H), copy the private code (C), then send it to the other driver. They choose **Join code** (J), paste the code and confirm. The race starts automatically. LAN hosting is also available.
+Windows and Android share rooms. Use the same release and choose cars first. The host selects the circuit and laps, taps **Host Room** and shares the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. The race starts automatically. On PC, U opens multiplayer options including LAN hosting.
+
+![Room keypad](docs/join.jpg)
 
 Online rooms connect to the shared EMQX MQTT broker over secure WebSockets on port 8084. Messages are encrypted and authenticated using the private invite. Keep the code private. The shared service can be unavailable or slow. LAN and single-player modes run without it.
 
@@ -31,7 +39,8 @@ Open project.godot in Godot 4.5, import assets, then run with F5. Use the matchi
 - **Windows** — export the Windows preset. It embeds the pack in one executable.
 - **Launcher** — run `./launcher/Build.ps1` in PowerShell on Windows. This compiles the WPF launcher and embeds the UI and cover.
 - **Android** — configure the JDK and Android SDK in the Godot editor. Export the Android preset, then run zipalign and apksigner on the unsigned file. Use your own private signing key for a fork. Increment the Android version code on every release.
-- **Releases** — publish Nightshift.exe, NightshiftLauncher.exe and Nightshift.apk as assets of a stable GitHub release. Keep the Windows game filename unchanged. Forks should change the repository constant in launcher/Launcher.cs.
+- **Android launcher** — run `./android-launcher/Build.ps1` with JAVA_HOME and ANDROID_HOME set, SDK 35 and build tools 35.0.0. Sign unsigned.apk with the same certificate as the game. Forks must also update the repository in android-launcher/src/Main.java.
+- **Releases** — publish Nightshift.exe, NightshiftLauncher.exe, NightshiftLauncher.apk and Nightshift.apk as assets of a stable GitHub release. Keep the Windows game filename unchanged. Forks should change the repository constant in launcher/Launcher.cs.
 
 The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. duel.gd and room_relay.gd handle multiplayer.
 
