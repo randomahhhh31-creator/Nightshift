@@ -343,10 +343,13 @@ func position_cars(dt):
 	var a=sim.chassis
 	gear=a.gear
 	var base=road.frame(p.d,p.x)
-	var angle=a.yaw+link.visual_yaw(p)-clampf(a.beta,-.85,.85)*.68*smoothstep(5.,18.,p.v)
+	# Look farther along the velocity vector in a slide, so the driver
+	# can see the exit when the body rotates under the chase camera.
+	var follow=lerpf(.68,.86,smoothstep(.1,.48,absf(a.beta))*a.breakaway)
+	var angle=a.yaw+link.visual_yaw(p)-clampf(a.beta,-.85,.85)*follow*smoothstep(5.,18.,p.v)
 	var heading=atan2(-base.basis.z.x,base.basis.z.z)
 	var target=heading+angle
-	chase_heading=lerp_angle(chase_heading,target,1.-exp(-dt*7.8)) if dt>0. and mode=="race" else target
+	chase_heading=lerp_angle(chase_heading,target,1.-exp(-dt*(7.8+2.2*a.breakaway))) if dt>0. and mode=="race" else target
 	var direction=(-base.basis.z).rotated(base.basis.y,heading-chase_heading)
 	var up=base.basis.y
 	var pace=smoothstep(1.,60.,a.speed)

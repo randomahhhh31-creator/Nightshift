@@ -2,7 +2,10 @@ extends RefCounted
 # SI units. Power (kW), mass, tyre coefficient, aero load and drag (N per (m/s)^2), driven fraction at front.
 const SETUP=[[532.,1010.,2.91,2.04,.98,.48],[628.,1180.,2.48,2.34,1.11,0.],[776.,1440.,2.78,2.88,1.23,.38],[690.,1240.,2.61,3.23,1.22,0.]]
 # Launch, steering ratio, rack response, yaw inertia per kg, rear grip, brake strength.
-const FEEL=[[10.2,1.11,4.3,2.34,1.12,1.09],[9.45,1.,3.85,2.78,1.085,1.0],[9.85,.94,3.35,3.25,1.155,1.13],[9.35,1.,3.85,2.78,1.085,1.]]
+const FEEL=[[10.2,1.11,4.3,2.34,1.12,1.09],[9.45,1.,3.85,2.78,1.085,1.0],[9.85,.94,3.35,3.25,1.155,1.13],[9.35,1.03,4.1,2.86,1.102,1.]]
+# Neutral drift angle, added lock, extra lateral acceleration, response.
+const DRIFT=[[.19,.16,5.,8.4],[.36,.24,9.,7.6],[.15,.14,4.,6.6],[.29,.21,8.,8.]]
+var tune
 var feel
 var slide_release=0.
 var lift_time=0.
@@ -68,6 +71,7 @@ var rear_slip=0.
 func _init(road,c,top):
 	spec=SETUP[c.model]
 	feel=FEEL[c.model]
+	tune=DRIFT[c.model]
 	mass=spec[1]
 	axle=[1.92,2.12,2.23,2.24][c.model]*.616
 	track=[.94,1.,1.01,1.055][c.model]*.946
@@ -101,42 +105,47 @@ func step(c,road,dt,input):
 	var slip_amount=absf(beta)
 	var rwd=spec[5]==0.
 	var ready=smoothstep(9.,19.,forward_speed)*smoothstep(.006,.058,absf(rack)+absf(rate)*.22+absf(input.x)*.031)
-	# A brief lift followed by throttle while cornering starts a power slide.
-	var flick=input.y>.5 and lift_time>=.065 and lift_time<=.34 and absf(input.x)>.4 and ready>.35
-	if input.y==0. and (pedal>.55 or lift_time>0.): lift_time+=dt
+	# Positive timer measures a coast, negative a brake tap. A sustained
+	# brake or lift stays in grip. Only the return to power commits the car.
+	var gas_tap=lift_time>=.065 and lift_time<=.36
+	var brake_tap=lift_time<=-.032 and lift_time>=-.19
+	var flick=input.y>.5 and (gas_tap or brake_tap) and absf(input.x)>.38 and ready>.35 and breakaway<.12
+	var strength=.88 if brake_tap else lerpf(.42,1.,smoothstep(.065,.29,lift_time))
+	if input.y<-.8 and (pedal>.4 or lift_time<0.): lift_time=minf(lift_time,0.)-dt
+	elif input.y==0. and (pedal>.55 or lift_time!=0.):
+		lift_time+=dt if lift_time>0. else (-dt if lift_time<0. else dt)
 	else: lift_time=0.
-	# A quick key tap still takes time to release hydraulic pressure.
-	pull=maxf(0.,pull-dt)
-	if flick or (input.z>.5 and ready>.2 and hand_time==0.): pull=.125 if rwd else .11
-	var lever=input.z>.5 or pull>0.
-	if lever: hand_time+=dt
-	else: hand_time=0.
-	# A short pull unloads the rear progressively. Tyre slip and wheel
-	# torque sustain the slide after the lever is released.
-	var kick=ready*float(lever)*smoothstep(.0,.016,hand_time)
-	# Feathering holds a slide. Lifting or deliberate opposite lock ends
-	# wheelspin until another pull, even if the body is still sideways.
-	var against=input.x*beta<-.032
-	counter_time=counter_time+dt if against else 0.
-	if lever:
+	# Pull stores the entry strength until the rear tyres settle.
+	if input.z>.5 and ready>.2:
+		pull=1.
+		hand_time=.16
+	elif flick:
+		pull=strength
+		hand_time=.18
+	else: hand_time=maxf(0.,hand_time-dt)
+	var lever=hand_time>0.
+	var against=input.x*beta<-.022
+	# Negative time measures hands-off steering. Letting the wheel centre
+	# should give a short coast through the apex, then unwind by itself.
+	if against: counter_time=maxf(0.,counter_time)+dt
+	elif absf(input.x)<.08 and not lever: counter_time=minf(0.,counter_time)-dt
+	else: counter_time=0.
+	if lever and not against:
 		restoring=false
 		slide_release=0.
 	else:
-		slide_release=move_toward(slide_release,1. if input.y<=0. else 0.,dt*7.)
-		if breakaway>.03 and (slide_release>.52 or counter_time>.31 or slip_amount>.68): restoring=true
-	# Keep a rolling rear axle when feathering the pedal, with a progressive
-	# return to grip as throttle comes off or the driver winds on opposite lock.
-	var sustain=smoothstep(.018,.077,slip_amount)*(.68+.32*pedal)*(1.-.32*spec[5])
-	var target_slip=maxf(kick,sustain*minf(1.,breakaway*2.6))
+		slide_release=move_toward(slide_release,1. if input.y<=0. else 0.,dt*9.)
+		if breakaway>.03 and (slide_release>.58 or counter_time>.16 or counter_time< -1.12 or slip_amount>.74): restoring=true
+	var target_slip=ready if lever else smoothstep(.022,.092,slip_amount)*minf(1.,breakaway*2.6)
 	if restoring or forward_speed<10. or c.hit>.05 or c.jolt>.48: target_slip=0.
-	breakaway=move_toward(breakaway,target_slip,dt*(31. if target_slip>breakaway else (3.35 if restoring else 1.6)))
+	breakaway=move_toward(breakaway,target_slip,dt*(18. if target_slip>breakaway else (5.8 if restoring else 2.6)))
 	if restoring and slip_amount<.032 and breakaway==0.: restoring=false
 	var drift_lock=smoothstep(.04,.24,slip_amount)*maxf(breakaway,float(restoring))
 	var opposite=wheel_input*beta<0.
 	var releasing=absf(input.x)<absf(wheel_input) or wheel_input*input.x<0.
-	wheel_input=move_toward(wheel_input,input.x,dt*(7.8+drift_lock*2.2 if releasing else feel[2]*1.24+drift_lock*2.2))
-	var extra=drift_lock*((.115+smoothstep(.34,.52,counter_time)*.16) if opposite else (.062 if rwd else .04))
-	var desired=(steering_range(speed)+extra)*wheel_input*(.62+.38*absf(wheel_input))
+	wheel_input=move_toward(wheel_input,input.x,dt*(9.5+drift_lock*3. if releasing else feel[2]*1.42+drift_lock*2.2))
+	var extra=drift_lock*(.115 if opposite else (.062 if rwd else .04))
+	var desired=(steering_range(speed)+extra)*wheel_input*(.51+.49*absf(wheel_input))
 	rack=lerpf(rack,desired,1.-exp(-dt*36.))
 	hand=move_toward(hand,input.z,dt*(6. if input.z>0. else 7.5))
 	# In drive, hold the opposite pedal through a stop to change direction.
@@ -264,18 +273,36 @@ func step(c,road,dt,input):
 	pitch_speed+=dt*(pitch_moment+.308*fx)/(mass*1.62)
 	roll+=dt*roll_speed
 	pitch+=dt*pitch_speed
-	# Passive rotational drag, with less resistance on a handbrake turn.
-	rate+=dt*(yaw_moment/(mass*feel[3])-rate*(1.05+float(restoring)*4.45+breakaway*(.7+4.*smoothstep(.26,.52,slip_amount)))*contacts*.25)
-	# Arcade drift: steer into the slide to tighten its arc. Added corner
-	# force is perpendicular to travel so it cannot accelerate the car.
-	var slide=breakaway*contacts*.25*smoothstep(10.,20.,forward_speed)
-	if slide>0. and not restoring:
-		var arc=wheel_input*slide*(8.8 if rwd else 3.1)
-		fx+=mass*arc*sin(beta)
-		fy+=mass*arc*cos(beta)
-		var lock_angle=(.59 if rwd else .42)*wheel_input
-		var rotation=clampf((lock_angle-beta)*3.6,-1.35,1.35)
-		rate+=dt*slide*(rotation*.88-rate*.45)
+	# Use tyre yaw on entry. As the rear slides, damp yaw relative to
+	# the actual velocity vector, so grip changes do not whip the tail back.
+	var grounded=contacts*.25
+	var slide=breakaway*grounded*smoothstep(9.,16.,forward_speed)
+	var tail=signf(beta) if slip_amount>.035 else signf(wheel_input)
+	var into=wheel_input*tail
+	var velocity_scale=1.-.13*smoothstep(43.,72.,speed)
+	var angle=velocity_scale*(tune[0]+tune[1]*into)*(.43+.57*pull)*(.08+.92*pedal)*(1.-.85*smoothstep(.67,1.24,-counter_time))
+	# Centred steering runs wider. A brief opposite tap trims the radius
+	# before sustained opposite lock commits to straightening.
+	var open_line=(1.-smoothstep(0.,.9,into))*(1.-smoothstep(35.,55.,speed))
+	var arc=slide*(wheel_input*tune[2]-tail*(open_line*6.5+maxf(0.,-into)*4.))
+	# Perpendicular to velocity. Steering tightens or opens the line without
+	# boosting speed. No curve lookahead or correction toward track centre.
+	fx+=mass*arc*sin(beta)
+	fy+=mass*arc*cos(beta)
+	# Under power, soften the energy lost to sideways tyre scrub at speed.
+	# Cancel only part of negative work, never braking, handbrake or drag.
+	var scrub=maxf(0.,fy*sin(beta)-fx*cos(beta))
+	var saved=scrub*.42*smoothstep(31.,61.,speed)*slide*pedal*(1.-hand)*(1.-brake)
+	fx+=saved*cos(beta)
+	fy-=saved*sin(beta)
+	var turn_rate=(fx*sin(beta)+fy*cos(beta))/(mass*maxf(speed,8.))
+	var free_yaw=yaw_moment/(mass*feel[3])-rate*1.05*grounded
+	var target_rate=turn_rate+clampf((angle*tail-beta)*tune[3],-1.48,1.48)
+	var blend=slide*smoothstep(.008,.085,slip_amount)
+	if restoring:
+		target_rate=turn_rate-clampf(beta*8.,-1.8,1.8)
+		blend=grounded*smoothstep(.01,.09,slip_amount)
+	rate+=dt*lerpf(free_yaw,(target_rate-rate)*15.,blend)
 	forward_accel=fx/mass
 	corner_accel=fy/mass
 	c.v+=dt*((fx*co-fy*si-drag*c.v)/mass+9.81*old.basis.z.y)

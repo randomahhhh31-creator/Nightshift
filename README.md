@@ -26,7 +26,18 @@ Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Ga
 
 ## Drift and camera controls
 
-Steer into a turn at speed and tap Space or Slide. Alternatively, lift off the throttle for a beat and get back on the gas while steering. Hold throttle to carry the slide, steer into it to tighten the arc, and lift or countersteer to straighten out. The Mako Turbo and Strada XR have the strongest rear-drive rotation.
+Start with the Mako Turbo on Orbit Park. Turn at speed and use one of these inputs.
+
+- **Grip** — hold the brake through turn-in, then accelerate. A brake held beyond 0.19 seconds skips drift entry.
+- **Brake tap** — tap S or Brake briefly while steering, then return to gas. Keep the press under 0.19 seconds.
+- **Lift** — release the gas for 0.07–0.36 seconds, then reapply it while steering. A quarter-second lift gives more rotation than a quick lift.
+- **Slide** — tap Space or Slide for the strongest entry.
+
+Steer into the slide to tighten the arc. Let steering centre to widen the line. Use Shift with W or the 65% Gas pedal to reduce angle. A short opposite tap trims the line. Hold opposite lock or lift to straighten out. With no steering, a slide unwinds after about a second.
+
+The Mako holds the biggest angle. The Strada carries fast arcs, the Kestrel turns in quickly and the Vela stays planted. The chase camera follows your direction of travel through slides.
+
+The entry controls draw on the [R4 driving manual](https://secure.cdn.us.playstation.com/manuals/classic/games/r4-ridge-racer-type-4-manual-en.pdf#page=6) and [EA's NFS Unbound handling guide](https://forums.ea.com/discussions/need-for-speed-unbound-discussion-en/under-the-hood-show-up-and-show-off/9398276/replies/9398279). Nightshift uses its own tyre forces and yaw control. Run `line_test.gd` for repeatable flat-road manoeuvres and `bowl_test.gd` for Orbit Park drift distances.
 
 Press C or tap Camera to cycle through Chase, Wide, Hood and Bumper. Hold Z or hold Camera to look back. Drag with the right mouse button or swipe on an empty part of the race screen to orbit. Release to recenter. The mouse wheel adjusts chase distance.
 

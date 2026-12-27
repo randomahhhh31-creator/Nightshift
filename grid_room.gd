@@ -1,7 +1,7 @@
 extends RefCounted
 # The same room channel fans out one host snapshot to all guests.
 const LIMIT=12
-const MOTOR=["yaw","rate","gear","rpm","speed","beta","rack","height","pitch","roll","breakaway","pedal","wheel_input","lift_time","hand","shift_time"]
+const MOTOR=["yaw","rate","gear","rpm","speed","beta","rack","height","pitch","roll","breakaway","pedal","wheel_input","lift_time","hand","shift_time","pull","counter_time","hand_time","slide_release","restoring"]
 var link
 var game
 var bus

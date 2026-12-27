@@ -6,9 +6,11 @@ In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
 DRIFT AND CAMERA
-At speed, steer and tap Space or Slide. You can also lift for a beat and
-reapply gas while steering. Hold throttle to carry a slide and countersteer
-or lift to exit. Try the Mako Turbo or Strada XR for more rotation.
+Turn at speed. Tap Space or Slide for a big drift, or tap the brake
+briefly and get back on the gas. Hold the brake longer for grip.
+Lift off gas for 0.1 to 0.3 seconds and reapply for a smaller or bigger
+slide. Steer in to tighten, centre to widen, feather gas to reduce angle.
+Lift or hold opposite steering to exit. Try the Mako Turbo on Orbit Park.
 C or Camera cycles Chase, Wide, Hood and Bumper. Hold Z or Camera to look
 back. Right-drag or swipe open screen space to orbit. Scroll to zoom.
 
