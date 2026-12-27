@@ -5,6 +5,18 @@ Android players can install and update the game through NightshiftLauncher.apk.
 In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
+DRIFT AND CAMERA
+At speed, steer and tap Space or Slide. You can also lift for a beat and
+reapply gas while steering. Hold throttle to carry a slide and countersteer
+or lift to exit. Try the Mako Turbo or Strada XR for more rotation.
+C or Camera cycles Chase, Wide, Hood and Bumper. Hold Z or Camera to look
+back. Right-drag or swipe open screen space to orbit. Scroll to zoom.
+
+FRIENDS
+Choose + Friend on the leaderboard and accept requests in Friends.
+Requests sync when both drivers are visible. Your list stays on this device.
+Offline lap records remain public even when you hide your live presence.
+
 ONLINE
 Open Global Leaderboard, select a circuit and invite an available player.
 Accept from the garage to skip typing a code. Visible players share names

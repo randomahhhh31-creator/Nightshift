@@ -23,8 +23,15 @@ func run():
 		var nick=["Apex","Delta","Sky","Nova","Echo"][i]
 		var id=["1d000","e2a65","eed91","d0936","38ad6"][i]
 		board.people[id]={"id":id,"nick":nick,"laps":[60892+i*813,0,0,0,0,0,0],"free":i!=3}
+	board.directory.records["92099"]={"id":"92099","nick":"Echo","laps":[66181,0,0,0,0,0,0],"free":false}
+	board.people.erase("38ad6")
+	board.directory.contacts={"e2a65":{"state":"friend","nick":"Delta"},"92099":{"state":"friend","nick":"Echo"},"eed91":{"state":"incoming","nick":"Sky"}}
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("res://docs/board.jpg",.94)
+	tap(770,56)
+	await RenderingServer.frame_post_draw
+	assert(board.friends and board.rows_for_board().size()==3)
+	root.get_texture().get_image().save_jpg("res://docs/friends.jpg",.94)
 	tap(86,61)
 	assert(not board.shown)
 	board.enabled=false

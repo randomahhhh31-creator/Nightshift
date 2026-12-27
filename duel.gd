@@ -497,7 +497,7 @@ func command(key:int):
 		KEY_E,KEY_Q:
 			if not c.motor.automatic: c.motor.shift(1 if key==KEY_E else -1)
 const BODY=["d","x","v","lateral","drift","tow","braking","jolt","hit","lap","place","finish","split","lap_time"]
-const ENGINE=["speed","rate","yaw","gear","rpm","pitch","roll","height","beta","rack","wheel_input","breakaway","hand","pedal","slide_best","sliding_distance","heave","pitch_speed","roll_speed","counter_time","restoring","shift_time","hand_time","pull","slide_grace","brake_pressure","slide_release","shift_hold"]
+const ENGINE=["speed","rate","yaw","gear","rpm","pitch","roll","height","beta","rack","wheel_input","breakaway","hand","pedal","slide_best","sliding_distance","heave","pitch_speed","roll_speed","counter_time","restoring","shift_time","hand_time","pull","slide_grace","brake_pressure","slide_release","shift_hold","lift_time"]
 func pack(c):
 	var data=PackedFloat32Array()
 	for k in BODY: data.append(float(c.get(k)))

@@ -22,10 +22,10 @@ var dropped=0
 
 func start(code,host):
 	for direction in (["host","guest"] if host else ["guest","host"]):
-		var secret="nightshift-3/"+direction+"/"+code
+		var secret="nightshift-4/"+direction+"/"+code
 		enc.append(("cipher/"+secret).sha256_buffer())
 		mac.append(("auth/"+secret).sha256_buffer())
-		var topic=field("nightshift/3/"+("path/"+secret).sha256_text().left(32))
+		var topic=field("nightshift/4/"+("path/"+secret).sha256_text().left(32))
 		if enc.size()==1: outbox=topic
 		else: inbox=topic
 	socket.supported_protocols=PackedStringArray(["mqtt"])

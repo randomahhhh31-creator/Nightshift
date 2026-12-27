@@ -80,6 +80,27 @@ func run():
 	finger(2,0,0,false)
 	finger(3,0,0,false)
 	assert(g.touch.throttle()==1.)
+	var rig=g.camera_controls
+	rig.profile_path="user://test-view.cfg"
+	var initial=rig.view
+	for i in 4:
+		tap(422,58)
+		await RenderingServer.frame_post_draw
+		assert(rig.view==(initial+i+1)%4 and g.cam.position.is_finite())
+	finger(5,640,340)
+	var look=InputEventScreenDrag.new()
+	look.index=5
+	look.relative=Vector2(90,11)
+	g._input(look)
+	assert(absf(rig.orbit)>.5 and g.touch.throttle()==1.)
+	finger(5,730,351,false)
+	assert(rig.drag==-1)
+	finger(6,423,51)
+	rig.pressed_at-=350
+	await RenderingServer.frame_post_draw
+	finger(6,423,51,false)
+	assert(rig.view==initial)
+	print("CAMERA PASS")
 	tap(780,50)
 	await RenderingServer.frame_post_draw
 	assert(g.mode=="paused" and not g.touch.down("gas"))

@@ -28,7 +28,7 @@ var laps=1
 var row=0
 var time=0.
 var countdown=0.
-var camera_view=0
+var camera_controls=preload("res://camera_controls.gd").new()
 var gear=1
 var automatic=true
 var camera_pitch=0.
@@ -79,6 +79,7 @@ func _ready():
 	link.name="Duel"
 	add_child(link)
 	store.load("user://touring.cfg")
+	camera_controls.view=clampi(store.get_value("camera","view",0),0,3)
 	build_map()
 	add_child(world)
 	world.tracing=tracing
@@ -119,6 +120,7 @@ func select_car():
 	world.prepare_car(garage)
 	garage.transform=road.frame(49.,0.)
 func start():
+	camera_controls.reset()
 	wake.reset()
 	if sim:
 		for c in sim.cars: c.node.queue_free()
@@ -205,6 +207,7 @@ func toggle_credits():
 func _notification(what):
 	if not touch or not touch.enabled or not is_inside_tree(): return
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		camera_controls.reset()
 		touch.clear()
 		if mode=="race" and not link.active: mode="paused"
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -214,6 +217,7 @@ func _notification(what):
 		else: get_tree().quit()
 func _input(e):
 	if social.event(e): return
+	if camera_controls.event(self,e): return
 	if touch.event(self,e): return
 	if credits and credits.visible:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_I]: credits.hide()
@@ -233,7 +237,8 @@ func _input(e):
 		KEY_L:
 			tracing=not tracing
 			world.tracing=tracing
-		KEY_C: camera_view=1-camera_view
+		KEY_C:
+			if mode in ["count","race","paused"]: camera_controls.cycle(self)
 		KEY_G:
 			automatic=not automatic
 			if sim: sim.chassis.automatic=automatic
@@ -360,9 +365,7 @@ func position_cars(dt):
 	camera_roll=lerpf(camera_roll,roll_delta,1.-exp(-9.*dt))
 	cam.position-=up*camera_pitch*6.8
 	cam.position+=direction.cross(up)*camera_roll*2.4
-	if camera_view:
-		cam.position=p.node.transform*Vector3(0,1.34,-.75)
-		look=p.node.transform*Vector3(0,.74,-18)
+	look=camera_controls.apply(self,dt,base,direction,up,look)
 	cam.look_at(look+up*.13,up)
 	cam.rotate_object_local(Vector3.BACK,camera_roll*.24)
 	cam.fov=lerpf(cam.fov,54.+pace*31.+surge*4.+p.tow*2.+gravity*4.,1.-exp(-6.*dt))
@@ -412,6 +415,7 @@ func draw():
 		front.draw(self)
 		return
 	var p=sim.player
+	if Time.get_ticks_msec()<camera_controls.label_until: label(camera_controls.VIEWS[camera_controls.view],640,178,20,Y,true,1)
 	if not touch.enabled and sound.banner>0. and sound.radio and not sound.mute and mode=="race":
 		slant(419,20,419,44,DARK)
 		label("N   /   "+sound.SONGS[sound.index].to_upper()+"     ·     "+sound.artist(),637,49,16,ICE,true,1)

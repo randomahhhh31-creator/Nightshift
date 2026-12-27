@@ -5,6 +5,7 @@ const SETUP=[[532.,1010.,2.91,2.04,.98,.48],[628.,1180.,2.48,2.34,1.11,0.],[776.
 const FEEL=[[10.2,1.11,4.3,2.34,1.12,1.09],[9.45,1.,3.85,2.78,1.085,1.0],[9.85,.94,3.35,3.25,1.155,1.13],[9.35,1.,3.85,2.78,1.085,1.]]
 var feel
 var slide_release=0.
+var lift_time=0.
 var counter_time=0.
 var restoring=false
 const RATIOS=[2.46,1.95,1.63,1.36,1.15,1.]
@@ -34,7 +35,7 @@ var corner_accel=0.
 var axle_load=[0.,0.]
 var reverse_wait=0.
 func steering_range(v):
-	return feel[1]*(.036+(LOCK-.036)/(1.+pow(v/14.,2.)))
+	return feel[1]*(.042+(LOCK-.042)/(1.+pow(v/(15.7 if spec[5]==0. else 14.3),2.)))
 
 var rack=0.
 var wheel_input=0.
@@ -98,10 +99,15 @@ func step(c,road,dt,input):
 	speed=Vector2(c.v,c.lateral).length()
 	# Keyboard rack. Travel depends only on speed and input, never the route.
 	var slip_amount=absf(beta)
-	var ready=smoothstep(10.,22.,forward_speed)*smoothstep(.007,.064,absf(rack)+absf(rate)*.22)
+	var rwd=spec[5]==0.
+	var ready=smoothstep(9.,19.,forward_speed)*smoothstep(.006,.058,absf(rack)+absf(rate)*.22+absf(input.x)*.031)
+	# A brief lift followed by throttle while cornering starts a power slide.
+	var flick=input.y>.5 and lift_time>=.065 and lift_time<=.34 and absf(input.x)>.4 and ready>.35
+	if input.y==0. and (pedal>.55 or lift_time>0.): lift_time+=dt
+	else: lift_time=0.
 	# A quick key tap still takes time to release hydraulic pressure.
 	pull=maxf(0.,pull-dt)
-	if input.z>.5 and ready>.2 and hand_time==0.: pull=.083
+	if flick or (input.z>.5 and ready>.2 and hand_time==0.): pull=.125 if rwd else .11
 	var lever=input.z>.5 or pull>0.
 	if lever: hand_time+=dt
 	else: hand_time=0.
@@ -117,10 +123,10 @@ func step(c,road,dt,input):
 		slide_release=0.
 	else:
 		slide_release=move_toward(slide_release,1. if input.y<=0. else 0.,dt*7.)
-		if breakaway>.03 and (slide_release>.52 or counter_time>.45 or slip_amount>.52): restoring=true
+		if breakaway>.03 and (slide_release>.52 or counter_time>.31 or slip_amount>.68): restoring=true
 	# Keep a rolling rear axle when feathering the pedal, with a progressive
 	# return to grip as throttle comes off or the driver winds on opposite lock.
-	var sustain=smoothstep(.03,.105,slip_amount)*(.57+.43*pedal)*(1.-.32*spec[5])
+	var sustain=smoothstep(.018,.077,slip_amount)*(.68+.32*pedal)*(1.-.32*spec[5])
 	var target_slip=maxf(kick,sustain*minf(1.,breakaway*2.6))
 	if restoring or forward_speed<10. or c.hit>.05 or c.jolt>.48: target_slip=0.
 	breakaway=move_toward(breakaway,target_slip,dt*(31. if target_slip>breakaway else (3.35 if restoring else 1.6)))
@@ -128,8 +134,8 @@ func step(c,road,dt,input):
 	var drift_lock=smoothstep(.04,.24,slip_amount)*maxf(breakaway,float(restoring))
 	var opposite=wheel_input*beta<0.
 	var releasing=absf(input.x)<absf(wheel_input) or wheel_input*input.x<0.
-	wheel_input=move_toward(wheel_input,input.x,dt*(7.8+drift_lock*2.2 if releasing else feel[2]+drift_lock*1.8))
-	var extra=drift_lock*((.115+smoothstep(.34,.52,counter_time)*.16) if opposite else .014)
+	wheel_input=move_toward(wheel_input,input.x,dt*(7.8+drift_lock*2.2 if releasing else feel[2]*1.24+drift_lock*2.2))
+	var extra=drift_lock*((.115+smoothstep(.34,.52,counter_time)*.16) if opposite else (.062 if rwd else .04))
 	var desired=(steering_range(speed)+extra)*wheel_input*(.62+.38*absf(wheel_input))
 	rack=lerpf(rack,desired,1.-exp(-dt*36.))
 	hand=move_toward(hand,input.z,dt*(6. if input.z>0. else 7.5))
@@ -232,10 +238,10 @@ func step(c,road,dt,input):
 		corner*=1.-.10*smoothstep(.16,.65,alpha)
 		# The rear tyres regain lateral bite as the handbrake releases.
 		if not front:
-			var spin_loss=(.73+.16*pedal)*(1.-.73*smoothstep(.055,.46,alpha))
+			var spin_loss=(.73+.16*pedal)*(1.-.73*smoothstep(.055,.55 if rwd else .46,alpha))
 			corner*=1.-maxf(lock*.54,breakaway*spin_loss)
 		else:
-			corner*=1.-breakaway*.25*smoothstep(.08,.29,alpha)
+			corner*=1.-breakaway*(.10 if rwd else .21)*smoothstep(.08,.29,alpha)
 		# Sidewall deflection builds over distance, instead of full lateral
 		# force the instant the steering changes.
 		var relaxation=(.92 if front else 1.16)/maxf(22.,absf(u))
@@ -260,6 +266,16 @@ func step(c,road,dt,input):
 	pitch+=dt*pitch_speed
 	# Passive rotational drag, with less resistance on a handbrake turn.
 	rate+=dt*(yaw_moment/(mass*feel[3])-rate*(1.05+float(restoring)*4.45+breakaway*(.7+4.*smoothstep(.26,.52,slip_amount)))*contacts*.25)
+	# Arcade drift: steer into the slide to tighten its arc. Added corner
+	# force is perpendicular to travel so it cannot accelerate the car.
+	var slide=breakaway*contacts*.25*smoothstep(10.,20.,forward_speed)
+	if slide>0. and not restoring:
+		var arc=wheel_input*slide*(8.8 if rwd else 3.1)
+		fx+=mass*arc*sin(beta)
+		fy+=mass*arc*cos(beta)
+		var lock_angle=(.59 if rwd else .42)*wheel_input
+		var rotation=clampf((lock_angle-beta)*3.6,-1.35,1.35)
+		rate+=dt*slide*(rotation*.88-rate*.45)
 	forward_accel=fx/mass
 	corner_accel=fy/mass
 	c.v+=dt*((fx*co-fy*si-drag*c.v)/mass+9.81*old.basis.z.y)
@@ -299,43 +315,3 @@ func step(c,road,dt,input):
 	else:
 		slide_grace=maxf(0.,slide_grace-dt)
 		if slide_grace==0. or c.hit>0.: sliding_distance=0.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

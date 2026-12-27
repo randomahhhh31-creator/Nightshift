@@ -24,13 +24,25 @@ Open **Settings → Edit Touch Layout**, drag buttons into position and tap **Sa
 
 Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Gas** to feather the throttle. Tap **Slide** while turning to start a drift. Release the throttle or countersteer to recover.
 
-## Global leaderboard and invites
+## Drift and camera controls
 
-Open **Global Leaderboard** in the garage. Change circuits with the arrows. The board ranks currently visible drivers by their locally recorded best lap for that circuit. Drivers without a time appear last. It is a live, unofficial list with no permanent account or verified results. Names can repeat. The short ID distinguishes sessions.
+Steer into a turn at speed and tap Space or Slide. Alternatively, lift off the throttle for a beat and get back on the gas while steering. Hold throttle to carry the slide, steer into it to tighten the arc, and lift or countersteer to straighten out. The Mako Turbo and Strada XR have the strongest rear-drive rotation.
 
-![Example online list with sample lap times](docs/board.jpg)
+Press C or tap Camera to cycle through Chase, Wide, Hood and Bumper. Hold Z or hold Camera to look back. Drag with the right mouse button or swipe on an empty part of the race screen to orbit. Release to recenter. The mouse wheel adjusts chase distance.
 
-**Invite** opens a room and sends the selected driver an invitation for up to 45 seconds. The other player accepts from their garage. Room codes still work. The leaderboard uses a public MQTT channel. Visibility is on by default and publishes the in-game name, lap times, availability and a temporary session public key. Select **Visible** to hide and disconnect from the list. Stale entries expire in about 17 seconds. The invite payload is encrypted for the receiving session. Treat display names as unverified and accept invitations only from people you trust.
+## Friends and lap records
+
+Select **+ Friend** beside a driver on the global leaderboard. The recipient can accept or decline from **Friends**. The list shows requests first, followed by connected friends and offline friends. Tap **Invite** to open a room without sending a code. Both players must be visible at the same time for requests and changes to sync. A teal dot means the driver is online.
+
+![Friends list with example drivers](docs/friends.jpg)
+
+Each installation keeps a local profile key and friends list. Renaming yourself preserves your friendships. Clearing app data or changing devices creates a separate identity. There is no account recovery.
+
+**Global Leaderboard** ranks drivers per circuit, including offline drivers with saved times. Results are self-reported. A signature ties each update to a profile but cannot verify how the lap was driven. Clients save records locally and exchange signed copies. Public brokers may clear retained messages, so a new installation may need to wait until another driver with a copy reconnects.
+
+![Sample circuit rankings](docs/board.jpg)
+
+Visibility is on by default. Your in-game name, best laps, availability and stable public identifier are shared on public channels. Select **Visible** to disconnect from the list. Going hidden does not erase previously published records. Friend actions and invite codes are encrypted for the recipient. Only accept invites from people you trust.
 
 ## Two players
 
