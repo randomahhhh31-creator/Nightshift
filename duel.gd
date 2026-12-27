@@ -39,6 +39,8 @@ var remote_auto=true
 var messages=[]
 var notice_until=0
 var round_id=0
+var final_received=false
+var repeat_final=0.
 var last_chat=-1000
 
 func clean(value,limit):
@@ -146,6 +148,11 @@ func poll_room(dt):
 		message="Waiting for a driver" if server else "Joining room..."
 		deadline=0. if server else 18.
 	idle+=dt
+	if server and active and game.mode=="finish" and not final_received:
+		repeat_final-=dt
+		if repeat_final<=0.:
+			send_state(game.sim,true)
+			repeat_final=.25
 	retry-=dt
 	if retry<=0.:
 		retry=1.
@@ -155,8 +162,6 @@ func poll_room(dt):
 			if server: relay.send(2,config())
 			else: relay.send(3,[round_id])
 		elif game.mode=="menu" and server: advertise()
-		elif game.mode=="finish" and server:
-			send_state(game.sim,true)
 		else: relay.send(11)
 	if active and idle>14.:
 		failed()
@@ -199,6 +204,12 @@ func handle(op,v):
 		var nick=decode_text(v,12)
 		if nick: update_name(1 if server else 0,nick)
 		return
+	if active and op==17 and server and n==1 and v[0]==round_id:
+		final_received=true
+		return
+	if not server and op==9 and active and game.mode=="finish" and n>=3 and v[2]==round_id:
+		if relay: relay.send(17,[round_id])
+		return
 	if active and op==14:
 		if Time.get_ticks_msec()-last_chat>=150:
 			last_chat=Time.get_ticks_msec()
@@ -220,7 +231,7 @@ func handle(op,v):
 		return
 	if op==16 and active and n==1 and v[0]==round_id:
 		return_room()
-	elif op in [2,13] and n>5 and game.mode in ["menu","finish"]:
+	elif n>5 and (op==2 or (op==13 and game.mode in ["menu","finish"])):
 		if v[0]<0 or v[0]>=game.Course.NAMES.size() or v[1]<1 or v[1]>5 or v[2]<0 or v[2]>12 or v[3]<0 or v[3]>3: return
 		if op==2 and v[4]<=round_id: return
 		circuit=int(v[0])
@@ -272,6 +283,7 @@ func handle(op,v):
 			if op==9:
 				game.social.options=false
 				game.mode="finish"
+				if relay: relay.send(17,[round_id])
 		elif op==8 and n>=10 and n<=94 and (n-10)%7==0:
 			var hits=[]
 			var marks=[]
@@ -400,6 +412,8 @@ func begin(count):
 	active=true
 	panel=false
 	ack=0
+	final_received=false
+	repeat_final=.25
 	previous_throttle=-1.
 	frames=0
 	last_input=Vector3.ZERO
@@ -479,7 +493,7 @@ func tick(dt,keys):
 		elif frames%(3 if relay else 2)==0: send_state(sim,false)
 	else:
 		if relay:
-			if frames%3==0 or keys!=last_input:
+			if frames%6==0 or keys!=last_input:
 				relay.send(5,[frames,keys.x,keys.y,keys.z,round_id],true)
 				last_input=keys
 		else: drive.rpc_id(1,round_id,frames,keys)

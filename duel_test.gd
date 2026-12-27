@@ -78,7 +78,15 @@ func run():
 			driven=false
 			damaged=false
 			if host:
-				await create_timer(1.2).timeout
+				if online:
+					for wait_tick in 450:
+						if link.final_received: break
+						await physics_frame
+					if not link.final_received:
+						print("NO RESULT ACK")
+						quit(1)
+						return
+				await create_timer(.4).timeout
 				link.circuit=2
 				link.bots=3
 				link.advertise()
@@ -97,7 +105,17 @@ func run():
 				return
 			print("DUEL PASS touch=",game.touch.enabled," host=",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
 			assert(game.sim.player.place>0 and game.sim.cars[0].wear.length()>.1)
-			await create_timer(.5 if host else .9).timeout
+			if host:
+				for wait_tick in 600:
+					if (online and link.final_received) or (not online and link.messages.size()>2): break
+					await physics_frame
+				if (online and not link.final_received) or (not online and link.messages.size()<3):
+					print("RESULT CONFIRMATION TIMEOUT")
+					quit(1)
+					return
+			else:
+				if not online: link.post("Results received")
+				await create_timer(2.).timeout
 			link.shutdown()
 			for p in game.sound.get_children(): p.stop()
 			await create_timer(.18).timeout
