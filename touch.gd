@@ -161,6 +161,7 @@ func draw(g):
 		button(g,Rect2(530,610,162,88),"RESET","reset")
 		button(g,Rect2(702,610,187,88),"SAVE","save",true)
 		return
+	if g.link.active and g.mode=="finish": return
 	if g.mode=="menu" or not enabled: return
 	if g.mode in ["paused","finish"]:
 		if not g.link.active:
@@ -201,5 +202,5 @@ func control_faces(g):
 			var center=box.get_center()
 			g.ui.draw_polyline(PackedVector2Array([center+Vector2(13*d,-22),center-Vector2(12*d,0),center+Vector2(13*d,22)]),g.DARK if active else col,8,true)
 		else:
-			var title="LEAVE" if action=="pause" and g.link.active else LABELS.get(action,action.to_upper())
+			var title="ROOM" if action=="pause" and g.link.active else LABELS.get(action,action.to_upper())
 			g.label(title,box.get_center().x,box.get_center().y+7,21 if action in LABELS else 25,g.DARK if active else col,true,1)

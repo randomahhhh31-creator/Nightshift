@@ -6,12 +6,18 @@ In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
 HEAD TO HEAD
-Choose cars in the garage. The host selects the track and number of laps.
+Use Edit Name and choose cars in the garage.
 
 1. Host taps Host Room (PC shortcut U then H). Wait until a code appears.
 2. Tap Copy Room Code or press C to copy the invite and send it privately to the other driver.
 3. Guest taps Join Code, enters or pastes the code and taps Join.
-4. The countdown starts automatically. Esc leaves the room.
+4. Host chooses a circuit, laps and 0–12 AI drivers, then taps Start Race.
+5. Tap Chat or press Y to send a message. Racing continues while typing.
+6. Both human drivers finish to see results. Host can start another race
+   on any circuit from that screen without sharing another code.
+
+During a race use Room or Esc to bring up room options. The host can end
+a race early and return both players to the lobby. Leave closes the room.
 
 Online play needs internet access to the shared public EMQX broker via
 secure WebSockets on port 8084. The game encrypts racing messages with

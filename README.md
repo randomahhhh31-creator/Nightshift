@@ -26,7 +26,17 @@ Use the arrows to steer and the pedals to accelerate or brake. Slide to **65% Ga
 
 ## Two players
 
-Windows and Android share rooms. Use the same release and choose cars first. The host selects the circuit and laps, taps **Host Room** and shares the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. The race starts automatically. On PC, U opens multiplayer options including LAN hosting.
+Both drivers need the same version. Select **Edit Name** in the garage to save a name of up to 12 characters on your device. Choose a car before joining. Tap **Host Room** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
+
+![Multiplayer room](docs/room.jpg)
+
+The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **Start Race**. Both players stay connected after the finish. The host can change the settings on the results screen or use **Room → End Race** to return early. Esc or P opens the room menu while driving. Opening menus and typing releases your controls while the race continues.
+
+- Tap **Chat** or press **Y**. Send with Enter or **Send**. The last 40 messages stay in memory until you leave the room.
+- Nameplates identify cars. The live leaderboard follows your position. Yellow marks your car, cyan marks the other player and grey marks AI.
+- Results appear when both human drivers finish. AI still racing are marked DNF.
+
+![Race with driver labels and live standings](docs/grid.jpg)
 
 ![Room keypad](docs/join.jpg)
 
@@ -42,13 +52,14 @@ Open project.godot in Godot 4.5, import assets, then run with F5. Use the matchi
 - **Android launcher** — run `./android-launcher/Build.ps1` with JAVA_HOME and ANDROID_HOME set, SDK 35 and build tools 35.0.0. Sign unsigned.apk with the same certificate as the game. Forks must also update the repository in android-launcher/src/Main.java.
 - **Releases** — publish Nightshift.exe, NightshiftLauncher.exe, NightshiftLauncher.apk and Nightshift.apk as assets of a stable GitHub release. Keep the Windows game filename unchanged. Forks should change the repository constant in launcher/Launcher.cs.
 
-The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. duel.gd and room_relay.gd handle multiplayer.
+The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. social.gd handles driver profiles, chat and room controls. duel.gd and room_relay.gd handle multiplayer.
 
 ### Tests
 
 ```
 godot --headless --fixed-fps 60 --script controls_test.gd
 godot --script touch_test.gd --fixed-fps 60 -- --touch
+godot --script room_ui_test.gd --fixed-fps 60 -- --touch
 godot --headless --script circuit_test.gd
 ```
 

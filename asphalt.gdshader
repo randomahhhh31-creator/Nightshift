@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded;
 #include "res://trace.gdshaderinc"
-uniform vec4 car_pos[13];
-uniform vec4 car_back[13];
-uniform vec4 paint[13];
+uniform vec4 car_pos[14];
+uniform vec4 car_back[14];
+uniform vec4 paint[14];
 uniform int vehicle_count;
 varying vec3 world;
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
@@ -38,7 +38,7 @@ void fragment(){
  vec3 lights=lamp*vec3(.12,.14,.19)*(.22+.78*max(roof,night))*(.42+.58*smoothstep(0.,6.,abs(x)));
 
  float shadow=0.;
- for(int i=0;i<13;i++){
+ for(int i=0;i<14;i++){
   if(i>=vehicle_count)break;
   vec3 delta=world-car_pos[i].xyz;
   if(dot(delta,delta)>8100.)continue;
@@ -73,10 +73,3 @@ void fragment(){
  shade*=1.-.43*shadow*sun;
  ALBEDO=shade+lights*.78;
 }
-
-
-
-
-
-
-

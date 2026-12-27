@@ -21,7 +21,6 @@ var frames=0
 var ack=0
 var history=[]
 var last_input=Vector3.ZERO
-var sent_damage=[-1,-1]
 var old_laps=0
 var old_rivals=0
 
@@ -30,6 +29,86 @@ var relay
 var ready_online=false
 var idle=0.
 var retry=0.
+var username="Driver"
+var names=["Host","Guest"]
+var bots=0
+var circuit=0
+var rounds=1
+var remote_auto=true
+var messages=[]
+var notice_until=0
+var round_id=0
+var last_chat=-1000
+
+func clean(value,limit):
+	var result=""
+	for ch in value:
+		var u=ch.unicode_at(0)
+		if u>=32 and u!=127 and not (u>=0x200b and u<=0x200f) and not (u>=0x2028 and u<=0x202e) and not (u>=0x2066 and u<=0x2069):
+			result+=ch
+		if result.length()>=limit: break
+	return result.strip_edges()
+func encode_text(value):
+	return Array(value.to_utf8_buffer())
+func decode_text(data,limit):
+	if data.size()>limit*4: return ""
+	var bytes=PackedByteArray()
+	for x in data:
+		if x<0 or x>255: return ""
+		bytes.append(int(x))
+	return clean(bytes.get_string_from_utf8(),limit)
+func driver(id):
+	if id<2: return names[id]
+	return "AI · "+["NOVA","KAI","JET","IRIS","REX","MIRA","ASH","ECHO","RIO","LEX","AYA","ZERO"][id-2]
+func transmit(op,values):
+	if relay: relay.send(op,values)
+	elif peer and opponent: control.rpc_id(opponent,op,PackedFloat32Array(values))
+@rpc("any_peer","call_remote","reliable")
+func control(op:int,v:PackedFloat32Array):
+	if v.size()>512: return
+	if not active:
+		if server or sender()!=1 or op!=13: return
+	elif sender()!=opponent: return
+	if op not in [2,9,13,14,16]: return
+	for x in v:
+		if not is_finite(x) or absf(x)>100000000.: return
+	handle(op,v)
+func post(value):
+	var line=clean(value,100)
+	if not active or line.is_empty(): return
+	transmit(14,encode_text(line))
+	log_line(0 if server else 1,line)
+func log_line(id,line):
+	if line.is_empty(): return
+	messages.append([id,line])
+	if messages.size()>40: messages.pop_front()
+	notice_until=Time.get_ticks_msec()+5500
+func config():
+	return [circuit,rounds,bots,host_model,round_id]+encode_text(username)
+func advertise():
+	transmit(13,config())
+func enter_room():
+	old_laps=game.laps
+	old_rivals=game.rivals
+	active=true
+	panel=false
+	deadline=0.
+	game.touch.clear()
+	if names[0].to_lower()==names[1].to_lower():
+		names[0]+=" · H"
+		names[1]+=" · G"
+func launch():
+	if not server or not active or game.mode not in ["menu","finish"]: return
+	round_id+=1
+	transmit(2,config())
+	begin(rounds)
+func return_room():
+	if not active: return
+	if server: transmit(16,[round_id])
+	game.menu()
+	deadline=0.
+	game.social.options=false
+	game.touch.clear()
 func connect_room(as_host):
 	server=as_host
 	entry=false
@@ -56,28 +135,37 @@ func poll_room(dt):
 	if retry<=0.:
 		retry=1.
 		if not active:
-			if not server: relay.send(1,[game.choice,int(game.automatic)])
+			if not server: relay.send(1,[game.choice,int(game.automatic)]+encode_text(username))
 		elif game.mode=="count" and game.countdown>10.:
-			if server: relay.send(2,[game.track_id,game.laps,host_model])
+			if server: relay.send(2,config())
 			else: relay.send(3)
+		elif game.mode=="menu" and server: advertise()
 		elif game.mode=="finish" and server:
 			send_state(game.sim,true)
 		else: relay.send(11)
-	if active and game.mode!="finish" and idle>14.:
+	if active and idle>14.:
 		failed()
 		return
 	while relay and relay.packets.size():
 		var packet=relay.packets.pop_front()
 		handle(packet[0],packet[1])
 func send_state(sim,final):
-	var data=PackedFloat32Array([sim.clock,ack])
+	var data=PackedFloat32Array([sim.clock,ack,round_id])
 	data.append_array(pack(sim.cars[0]))
 	data.append_array(pack(sim.cars[1]))
-	for c in sim.cars:
+	for c in sim.cars.slice(0,2):
 		var details=pack_damage(c)
 		data.append(details.size())
 		data.append_array(details)
-	relay.send(9 if final else 7,data,not final)
+	for c in sim.cars.slice(2):
+		for k in BOT_FIELDS: data.append(float(c.get(k)))
+	if relay: relay.send(9 if final else 7,data,not final)
+	elif final: transmit(9,data)
+	else: state.rpc_id(opponent,data)
+const BOT_FIELDS=["d","x","v","lateral","steering","drift","twist","braking","lap","place","finish"]
+@rpc("authority","call_remote","unreliable_ordered",2)
+func state(data:PackedFloat32Array):
+	if active and data.size()<=512: handle(7,data)
 func pack_damage(c):
 	var data=[c.id,c.damage_version]
 	for v in [c.wear,c.wheel_damage]:
@@ -90,15 +178,17 @@ func handle(op,v):
 	idle=0.
 	var n=v.size()
 	if op==10:
-		if game.mode!="finish": shutdown("Other driver left the room.")
-		elif relay:
-			relay.close()
-			relay=null
+		shutdown("Other driver left the room.")
+		return
+	if active and op==14:
+		if Time.get_ticks_msec()-last_chat>=150:
+			last_chat=Time.get_ticks_msec()
+			log_line(1 if server else 0,decode_text(v,100))
 		return
 	if server:
-		if op==1 and not active and n==2 and v[0]>=0 and v[0]<=3:
-			hello(0,int(v[0]),v[1]>.5)
-		elif active:
+		if op==1 and not active and n>2 and v[0]>=0 and v[0]<=3:
+			hello(0,int(v[0]),v[1]>.5,decode_text(v.slice(2),12))
+		elif active and game.mode in ["race","count"]:
 			if op==3 and game.mode=="count":
 				if game.countdown>10.: loaded()
 				else: relay.send(4,[game.countdown])
@@ -108,16 +198,34 @@ func handle(op,v):
 			elif op==5 and n==4: drive(int(v[0]),Vector3(v[1],v[2],v[3]))
 			elif op==6 and n==1: command(int(v[0]))
 		return
-	if op==2 and n==3 and not active:
-		setup(int(v[0]),int(v[1]),int(v[2]))
-	elif active:
+	if op==16 and active and n==1 and v[0]==round_id:
+		return_room()
+	elif op in [2,13] and n>5 and game.mode in ["menu","finish"]:
+		if v[0]<0 or v[0]>=game.Course.NAMES.size() or v[1]<1 or v[1]>5 or v[2]<0 or v[2]>12 or v[3]<0 or v[3]>3: return
+		if op==2 and v[4]<=round_id: return
+		circuit=int(v[0])
+		rounds=int(v[1])
+		bots=int(v[2])
+		host_model=int(v[3])
+		if not active:
+			opponent=1
+			remote_model=game.choice
+			names=[decode_text(v.slice(5),12),username]
+			enter_room()
+		if op==2:
+			round_id=int(v[4])
+			begin(rounds)
+			if relay: relay.send(3)
+			else: loaded.rpc_id(1)
+	elif active and game.mode in ["count","race"]:
 		if op==4 and n==1 and game.mode=="count" and game.countdown>10.:
 			go()
 			game.countdown=clampf(v[0],0.,3.)
 		elif op in [7,9] and n>=24+2*(BODY.size()+ENGINE.size()+20):
-			var mid=2+BODY.size()+ENGINE.size()+20
-			var a=v.slice(2,mid)
-			var end=2*mid-2
+			if v[2]!=round_id: return
+			var mid=3+BODY.size()+ENGINE.size()+20
+			var a=v.slice(3,mid)
+			var end=2*mid-3
 			var b=v.slice(mid,end)
 			for i in 2:
 				if end>=n: return
@@ -126,6 +234,11 @@ func handle(op,v):
 				if length<10 or end+length>n: return
 				if v[end+1]>game.sim.cars[i].damage_version: handle(8,v.slice(end,end+length))
 				end+=length
+			if n-end!=bots*BOT_FIELDS.size(): return
+			for bot in game.sim.cars.slice(2):
+				for k in BOT_FIELDS:
+					bot.set(k,type_convert(v[end],typeof(bot.get(k))))
+					end+=1
 			for car in [a,b]:
 				var gear=int(car[BODY.size()+3])
 				if gear==0 or gear< -1 or gear>6: return
@@ -165,6 +278,11 @@ func shutdown(reason=""):
 		game.rivals=old_rivals
 		game.laps=old_laps
 	active=false
+	game.social.close()
+	game.social.options=false
+	messages.clear()
+	notice_until=0
+	round_id=0
 	opponent=0
 	message=reason
 	panel=reason!=""
@@ -228,47 +346,43 @@ func join():
 	message="Connecting..."
 	deadline=12.
 func connected():
-	hello.rpc_id(1,nonce,game.choice,game.automatic)
+	hello.rpc_id(1,nonce,game.choice,game.automatic,username)
 @rpc("any_peer","call_remote","reliable")
-func hello(key:int,model:int,auto:bool):
-	if not server or opponent: return
+func hello(key:int,model:int,auto:bool,nick:String):
+	if not server or opponent or not peer and not relay: return
 	var id=sender()
 	if (not relay and key!=nonce) or model<0 or model>3:
 		peer.disconnect_peer(id)
 		deadline=0.
 		return
 	opponent=id
-	deadline=20.
 	host_model=game.choice
 	remote_model=model
-	message="Setting up race..."
-	if relay: relay.send(2,[game.track_id,game.laps,host_model])
-	else: setup.rpc_id(id,game.track_id,game.laps,host_model)
-	begin(game.laps)
-	game.sim.cars[1].motor.automatic=auto
-	game.countdown=30.
-@rpc("authority","call_remote","reliable")
-func setup(track:int,laps:int,model:int):
-	if active or track<0 or track>=game.Course.NAMES.size() or laps<1 or laps>5 or model<0 or model>3: return
-	opponent=1
-	host_model=model
-	remote_model=game.choice
-	if game.track_id!=track: game.switch_track(track-game.track_id)
-	begin(laps)
-	game.countdown=30.
-	if relay: relay.send(3)
-	else: loaded.rpc_id(1)
-func begin(rounds):
-	old_laps=game.laps
-	old_rivals=game.rivals
-	game.laps=rounds
+	remote_auto=auto
+	circuit=game.track_id
+	rounds=game.laps
+	bots=0
+	names=[username,clean(nick,12)]
+	if names[1].is_empty(): names[1]="Guest"
+	enter_room()
+	advertise()
+func begin(count):
+	game.social.close()
+	game.social.options=false
+	game.touch.clear()
+	history.clear()
+	if game.sim: game.menu()
+	if game.track_id!=circuit: game.switch_track(circuit-game.track_id)
+	game.laps=count
 	active=true
 	panel=false
 	ack=0
 	frames=0
-	sent_damage=[-1,-1]
 	last_input=Vector3.ZERO
 	game.start()
+	if server: game.sim.cars[1].motor.automatic=remote_auto
+	game.countdown=30.
+	deadline=25.
 @rpc("any_peer","call_remote","reliable")
 func loaded():
 	if server and sender()==opponent and game.countdown>10.:
@@ -282,13 +396,13 @@ func go():
 	game.countdown=3.
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func drive(seq:int,keys:Vector3):
-	if not server or not active or sender()!=opponent or seq<=ack or not keys.is_finite(): return
+	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent or seq<=ack or not keys.is_finite(): return
 	ack=seq
 	last_input=keys.clamp(-Vector3.ONE,Vector3.ONE)
 	elapsed=0.
 @rpc("any_peer","call_remote","reliable")
 func command(key:int):
-	if not server or not active or sender()!=opponent: return
+	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent: return
 	var c=game.sim.cars[1]
 	if c.place: return
 	match key:
@@ -332,18 +446,11 @@ func tick(dt,keys):
 		elapsed+=dt
 		sim.remote_input=last_input if elapsed<(.7 if relay else .36) else Vector3.ZERO
 		sim.tick(dt,keys)
-		for c in sim.cars:
-			if sent_damage[c.id]!=c.damage_version:
-				sent_damage[c.id]=c.damage_version
-				if not relay: damage.rpc_id(opponent,c.id,c.dents,c.strikes,c.wear,c.wheel_damage,c.crash)
-		if relay:
-			if frames%6==0 and sim.finished<2: send_state(sim,false)
-		elif frames%2==0 or sim.finished==2:
-			snapshot.rpc_id(opponent,sim.clock,ack,pack(sim.cars[0]),pack(sim.cars[1]))
-		if sim.finished==2 and game.mode!="finish":
-			if relay: send_state(sim,true)
-			else: results.rpc_id(opponent,sim.clock,pack(sim.cars[0]),pack(sim.cars[1]))
+		if sim.cars[0].place and sim.cars[1].place:
+			send_state(sim,true)
 			game.mode="finish"
+			game.social.options=false
+		elif frames%(6 if relay else 3)==0: send_state(sim,false)
 	else:
 		if relay:
 			if frames%6==0 or keys!=last_input:
@@ -353,10 +460,10 @@ func tick(dt,keys):
 		history.append([frames,keys])
 		if history.size()>36: history.pop_front()
 		sim.clock+=dt
-		var host_car=sim.cars[0]
-		if not host_car.place:
-			host_car.d+=host_car.v*dt
-			host_car.x+=host_car.lateral*dt
+		for other in sim.cars:
+			if other!=sim.player and not other.place:
+				other.d+=other.v*dt
+				other.x+=other.lateral*dt
 		if not sim.player.place: predict(keys)
 func predict(keys):
 	var sim=game.sim
@@ -387,6 +494,7 @@ func snapshot(clock:float,seq:int,a:PackedFloat32Array,b:PackedFloat32Array):
 		for pair in history: predict(pair[1])
 @rpc("authority","call_remote","reliable")
 func results(clock:float,a:PackedFloat32Array,b:PackedFloat32Array):
+	game.social.options=false
 	snapshot(clock,frames,a,b)
 	game.mode="finish"
 
@@ -397,6 +505,7 @@ func key(e):
 		if k==KEY_ESCAPE:
 			shutdown()
 			return true
+		if game.mode in ["menu","finish"]: return true
 		if not server and (k==KEY_G or (game.mode=="race" and k in [KEY_Q,KEY_E,KEY_F])):
 			if relay: relay.send(6,[k])
 			else: command.rpc_id(1,k)

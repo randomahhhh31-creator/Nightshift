@@ -53,7 +53,7 @@ var font=SystemFont.new()
 func build(course):
 	road=course
 	grid_origin=Vector2(int(road.center.x)-842,-943.5)
-	for data in [bodies,colors,directions]: data.resize(13)
+	for data in [bodies,colors,directions]: data.resize(14)
 	rng.seed=8207+road.layout
 	font.font_names=["Arial"]
 	font.font_weight=900
@@ -318,28 +318,3 @@ func furniture():
 			b.box(u,Vector3(0,3.3,0),Vector3(12.,3.5,.4),NAVY,false)
 			legend(u,Vector3(0,3.35,.21),["FORMA","HYPER  98","VEKTOR","SPLIT / S"][int(d/48)%4],1.58,AMBER if dir>0 else BLUE)
 		if d%360==0: flush()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -2,6 +2,7 @@ extends Node3D
 const Course=preload("res://course.gd")
 const Drive=preload("res://drive.gd")
 const Auto=preload("res://cars.gd")
+var social=preload("res://social.gd").new()
 var front=preload("res://garage_ui.gd").new()
 var touch=preload("res://touch.gd").new()
 var link=preload("res://duel.gd").new()
@@ -99,6 +100,8 @@ func _ready():
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.draw.connect(draw)
 	ui.draw.connect(touch.draw.bind(self))
+	social.attach(self)
+	ui.draw.connect(social.draw)
 	font.font_names=["Arial"]
 	font.font_weight=700
 	bold.font_names=["Arial Black","Arial"]
@@ -121,7 +124,7 @@ func start():
 		for c in sim.cars: c.node.queue_free()
 	garage.hide()
 	if link.active:
-		sim=Drive.new(road,link.host_model,1,laps)
+		sim=Drive.new(road,link.host_model,1+link.bots,laps)
 		sim.duel(link.remote_model,not link.server)
 	else:
 		sim=Drive.new(road,choice,rivals,laps,randi())
@@ -135,8 +138,20 @@ func start():
 	for c in sim.cars:
 		c.node=Auto.new()
 		add_child(c.node)
-		c.node.make(c.model,Color(Drive.PAINT[c.model] if link.active else (colors[(c.id-1)%colors.size()] if c.id else Drive.PAINT[choice])))
+		c.node.make(c.model,Color(Drive.PAINT[c.model] if link.active and c.id<2 else (colors[(c.id-1)%colors.size()] if c.id else Drive.PAINT[choice])))
 		world.prepare_car(c.node)
+		if link.active:
+			var tag=Label3D.new()
+			tag.text=link.driver(c.id)
+			tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			tag.modulate=social.tint(c.id)
+			tag.font=font
+			tag.font_size=40
+			tag.outline_size=12
+			tag.position.y=1.68 if c==sim.player else 1.97
+			tag.pixel_size=.006 if c==sim.player else (.009 if c.id<2 else .007)
+			tag.visibility_range_end=95. if c.id<2 else 31.
+			c.node.add_child(tag)
 	sim.player.node.tire_marks()
 	mode="count"
 	countdown=3.
@@ -197,6 +212,7 @@ func _notification(what):
 		elif mode!="menu": menu()
 		else: get_tree().quit()
 func _input(e):
+	if social.event(e): return
 	if touch.event(self,e): return
 	if credits and credits.visible:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_I]: credits.hide()
@@ -253,6 +269,7 @@ func _input(e):
 		elif mode=="paused": mode="race"
 	elif mode=="finish" and e.keycode==KEY_ENTER: start()
 func gas():
+	if social.blocked(): return 0.
 	if touch.throttle()>0.: return touch.throttle()
 	return (.65 if Input.is_key_pressed(KEY_SHIFT) else 1.) if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.
 func _physics_process(dt):
@@ -269,7 +286,7 @@ func _physics_process(dt):
 		var last_lap=sim.player.lap
 		var keys=Vector3(steer,-1. if brake else gas(),float(touch.down("slide") or Input.is_key_pressed(KEY_SPACE)))
 		if link.active:
-			link.tick(dt,keys if not sim.player.place else Vector3.ZERO)
+			link.tick(dt,keys if not social.blocked() and not sim.player.place else Vector3.ZERO)
 			return
 		sim.tick(dt,keys)
 		if sim.player.lap>last_lap:
@@ -388,6 +405,7 @@ func slant(x,y,w,h,col):
 	ui.draw_colored_polygon(PackedVector2Array([Vector2(x+14,y),Vector2(x+w+14,y),Vector2(x+w,y+h),Vector2(x,y+h)]),col)
 func draw():
 	if touch.editing or (hudless and mode=="race"): return
+	if link.active and mode in ["menu","finish"]: return
 	if mode=="menu":
 		front.draw(self)
 		return
