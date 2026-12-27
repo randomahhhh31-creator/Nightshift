@@ -32,21 +32,27 @@ Press C or tap Camera to cycle through Chase, Wide, Hood and Bumper. Hold Z or h
 
 ## Friends and lap records
 
-Select **+ Friend** beside a driver on the global leaderboard. The recipient can accept or decline from **Friends**. The list shows requests first, followed by connected friends and offline friends. Tap **Invite** to open a room without sending a code. Both players must be visible at the same time for requests and changes to sync. A teal dot means the driver is online.
+Select **+ Friend** beside a driver on the global leaderboard. The recipient can accept or decline from **Friends**. The list shows requests first, followed by connected friends and offline friends. Tap **Invite** to open a room without sending a code. Requests are stored online so friends can respond later. A teal dot means the driver is online.
 
 ![Friends list with example drivers](docs/friends.jpg)
 
-Each installation keeps a local profile key and friends list. Renaming yourself preserves your friendships. Clearing app data or changing devices creates a separate identity. There is no account recovery.
+Open **Account** on your main device and press **Create Link Code**. On your second device open **Account**, enter the private 16-character code and tap **Link This Device** within five minutes. Both devices should be visible. This switches the second device to the main account's friends list and keeps the faster time for each circuit. Existing friend lists are not merged. You can generate a fresh code from a linked device. Losing every linked installation means losing access. Keep the local profile key and link codes private.
 
-**Global Leaderboard** ranks drivers per circuit, including offline drivers with saved times. Results are self-reported. A signature ties each update to a profile but cannot verify how the lap was driven. Clients save records locally and exchange signed copies. Public brokers may clear retained messages, so a new installation may need to wait until another driver with a copy reconnects.
+**Global Leaderboard** ranks drivers per circuit, including offline drivers with saved times. Results are self-reported. A signature ties each update to a profile but cannot verify how the lap was driven. The [Nightshift API](https://nightshift-racing-31.playfulcuckoo256.chatgpt.site) stores personal bests and friends in D1 independently of live presence. Visible clients sync from the menu. The current feed covers up to 2,000 recently synced accounts. Hosting availability and quotas apply. To test the backend locally, run `node backend/test.mjs` on Node 24. The test uses in-memory SQLite.
 
 ![Sample circuit rankings](docs/board.jpg)
 
-Visibility is on by default. Your in-game name, best laps, availability and stable public identifier are shared on public channels. Select **Visible** to disconnect from the list. Going hidden does not erase previously published records. Friend actions and invite codes are encrypted for the recipient. Only accept invites from people you trust.
+Visibility is on by default. Your in-game name, best laps, availability and stable public identifier are shared on public channels. Select **Visible** to disconnect from the list. Going hidden does not erase previously published records. The account service stores friend relationships. Invite codes are encrypted for the recipient. Only accept invites from people you trust.
 
-## Two players
+## Online grids for 2–12 players
 
-Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. Tap **Host Room** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
+Choose your car and tap **Host 12**. Use **Invite Friends** or copy the private room code for **Join Code**. The host chooses the track, laps and optional AI for up to 14 total cars. Everyone should join before the host starts. The host simulates the race and broadcasts updates through the relay. Use a stable connection. The host leaving ends the session.
+
+![Twelve-driver lobby preview](docs/grid_lobby.jpg)
+
+## Two-player duels
+
+Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. Tap **Duel** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
 
 ![Multiplayer room](docs/room.jpg)
 

@@ -125,7 +125,10 @@ func start():
 	if sim:
 		for c in sim.cars: c.node.queue_free()
 	garage.hide()
-	if link.active:
+	if link.grid:
+		sim=Drive.new(road,link.grid.models[0],link.grid.ids.size()-1+link.bots,laps)
+		sim.grid(link.grid.models,link.grid.autos,link.grid.slot)
+	elif link.active:
 		sim=Drive.new(road,link.host_model,1+link.bots,laps)
 		sim.duel(link.remote_model,not link.server)
 	else:
@@ -140,7 +143,7 @@ func start():
 	for c in sim.cars:
 		c.node=Auto.new()
 		add_child(c.node)
-		c.node.make(c.model,Color(Drive.PAINT[c.model] if link.active and c.id<2 else (colors[(c.id-1)%colors.size()] if c.id else Drive.PAINT[choice])))
+		c.node.make(c.model,Color(Drive.PAINT[c.model] if link.active and c.id<link.names.size() else (colors[(c.id-1)%colors.size()] if c.id else Drive.PAINT[choice])))
 		world.prepare_car(c.node)
 		if link.active:
 			var tag=Label3D.new()
@@ -152,8 +155,8 @@ func start():
 			tag.font_size=40
 			tag.outline_size=12
 			tag.position.y=1.68 if c==sim.player else 1.97
-			tag.pixel_size=.006 if c==sim.player else (.009 if c.id<2 else .007)
-			tag.visibility_range_end=95. if c.id<2 else 31.
+			tag.pixel_size=.006 if c==sim.player else (.009 if c.id<link.names.size() else .007)
+			tag.visibility_range_end=95. if c.id<link.names.size() else 31.
 			c.node.add_child(tag)
 	sim.player.node.tire_marks()
 	mode="count"
@@ -211,7 +214,7 @@ func _notification(what):
 		touch.clear()
 		if mode=="race" and not link.active: mode="paused"
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if social.board.shown or front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
+		if social.board.cloud.panel or social.board.shown or front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
 		elif mode in ["paused","race"]: touch.key(self,KEY_P)
 		elif mode!="menu": menu()
 		else: get_tree().quit()
@@ -459,7 +462,7 @@ func draw():
 		slant(28,370,210,75,DARK)
 		label("POWER   %d%%"%roundi(p.engine_scale*100),49,399,17,Y)
 		label("GRIP   F %d   R %d"%[roundi(p.suspension.x*100),roundi(p.suspension.y*100)],49,427,16,ICE)
-	if link.active and p.place and mode=="race": label("FINISHED    /    WAITING FOR RIVAL",640,205,23,Y,true,1)
+	if link.active and p.place and mode=="race": label("FINISHED    /    WAITING FOR DRIVERS",640,205,23,Y,true,1)
 	if telemetry:
 		rect(35,155,262,204,Color(.04,.04,.1,.87))
 		label("WHEEL LOAD    /    kN",49,184,18,Y)

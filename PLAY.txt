@@ -14,7 +14,15 @@ back. Right-drag or swipe open screen space to orbit. Scroll to zoom.
 
 FRIENDS
 Choose + Friend on the leaderboard and accept requests in Friends.
-Requests sync when both drivers are visible. Your list stays on this device.
+Requests and best laps sync from the garage while visible.
+Go to Account > Create Link Code on the main device. On the other device,
+enter the private code in Account and tap Link This Device within 5 minutes.
+This uses the main friends list and keeps faster laps from either device.
+Keep at least one linked installation to retain account access.
+
+GRID RACING
+Choose Host 12. Invite friends or copy the room code for Join Code.
+Wait for everyone to join, then start. The host must stay connected.
 Offline lap records remain public even when you hide your live presence.
 
 ONLINE
@@ -30,7 +38,7 @@ HEAD TO HEAD
 Choose your car in the garage. Tap Username to change your display name.
 You can also rename yourself in the lobby or through Room during a race.
 
-1. Host taps Host Room (PC shortcut U then H). Wait until a code appears.
+1. Host taps Duel (PC shortcut U then H). Wait until a code appears.
 2. Tap Copy Room Code or press C to copy the invite and send it privately to the other driver.
 3. Guest taps Join Code, enters or pastes the code and taps Join.
 4. Host chooses a circuit, laps and 0–12 AI drivers, then taps Start Race.

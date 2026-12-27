@@ -14,6 +14,8 @@ var phase=0
 var incoming=PackedByteArray()
 var seq=0
 var last=0
+var shared=false
+var sequences={}
 var ping=0.
 var pong=0.
 var packets=[]
@@ -125,7 +127,7 @@ func send(op,values=[],fast=false,probe=false):
 		send(op,values,fast)
 	else: write(48,outbox+payload)
 func receive(data,via_udp=false):
-	if data.size()<64 or data.size()>2048 or data.size()%16!=0: return
+	if data.size()<64 or data.size()>(3072 if shared else 2048) or data.size()%16!=0: return
 	var sealed=data.slice(0,data.size()-32)
 	if not crypto.constant_time_compare(sign_data(mac[1],sealed),data.slice(data.size()-32)): return
 	var aes=AESContext.new()
@@ -134,11 +136,16 @@ func receive(data,via_udp=false):
 	aes.finish()
 	var number=body.decode_u32(0)
 	var count=body.decode_u16(6)
-	if number<=(direct.last_seq if via_udp else last) or count>body.size()-8 or count%4: return
+	if (not shared and number<=(direct.last_seq if via_udp else last)) or count>body.size()-8 or count%4: return
 	var values=body.slice(8,count+8).to_float32_array()
 	for x in values:
 		if not is_finite(x) or absf(x)>100000000.: return
 	var op=body.decode_u16(4)
+	if shared:
+		if not values.size(): return
+		var id=int(values[0])
+		if number<=sequences.get(id,0) or (not sequences.has(id) and sequences.size()>=128): return
+		sequences[id]=number
 	if via_udp:
 		if op not in [5,7,9,20,21,23,24]: return
 		direct.last_seq=number
@@ -153,7 +160,7 @@ func receive(data,via_udp=false):
 func close():
 	direct.close()
 	if online:
-		send(10)
+		if not shared: send(10)
 		write(224,PackedByteArray())
 		socket.poll()
 	socket.close()

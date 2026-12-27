@@ -6,6 +6,7 @@ const PAINT=["54e8dc","ff4933","f5f2e9","ffbc17"]
 const TOP=[68.,72.,75.,77.]
 const SPEC=[[57.,12.9,1.13],[64.,11.9,1.00],[69.,9.2,1.04],[77.,12.5,1.015]]
 const Chassis=preload('res://chassis.gd')
+var grid_keys={}
 var remote_input=Vector3.ZERO
 var chassis
 var road
@@ -125,6 +126,14 @@ func duel(other_model,guest):
 		player=other
 		chassis=player.motor
 
+func grid(models,autos,seat):
+	for i in models.size():
+		var c=cars[i]
+		c.model=models[i]
+		c.motor=Chassis.new(road,c,TOP[c.model])
+		c.motor.automatic=bool(autos[i])
+	player=cars[seat]
+	chassis=player.motor
 func recover(c=player):
 	c.x=0.
 	c.v=0.
@@ -215,7 +224,7 @@ func advance(c,dt,input):
 	if not c.motor:
 		rival(c,dt,pilot(c))
 	else:
-		if c!=player: input=remote_input
+		if c!=player: input=grid_keys.get(c.id,remote_input)
 		c.braking=input.y<0. or input.z>.5
 		for i in 3: c.motor.step(c,road,dt/3.,input)
 	if c.d>=(c.lap+1)*road.LENGTH and not c.place:

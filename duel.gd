@@ -28,6 +28,7 @@ var old_rivals=0
 
 const AXLES=["travel","stroke_rate","tire_force","axle_load","spin","wheel_angle"]
 var relay
+var grid
 var ready_online=false
 var idle=0.
 var retry=0.
@@ -72,6 +73,9 @@ func decode_text(data,limit):
 		bytes.append(int(x))
 	return clean(bytes.get_string_from_utf8(),limit)
 func driver(id):
+	if grid:
+		if id<names.size(): return names[id]
+		id=id-names.size()+2
 	if id<2: return names[id]
 	return "AI · "+["NOVA","KAI","JET","IRIS","REX","MIRA","ASH","ECHO","RIO","LEX","AYA","ZERO"][id-2]
 func transmit(op,values):
@@ -90,6 +94,9 @@ func control(op:int,v:PackedFloat32Array):
 func post(value):
 	var line=clean(value,100)
 	if not active or line.is_empty(): return
+	if grid:
+		grid.chat(grid.slot,line)
+		return
 	transmit(14,encode_text(line))
 	log_line(0 if server else 1,line)
 func log_line(id,line):
@@ -100,8 +107,14 @@ func log_line(id,line):
 func config():
 	return [circuit,rounds,bots,host_model,round_id]+encode_text(username)
 func advertise():
+	if grid:
+		grid.roster()
+		return
 	transmit(13,config())
 func probe(op,id):
+	if grid:
+		grid.send(41,[id])
+		return
 	if relay: relay.send(op,[id],true)
 	elif peer and opponent: measure.rpc_id(opponent,op,id)
 @rpc("any_peer","call_remote","unreliable",3)
@@ -110,7 +123,7 @@ func measure(op:int,id:int):
 func enter_room():
 	stats=preload("res://net_stats.gd").new()
 	if peer or relay: stats.start(server)
-	if relay: relay.direct.start(test_loopback)
+	if relay and not grid: relay.direct.start(test_loopback)
 	old_laps=game.laps
 	old_rivals=game.rivals
 	active=true
@@ -118,9 +131,13 @@ func enter_room():
 	deadline=0.
 	game.touch.clear()
 	raw_names=names.duplicate()
-	update_name(0,raw_names[0])
+	if not grid: update_name(0,raw_names[0])
 func rename_driver(nick):
 	username=nick
+	if active and grid:
+		if server: grid.rename(0,nick)
+		else: grid.send(44,encode_text(nick))
+		return
 	if active:
 		update_name(0 if server else 1,nick)
 		transmit(15,encode_text(nick))
@@ -136,20 +153,30 @@ func update_name(id,nick):
 			if tag: tag.text=driver(c.id)
 func launch():
 	if not server or not active or game.mode not in ["menu","finish"]: return
+	if grid:
+		grid.launch()
+		return
 	round_id+=1
 	transmit(2,config())
 	begin(rounds)
 func return_room():
 	if not active: return
-	if server: transmit(16,[round_id])
+	if server and grid:
+		grid.send(45,[round_id])
+		for id in grid.quit_ids.keys(): grid.remove(id)
+		grid.quit_ids.clear()
+	elif server: transmit(16,[round_id])
 	game.menu()
 	deadline=0.
 	game.social.options=false
 	game.touch.clear()
-func connect_room(as_host):
+func connect_room(as_host,large=false):
 	server=as_host
 	entry=false
-	if server: code=Crypto.new().generate_random_bytes(12).hex_encode().to_upper()
+	if server:
+		code=Crypto.new().generate_random_bytes(12).hex_encode().to_upper()
+		if large: code="FA12"+code.right(20)
+		elif code.begins_with("FA12"): code="B"+code.right(23)
 	relay=preload("res://room_relay.gd").new()
 	ready_online=false
 	deadline=20.
@@ -157,6 +184,9 @@ func connect_room(as_host):
 	retry=0.
 	message="Connecting to online relay..."
 	relay.start(code,server)
+	if code.begins_with("FA12"):
+		grid=preload("res://grid_room.gd").new()
+		grid.open(self)
 func poll_room(dt):
 	relay.poll(dt)
 	if active: relay.direct.poll(dt,relay)
@@ -346,6 +376,10 @@ func _ready():
 
 func shutdown(reason=""):
 	stats.log_file=null
+	if grid:
+		if game.social is RefCounted and "board" in game.social: game.social.board.shown=false
+		grid.send(10)
+		grid=null
 	if relay:
 		relay.close()
 		relay=null
@@ -375,7 +409,8 @@ func departed(id):
 func arrived(id):
 	if server and not opponent: deadline=6.
 func _process(dt):
-	if relay: poll_room(dt)
+	if grid: grid.poll(dt)
+	elif relay: poll_room(dt)
 	if active and (relay or peer): stats.tick(self,dt)
 	if server and peer and not opponent and deadline>0. and deadline<=dt:
 		for id in multiplayer.get_peers(): peer.disconnect_peer(id)
@@ -463,7 +498,8 @@ func begin(count):
 	frames=0
 	last_input=Vector3.ZERO
 	game.start()
-	if server: game.sim.cars[1].motor.automatic=remote_auto
+	if server:
+		if not grid: game.sim.cars[1].motor.automatic=remote_auto
 	else: motion.reset(game.sim)
 	game.countdown=30.
 	deadline=25.
@@ -519,6 +555,7 @@ func unpack(c,data):
 			i+=1
 var previous_throttle=-1.
 func prelaunch():
+	if grid: return
 	if not relay or server or game.countdown>1.: return
 	var pedal=game.gas()
 	if previous_throttle!=pedal or frames%12==0:
@@ -526,6 +563,9 @@ func prelaunch():
 		previous_throttle=pedal
 	frames+=1
 func tick(dt,keys):
+	if grid:
+		grid.tick(dt,keys)
+		return
 	var sim=game.sim
 	frames+=1
 	if server:
@@ -569,7 +609,8 @@ func key(e):
 			return true
 		if game.mode in ["menu","finish"]: return true
 		if not server and (k==KEY_G or (game.mode=="race" and k in [KEY_Q,KEY_E,KEY_F])):
-			if relay: relay.send(6,[k,round_id])
+			if grid: grid.send(36,[round_id,k])
+			elif relay: relay.send(6,[k,round_id])
 			else: command.rpc_id(1,k)
 		return k in [KEY_R,KEY_P,KEY_ENTER] or (game.sim.player.place and k in [KEY_F,KEY_Q,KEY_E])
 	if not panel: return false

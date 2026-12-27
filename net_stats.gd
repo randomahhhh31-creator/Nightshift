@@ -55,7 +55,7 @@ func tick(link,dt):
 			pending.erase(id)
 			sample(false)
 	if now>=next:
-		next=now+500
+		next=now+(3500 if link.grid else 500)
 		token=(token+1)%65536
 		pending[token]=now
 		link.probe(20,token)

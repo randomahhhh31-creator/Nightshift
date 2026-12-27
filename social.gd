@@ -60,6 +60,9 @@ func event(e):
 		else: return true
 		g.get_viewport().set_input_as_handled()
 		return true
+	if pressed and board.cloud.panel:
+		if e.keycode==KEY_ESCAPE: board.cloud.toggle()
+		return true
 	if pressed and board.shown:
 		if e.keycode==KEY_ESCAPE: board.browse()
 		return true
@@ -83,7 +86,7 @@ func event(e):
 				actions.clear()
 				command.call()
 				return true
-	return board.shown or blocked() or (room.active and g.mode in ["menu","finish"])
+	return board.cloud.panel or board.shown or blocked() or (room.active and g.mode in ["menu","finish"])
 func btn(x,y,w,h,title,fn,col=Color("272c4a"),size=21):
 	var box=Rect2(x,y,w,h)
 	g.front.block(g,box,col,12)
@@ -98,14 +101,19 @@ func change(i,step):
 	match i:
 		0: room.circuit=posmod(room.circuit+step,g.Course.NAMES.size())
 		1: room.rounds=1+posmod(room.rounds-1+step,5)
-		2: room.bots=posmod(room.bots+step,13)
+		2: room.bots=posmod(room.bots+step,15-room.grid.ids.size() if room.grid else 13)
 	room.advertise()
 func panel(x,y,w,h):
 	g.front.block(g,Rect2(x,y,w,h),Color(.05,.06,.14,.95),14)
+func copy_grid():
+	DisplayServer.clipboard_set(room.code)
+	copied_until=Time.get_ticks_msec()+1800
 func lobby():
 	g.rect(0,0,1280,720,Color(.024,.03,.08,.89))
-	g.label("NIGHTSHIFT    /    ROOM %02d"%(room.round_id+1),42,66,30,g.ICE,true)
-	btn(590,20,265,66,"USERNAME",open.bind(true))
+	g.label("GRID   /   %02d OF 12"%room.names.size() if room.grid else "NIGHTSHIFT    /    ROOM %02d"%(room.round_id+1),42,66,30,g.ICE,true)
+	if room.grid and room.server and g.mode=="menu":
+		btn(590,20,265,66,"INVITE FRIENDS",board.browse.bind(true),g.ICE)
+	else: btn(590,20,265,66,"USERNAME",open.bind(true))
 	btn(870,20,185,66,"CHAT   /   Y",open,g.ICE)
 	btn(1070,20,172,66,"LEAVE",room.shutdown)
 	panel(38,104,556,497)
@@ -118,6 +126,13 @@ func lobby():
 			g.label("%02d"% (standings_rank(c)+1),64,y,19,col,true)
 			g.label(fit(room.driver(c.id),280,20),121,y,20,col)
 			g.label(g.fmt(c.finish) if c.place else "DNF",565,y,19,col,false,2)
+	elif room.grid:
+		for i in room.names.size():
+			var y=178+i*28
+			g.label("%02d"% (i+1),61,y,17,tint(i),true)
+			g.label(fit(room.names[i],253,20),107,y,20,tint(i))
+			g.label(g.Drive.NAMES[room.grid.models[i]],571,y,18,g.SMOKE,false,2)
+		btn(51,512,530,75,"COPIED" if Time.get_ticks_msec()<copied_until else "COPY    "+room.code,copy_grid,g.front.BUTTON,18)
 	else:
 		for i in 2:
 			var y=190+i*125
@@ -134,7 +149,8 @@ func lobby():
 			btn(1145,y+6,90,86,"›",change.bind(i,1),g.front.BUTTON,38)
 		g.label(["CIRCUIT","LAPS","AI DRIVERS"][i],933,y+33,16,g.SMOKE,true,1)
 		g.label([g.Course.NAMES[room.circuit],str(room.rounds),str(room.bots)][i],933,y+75,31,Color.WHITE,true,1)
-	if room.server: btn(624,499,618,101,"START RACE     ›",room.launch,g.Y,29)
+	if room.grid and room.names.size()<2: g.label("WAITING FOR DRIVERS",933,560,23,g.Y,true,1)
+	elif room.server: btn(624,499,618,101,"START RACE     ›",room.launch,g.Y,29)
 	else: g.label("WAITING FOR HOST",933,560,24,g.Y,true,1)
 	panel(38,616,1204,80)
 	history(61,647,2,1140)
@@ -149,6 +165,9 @@ func standings_rank(c):
 			if other.id<c.id and not other.place and c.d==other.d: rank+=1
 	return rank
 func tint(id):
+	if room.grid:
+		if id>=room.names.size(): return g.SMOKE
+		return g.Y if id==room.grid.slot else g.ICE
 	if id>=2: return g.SMOKE
 	return g.Y if id==(0 if room.server else 1) else g.ICE
 func history(x,y,count,width):
@@ -178,9 +197,12 @@ func draw():
 			btn(63,555,208,71,"OLDER",page.bind(5))
 			btn(287,555,208,71,"NEWER",page.bind(-5))
 		return
+	if room.grid and board.shown:
+		board.draw(self)
+		return
 	if not room.active:
 		if g.mode=="menu" and not room.panel and not g.front.settings:
-			if not board.shown: btn(800,124,454,74,"USERNAME    /    "+fit(room.username,238,22),open.bind(true))
+			if not board.shown and not board.cloud.panel: btn(800,124,454,74,"USERNAME    /    "+fit(room.username,238,22),open.bind(true))
 			board.draw(self)
 		return
 	if g.mode in ["menu","finish"]:

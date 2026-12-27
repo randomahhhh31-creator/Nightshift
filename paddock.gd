@@ -24,6 +24,17 @@ class Feed extends "res://room_relay.gd":
 		if online:
 			seq=seq%65535+1
 			write(51,field(topic+"/"+id)+PackedByteArray([seq>>8,seq&255])+JSON.stringify(item).to_utf8_buffer())
+var cloud=preload("res://cloud_account.gd").new()
+func contacts():
+	return cloud.contacts if cloud.owner!="" else directory.contacts
+func relation_state(id):
+	return contacts().get(id,{}).get("state","")
+func my_id():
+	return cloud.owner if cloud.owner else uid
+func live(id):
+	for device in people:
+		if cloud.aliases.get(device,device)==id: return true
+	return false
 var directory=preload("res://driver_directory.gd").new()
 var prefix="user://driver15"
 var friends=false
@@ -51,6 +62,7 @@ var last_invite=0
 var republish_at=0
 func attach(game):
 	g=game
+	cloud.attach(self)
 	enabled=g.store.get_value("profile","presence",true)
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().has("--touch"): enabled=false
 func available():
@@ -62,6 +74,7 @@ func self_row():
 func tick():
 	if not enabled and not shown: return
 	var now=Time.get_ticks_msec()
+	if enabled and key: cloud.tick(now)
 	if not feed:
 		if now<retry: return
 		if not key:
@@ -110,7 +123,7 @@ func tick():
 		if now-people[id].time>16500: people.erase(id)
 	if offer and (now>offer.until or not available()): offer={}
 	if target:
-		if g.link.active or not g.link.relay or now>expires:
+		if (g.link.active and not g.link.grid) or not g.link.relay or now>expires:
 			target={}
 		elif g.link.ready_online and now>=sent:
 			sent=now+4500
@@ -160,11 +173,13 @@ func receive(row,now,envelope={}):
 	if not people.has(id): directory.share_missing(people,now)
 	people[id]=row
 func invite(row):
-	if not available() or not feed or not feed.online: return
-	target=row
+	if not (available() or (g.link.grid and g.link.server and g.mode=="menu")) or not feed or not feed.online: return
+	target=row.duplicate()
+	target.id=row.get("device",row.id)
 	sent=0
 	expires=Time.get_ticks_msec()+45000
 	shown=false
+	if g.link.grid: return
 	g.link.panel=true
 	g.link.connect_room(true)
 	next=0
@@ -209,30 +224,38 @@ func switch_list():
 	confirm=""
 	page=0
 func relation(row,action):
-	if action=="remove" and directory.state(row.id)=="friend" and confirm!=row.id:
+	if action=="remove" and relation_state(row.id)=="friend" and confirm!=row.id:
 		confirm=row.id
 		return
 	confirm=""
-	directory.change(row,action)
+	if cloud.owner:
+		cloud.enqueue({"op":"remove" if action=="remove" else "add","target":row.id})
+		if action=="remove": cloud.contacts.erase(row.id)
+		else: cloud.contacts[row.id]={"state":"sent" if action=="request" else "friend","nick":row.nick}
+	else: directory.change(row,action)
 func rows_for_board():
 	var all=directory.records.duplicate()
+	for id in cloud.aliases: all.erase(id)
+	for id in cloud.profiles: all[id]=cloud.profiles[id]
 	for id in people:
 		var row=people[id].duplicate()
-		if directory.records.has(id): row.laps=directory.records[id].laps
-		all[id]=row
+		row.device=id
+		row.id=cloud.aliases.get(id,id)
+		if all.has(row.id): row.laps=all[row.id].laps
+		if not all.has(row.id) or row.free or not all[row.id].free: all[row.id]=row
 	if not friends:
 		for id in all.keys():
-			if not people.has(id) and all[id].laps[circuit]==0: all.erase(id)
+			if not live(id) and all[id].laps[circuit]==0: all.erase(id)
 	if friends:
-		for id in directory.contacts:
+		for id in contacts():
 			if not all.has(id):
-				all[id]={"id":id,"nick":directory.contacts[id].nick,"free":false,"laps":[0,0,0,0,0,0,0]}
+				all[id]={"id":id,"nick":contacts()[id].nick,"free":false,"laps":[0,0,0,0,0,0,0]}
 		for id in all.keys():
-			if directory.state(id) in ["","removed"]: all.erase(id)
+			if relation_state(id) in ["","removed"]: all.erase(id)
 	var rows=all.values()
 	rows.sort_custom(func(a,b):
 		if friends:
-			var priority=func(id): return 0 if directory.state(id)=="incoming" else (1 if people.has(id) else 2)
+			var priority=func(id): return 0 if relation_state(id)=="incoming" else (1 if live(id) else 2)
 			if priority.call(a.id)!=priority.call(b.id): return priority.call(a.id)<priority.call(b.id)
 		var x=a.laps[circuit]
 		var y=b.laps[circuit]
@@ -240,8 +263,12 @@ func rows_for_board():
 		return x>0 and (y==0 or x<y))
 	return rows
 func draw(s):
+	if cloud.panel:
+		cloud.draw(s)
+		return
 	if not shown:
-		var requests=directory.contacts.values().filter(func(c): return c.state=="incoming").size()
+		s.btn(800,209,454,62,"ACCOUNT    /    "+(cloud.owner.left(8) if cloud.owner else "LINK DEVICES"),cloud.toggle,g.front.PANEL,19)
+		var requests=contacts().values().filter(func(c): return c.state=="incoming").size()
 		s.btn(550,520,335,55,"GLOBAL LEADERBOARD",browse,g.front.PANEL,18)
 		s.btn(893,520,233,55,"FRIENDS"+("  +%d"%requests if requests else ""),browse.bind(true),g.ICE,18)
 		if offer:
@@ -270,13 +297,13 @@ func draw(s):
 		var y=197+(i%5)*79
 		s.panel(36,y,1205,72)
 		g.label("%02d"%(i+1),62,y+46,24,g.Y,true)
-		g.label(s.fit(row.nick,285,24),139,y+46,24,g.ICE if row.id==uid else Color.WHITE)
+		g.label(s.fit(row.nick,285,24),139,y+46,24,g.ICE if row.id==my_id() else Color.WHITE)
 		g.label("#"+row.id.left(5),438,y+45,18,g.SMOKE)
 		g.label(g.fmt(row.laps[circuit]*.001) if row.laps[circuit] else "—",624,y+46,24,Color.WHITE,true)
-		var rel=directory.state(row.id)
-		var live=people.has(row.id)
+		var rel=relation_state(row.id)
+		var live=live(row.id)
 		g.ui.draw_circle(Vector2(119,y+38),6,g.ICE if live else g.SMOKE)
-		if row.id==uid: g.label("YOU",1098,y+45,21,g.SMOKE,true,1)
+		if row.id==my_id(): g.label("YOU",1098,y+45,21,g.SMOKE,true,1)
 		elif rel=="incoming":
 			s.btn(801,y+4,205,64,"ACCEPT",relation.bind(row,"accept"),g.ICE,18)
 			s.btn(1015,y+4,205,64,"DECLINE",relation.bind(row,"remove"),g.front.BUTTON,18)

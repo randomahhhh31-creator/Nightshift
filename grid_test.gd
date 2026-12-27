@@ -1,0 +1,74 @@
+extends SceneTree
+class TestUI:
+	var options=false
+	func close(): pass
+class Game extends Node:
+	const Course=preload("res://course.gd")
+	const Drive=preload("res://drive.gd")
+	var road=Course.new()
+	var link=preload("res://duel.gd").new()
+	var social=TestUI.new()
+	var touch=preload("res://touch.gd").new()
+	var choice=0
+	var mode="menu"
+	var track_id=0
+	var automatic=true
+	var countdown=0.
+	var rivals=0
+	var laps=1
+	var sim
+	func _ready(): add_child(link)
+	func start():
+		sim=Drive.new(road,choice,link.grid.ids.size()-1+link.bots,laps)
+		sim.grid(link.grid.models,link.grid.autos,link.grid.slot)
+		mode="count"
+	func menu(): mode="menu"
+	func _physics_process(dt):
+		if mode=="count":
+			countdown-=dt
+			if countdown<=0: mode="race"
+		elif mode=="race":
+			link.tick(dt,Vector3(0,1,0))
+var peers=[]
+func _initialize(): call_deferred("run")
+func run():
+	for i in 12:
+		var g=Game.new()
+		root.add_child(g)
+		peers.append(g)
+		g.choice=i%4
+		g.link.username="Pilot"+str(i)
+		if i==0: g.link.connect_room(true,true)
+		else:
+			g.link.code=peers[0].link.code
+			g.link.join()
+		await create_timer(.17).timeout
+	var host=peers[0]
+	for tick in 3600:
+		await physics_frame
+		if tick%240==0 and peers[1].sim: print("snap ",peers[1].link.motion.last_stamp," relay ",peers[1].link.relay.last," sent ",host.link.relay.seq," dropped ",host.link.relay.dropped)
+		if tick%240==0: print("grid ",host.link.names.size()," modes ",peers.map(func(g): return g.mode)," ",host.link.message)
+		if host.mode=="menu" and peers.all(func(g): return g.link.active and g.link.names.size()==12):
+			host.link.launch()
+			if host.mode!="count":
+				quit(1)
+				return
+		if host.mode=="race" and host.sim.clock>3.:
+			if not host.sim.cars.all(func(c):return c.motor!=null and c.v>1.):
+				print("INPUT FAILURE ",host.sim.cars.map(func(c):return c.v))
+				quit(1)
+				return
+			for car in host.sim.cars: car.d=host.road.LENGTH-.01
+		if peers.all(func(g): return g.mode=="finish"):
+			var seats={}
+			for g in peers:
+				seats[g.sim.player.id]=true
+				if g.link.names[g.sim.player.id]!=g.link.username or g.sim.player.place<=0 or g.sim.player.model!=g.choice:
+					print("WRONG DRIVER")
+					quit(1)
+					return
+			print("GRID PASS unique human seats ",seats.size()," order ",host.sim.cars.map(func(c): return c.place))
+			quit(0 if seats.size()==12 else 1)
+			return
+	print("GRID TIMEOUT")
+	quit(1)
