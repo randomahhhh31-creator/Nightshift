@@ -8,6 +8,12 @@ A Godot 4.5 arcade racer with four cars, seven circuits, up to twelve AI opponen
 
 ![Driving in Halcyon with the touch controls visible](docs/touch.jpg)
 
+## Gamepad
+
+Use the left stick or D-pad to move the selection, A to select, B to go back and Start to race. LB and RB switch tracks. Text entry still uses a keyboard or touchscreen.
+
+Steer with the left stick. RT accelerates and LT brakes or reverses. A slides, B recovers, X looks back and Y changes camera. The right stick orbits. D-pad up toggles gearbox mode and LB/RB shift down/up in manual. Start pauses solo or opens room options online. Disconnecting pauses a solo race.
+
 ## Windows
 
 Run NightshiftLauncher.exe on 64-bit Windows with .NET Framework 4.8. Click **Install** and then **Play**. Godot is embedded in the game. The launcher uses the latest stable release on this repository. It compares SHA-256 digests and replaces the game only after verifying the download. Use **Roll back** to restore the previous build. Play is available offline once installed.

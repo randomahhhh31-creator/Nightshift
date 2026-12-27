@@ -57,10 +57,11 @@ func event(g,e):
 	return true
 func apply(g,dt,base,direction,up,look):
 	if drag==-1:
-		orbit=lerp_angle(orbit,0.,1.-exp(-dt*10.))
-		elevation=lerpf(elevation,0.,1.-exp(-dt*10.))
+		var stick=Vector2(g.pad.axis(JOY_AXIS_RIGHT_X,.18),g.pad.axis(JOY_AXIS_RIGHT_Y,.18)) if not g.social.blocked() else Vector2.ZERO
+		orbit=lerp_angle(orbit,-stick.x*2.65,1.-exp(-dt*10.))
+		elevation=lerpf(elevation,clampf(stick.y*.72,-.2,.72),1.-exp(-dt*10.))
 	var t=g.sim.player.node.transform
-	if (Input.is_key_pressed(KEY_Z) or (rear_finger!=-1 and Time.get_ticks_msec()-pressed_at>=270)) and not g.social.blocked():
+	if (g.pad.rear() or Input.is_key_pressed(KEY_Z) or (rear_finger!=-1 and Time.get_ticks_msec()-pressed_at>=270)) and not g.social.blocked():
 		g.cam.position=base.origin+up*1.65+direction*2.7
 		return base.origin-direction*16.+up*.72
 	if drag!=-1 or absf(orbit)>.012 or absf(elevation)>.012:

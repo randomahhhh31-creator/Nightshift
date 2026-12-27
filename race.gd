@@ -2,6 +2,9 @@ extends Node3D
 const Course=preload("res://course.gd")
 const Drive=preload("res://drive.gd")
 const Auto=preload("res://cars.gd")
+var pad=preload("res://gamepad.gd").new()
+func pad_changed(id,connected):
+	pad.connection(id,connected,self)
 var social=preload("res://social.gd").new()
 var front=preload("res://garage_ui.gd").new()
 var touch=preload("res://touch.gd").new()
@@ -69,6 +72,7 @@ const DARK=Color("111226")
 const SMOKE=Color("bcc0d1")
 const ICE=Color("6cf1e7")
 func _ready():
+	Input.joy_connection_changed.connect(pad_changed)
 	touch.restore()
 	if touch.enabled:
 		tracing=false
@@ -103,6 +107,7 @@ func _ready():
 	ui.draw.connect(touch.draw.bind(self))
 	social.attach(self)
 	ui.draw.connect(social.draw)
+	ui.draw.connect(pad.collect.bind(self))
 	font.font_names=["Arial"]
 	font.font_weight=700
 	bold.font_names=["Arial Black","Arial"]
@@ -208,6 +213,7 @@ func toggle_credits():
 	for key in licenses: credits.text+="\n\n"+key+"\n"+licenses[key]
 	ui.add_child(credits)
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pad: pad.clear()
 	if not touch or not touch.enabled or not is_inside_tree(): return
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		camera_controls.reset()
@@ -219,6 +225,9 @@ func _notification(what):
 		elif mode!="menu": menu()
 		else: get_tree().quit()
 func _input(e):
+	if pad.event(self,e):
+		get_viewport().set_input_as_handled()
+		return
 	if social.event(e): return
 	if camera_controls.event(self,e): return
 	if touch.event(self,e): return
@@ -294,6 +303,7 @@ func _physics_process(dt):
 		var brake=touch.down("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 		var last_lap=sim.player.lap
 		var keys=Vector3(steer,-1. if brake else gas(),float(touch.down("slide") or Input.is_key_pressed(KEY_SPACE)))
+		keys=pad.drive(keys)
 		if link.active:
 			link.tick(dt,keys if not social.blocked() and not sim.player.place else Vector3.ZERO)
 			return
@@ -485,12 +495,12 @@ func draw():
 		slant(559,215,155,99,DARK)
 		label(s,645,293,73,Y,true,1)
 		slant(350,633,566,45,DARK)
-		label("W   Gas     S   Brake    A / D   Steer    Space   Slide    Shift   Feather" if automatic else "W / S   Pedals    A / D   Steer    Q / E   Shift    Space   Handbrake",640,663,16,Color.WHITE,false,1)
+		label("RT / LT   Pedals    LS   Steer    A   Slide    Y   Camera" if pad.active else "W   Gas     S   Brake    A / D   Steer    Space   Slide    Shift   Feather" if automatic else "W / S   Pedals    A / D   Steer    Q / E   Shift    Space   Handbrake",640,663,16,Color.WHITE,false,1)
 	if mode=="finish" or mode=="paused":
 		rect(0,0,1280,720,Color(.025,.028,.08,.72))
 		label("FINISH    /    %02d"%p.place if mode=="finish" else "PAUSED",640,310,76,Y,true,1)
 		if mode=="finish": label("LONGEST DRIFT    %d m"%int(a.slide_best),640,410,18,ICE,true,1)
-		if mode=="paused": label("Tap Space while turning. Tap opposite steering to hold the slide. Lift or hold opposite steering to exit.",640,600,19,ICE,false,1)
-		if mode=="paused": label(("Hold S    Brake / reverse" if automatic else "Q / E    Shift gears")+"        Space    Handbrake        F    Recover        C    Camera     T    Telemetry     V    Blur",640,540,19,Y,false,1)
+		if mode=="paused": label("RT / LT   Pedals      A   Slide      LB / RB   Shift      D-pad up   Gearbox" if pad.active else "Tap Space while turning. Tap opposite steering to hold the slide. Lift or hold opposite steering to exit.",640,600,19,ICE,false,1)
+		if mode=="paused": label("X   Look back      Y   Camera      Right stick   Orbit      B   Recover" if pad.active else ("Hold S    Brake / reverse" if automatic else "Q / E    Shift gears")+"        Space    Handbrake        F    Recover        C    Camera     T    Telemetry     V    Blur",640,540,19,Y,false,1)
 		label(Course.NAMES[track_id].to_upper()+"    /    "+fmt(p.finish if p.place else sim.clock),640,370,28,Color.WHITE,true,1)
-		label("ESC   Leave room" if link.active else "ENTER   Race again          ESC   Garage" if mode=="finish" else "P   Resume          R   Restart          ESC   Garage",640,462,22,Color.WHITE,false,1)
+		label(("A   Race again          B   Garage" if mode=="finish" else "A   Resume          X   Restart          B   Garage") if pad.active else "ESC   Leave room" if link.active else "ENTER   Race again          ESC   Garage" if mode=="finish" else "P   Resume          R   Restart          ESC   Garage",640,462,22,Color.WHITE,false,1)

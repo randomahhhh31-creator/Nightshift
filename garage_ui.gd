@@ -20,7 +20,7 @@ func button(g,box,title,action,col=BUTTON,size=24):
 	block(g,box,col.lightened(.14) if hot else col)
 	g.label(title,box.get_center().x,box.get_center().y+size*.34,size,BASE if col==g.Y or col==g.ICE else LIGHT,true,1)
 func choose(g,y,index,title,value,subtitle):
-	var active=g.row==index and not g.touch.enabled
+	var active=not g.pad.active and g.row==index and not g.touch.enabled
 	block(g,Rect2(28,y,464,103),Color("252846") if active else PANEL)
 	if active: block(g,Rect2(28,y+18,4,67),g.Y,2)
 	button(g,Rect2(34,y+6,82,91),"‹",Vector2i(index,-1),BUTTON,44)
@@ -32,7 +32,7 @@ func garage(g):
 	g.ui.draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(569,0),Vector2(504,720),Vector2(0,720)]),Color(.037,.044,.105,.975))
 	for j in 3: g.slant(31+j*18,34,11,37,g.Y)
 	g.label("NIGHTSHIFT",105,72,44,LIGHT,true)
-	g.label("01    /    RACE SETUP",34,119,19,g.ICE,true)
+	g.label("D-PAD    Move     A    Select     B    Back" if g.pad.active else "01    /    RACE SETUP",34,119,19,g.ICE,true)
 	g.label("v"+str(ProjectSettings.get_setting("application/config/version")),486,119,16,DIM,false,2)
 	choose(g,142,3,"CIRCUIT   %02d / %02d"%[g.track_id+1,g.Course.NAMES.size()],g.Course.NAMES[g.track_id].to_upper(),"%.2f KM    ·    %s"%[g.road.LENGTH*.001,g.Course.STYLE[g.track_id]])
 	var spec=g.Drive.Chassis.SETUP[g.choice]
@@ -40,12 +40,12 @@ func garage(g):
 	for i in 2:
 		var y=372+i*101
 		block(g,Rect2(28,y,464,89),PANEL)
-		if g.row==i+1 and not g.touch.enabled: block(g,Rect2(28,y+12,4,65),g.Y,2)
+		if not g.pad.active and g.row==i+1 and not g.touch.enabled: block(g,Rect2(28,y+12,4,65),g.Y,2)
 		g.label("RIVALS" if i==0 else "LAPS",49,y+54,22,LIGHT,true)
 		button(g,Rect2(216,y+4,82,81),"−",Vector2i(i+1,-1),BUTTON,31)
 		g.label("%02d"%(g.rivals if i==0 else g.laps),351,y+57,33,g.Y,true,1)
 		button(g,Rect2(404,y+4,82,81),"+",Vector2i(i+1,1),BUTTON,30)
-	button(g,Rect2(28,590,464,103),"RACE     ›" if g.touch.enabled else "ENTER    /    RACE    ›",KEY_ENTER,g.Y,32)
+	button(g,Rect2(28,590,464,103),"START    /    RACE    ›" if g.pad.active else "RACE     ›" if g.touch.enabled else "ENTER    /    RACE    ›",KEY_ENTER,g.Y,32)
 	block(g,Rect2(588,24,177,178),Color(.036,.047,.119,.85))
 	g.ui.draw_set_transform(Vector2(144,17),0.,Vector2(.8,.8))
 	g.ui.draw_polyline(g.preview,g.ICE,4.,true)

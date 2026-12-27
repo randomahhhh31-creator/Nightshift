@@ -5,6 +5,12 @@ Android players can install and update the game through NightshiftLauncher.apk.
 In Settings, tap Edit Touch Layout, drag buttons into position and tap Save.
 The game and soundtrack are embedded. No Godot installation is required.
 
+CONTROLLER
+Left stick steers. RT accelerates, LT brakes or reverses. A slides,
+B recovers, X looks back and Y cycles cameras. Right stick orbits.
+D-pad up toggles automatic shifting. LB/RB shift down/up in manual.
+Start pauses or opens room options. Use D-pad and A/B in menus.
+
 DRIFT AND CAMERA
 Turn at speed. Tap Space or Slide for a big drift, or tap the brake
 briefly and get back on the gas. Hold the brake longer for grip.
