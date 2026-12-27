@@ -18,11 +18,39 @@ import java.util.concurrent.*;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class Main extends Activity {
-    static final String GAME="com.randomahhhh31creator.nightshift";
+    static final String RACE="com.randomahhhh31creator.nightshift";
     static final String REPO="randomahhhh31-creator/Nightshift";
     static final String RELEASES="https://github.com/"+REPO+"/releases";
     static final int INK=0xff111226, GOLD=0xffffc51c, MINT=0xff6cf1e7, WHITE=0xfffafaff;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
+    Card race,air;
+    int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
+    static int compare(String a,String b){
+        String[] x=a.split("\\."), y=b.split("\\.");
+        for(int i=0;i<3;i++){int d=Integer.compare(Integer.parseInt(x[i]),Integer.parseInt(y[i]));if(d!=0)return d;}
+        return 0;
+    }
+    public void onCreate(Bundle state){
+        super.onCreate(state);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setBackgroundColor(INK);
+        scroll.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
+        });
+
+        LinearLayout grid=new LinearLayout(this);
+        grid.setPadding(dp(6),dp(14),dp(6),dp(20));
+        grid.setOrientation(LinearLayout.HORIZONTAL);
+        scroll.addView(grid);
+        race=new Card(grid,false);
+        air=new Card(grid,true);
+        setContentView(scroll);
+    }
+    public void onResume(){super.onResume();race.resume();air.resume();}
+    public void onDestroy(){race.cancelled=true;air.cancelled=true;worker.shutdownNow();super.onDestroy();}
+    final class Card {
+    final boolean isAir;
+    final String GAME,asset;
     TextView status,detail,installed;
     Button play,update,check;
     ProgressBar bar;
@@ -37,43 +65,43 @@ public final class Main extends Activity {
         p.topMargin=dp(top);panel.addView(v,p);
     }
     TextView label(String s,int sp,int color,int top){
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(color);
+        TextView t=new TextView(Main.this);t.setText(s);t.setTextSize(sp);t.setTextColor(color);
         if(sp>18)t.setTypeface(Typeface.DEFAULT_BOLD);
         add(t,-2,top);return t;
     }
     Button button(String text,int bg,View.OnClickListener cb){
-        Button b=new Button(this);b.setText(text);b.setTextSize(16);b.setTypeface(Typeface.DEFAULT_BOLD);
+        Button b=new Button(Main.this);b.setText(text);b.setTextSize(13);b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(bg==INK?WHITE:INK);
         GradientDrawable d=new GradientDrawable();d.setColor(bg);d.setCornerRadius(dp(10));d.setStroke(dp(1),bg==INK?0xff474967:bg);
         b.setBackground(d);b.setOnClickListener(cb);add(b,dp(58),12);return b;
     }
-    public void onCreate(Bundle state){
-        super.onCreate(state);
-        ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(INK);
-        scroll.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
-        });
-        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(22),dp(24),dp(22),dp(32));
-        scroll.addView(panel);
-        label("///  NIGHTSHIFT",27,GOLD,0).setTypeface(Typeface.DEFAULT,Typeface.BOLD_ITALIC);
-        installed=label("ANDROID",13,MINT,4);
-        ImageView cover=new ImageView(this);
-        try(InputStream stream=getAssets().open("cover.jpg")){cover.setImageBitmap(BitmapFactory.decodeStream(stream));}
+    Card(LinearLayout grid,boolean flight){
+        isAir=flight;
+        GAME=flight?RACE+"air.play":RACE;
+        asset=flight?"NightshiftAir.apk":"Nightshift.apk";
+        panel=new LinearLayout(Main.this);panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(8),dp(12),dp(8),dp(12));
+        LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1f);
+        cell.setMargins(dp(4),0,dp(4),0);
+        panel.setBackgroundColor(0xff1b1e34);grid.addView(panel,cell);
+        label(flight?"02   /   AIR":"01   /   RACING",12,flight?MINT:GOLD,0);
+        label(flight?"Nightshift Air":"Nightshift",19,WHITE,6);
+        installed=label("ANDROID",11,MINT,6);
+        ImageView cover=new ImageView(Main.this);
+        try(InputStream stream=getAssets().open(flight?"air.jpg":"cover.jpg")){cover.setImageBitmap(BitmapFactory.decodeStream(stream));}
         catch(IOException ignored){}
-        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);add(cover,dp(160),20);
-        status=label("Checking for updates…",22,WHITE,18);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);add(cover,dp(126),12);
+        status=label("Checking for updates…",16,WHITE,12);
         detail=label("GitHub Releases",15,0xffc6cada,4);
-        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);add(bar,dp(12),10);
+        bar=new ProgressBar(Main.this,null,android.R.attr.progressBarStyleHorizontal);add(bar,dp(12),10);
         play=button("Play",GOLD,v->{
             Intent i=getPackageManager().getLaunchIntentForPackage(GAME);
             if(i!=null)startActivity(i);else identify();
         });
         update=button("Install",MINT,v->{if(busy){cancelled=true;return;}if(ready)install();else download();});
-        check=button("Check for updates",INK,v->refresh());
+        check=button("Refresh",INK,v->refresh());
         button("View releases",INK,v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(RELEASES)));}catch(ActivityNotFoundException e){detail.setText(RELEASES);}});
-        setContentView(scroll);identify();refresh();
+        identify();refresh();
     }
     void identify(){
         try{current=getPackageManager().getPackageInfo(GAME,0).versionName;}
@@ -81,30 +109,24 @@ public final class Main extends Activity {
         installed.setText(current==null?"ANDROID    /    NOT INSTALLED":"ANDROID    /    INSTALLED  "+current);
         play.setVisibility(current==null?View.GONE:View.VISIBLE);
     }
-    public void onResume(){
-        super.onResume();
+    void resume(){
         String before=current;
         identify();
-        if(!Objects.equals(before,current)){ready=false;InstallerFile.apk(this).delete();showVersion();}
+        if(!Objects.equals(before,current)){ready=false;InstallerFile.apk(Main.this,isAir).delete();showVersion();}
         if(asking){
             asking=false;
             if(Build.VERSION.SDK_INT<26 || getPackageManager().canRequestPackageInstalls())install();
             else detail.setText("Install permission was not granted. Tap Install to try again.");
         }
     }
-    public void onDestroy(){cancelled=true;worker.shutdownNow();super.onDestroy();}
-    static int compare(String a,String b){
-        String[] x=a.split("\\."), y=b.split("\\.");
-        for(int i=0;i<3;i++){int d=Integer.compare(Integer.parseInt(x[i]),Integer.parseInt(y[i]));if(d!=0)return d;}
-        return 0;
-    }
+    
     void showVersion(){
         if(version==null)return;
         busy=false;check.setEnabled(true);bar.setIndeterminate(false);
         boolean latest=current!=null && compare(current,version)>=0;
         update.setVisibility(latest?View.GONE:View.VISIBLE);
         update.setText(ready?"Install verified APK":current==null?"Install game":"Update game");
-        status.setText(latest?"Ready to race":ready?"Download verified":current==null?"Install Nightshift":"Update available");
+        status.setText(latest?"Ready to play":ready?"Download verified":current==null?"Available":"Update available");
         detail.setText("Version "+version+"   /   "+(size/1048576)+" MB");
         bar.setProgress(latest||ready?100:0);
     }
@@ -139,11 +161,11 @@ public final class Main extends Activity {
                 JSONArray assets=json.getJSONArray("assets");
                 for(int i=0;i<assets.length();i++){
                     JSONObject item=assets.getJSONObject(i);
-                    if(!item.getString("name").equals("Nightshift.apk"))continue;
+                    if(!item.getString("name").equals(asset))continue;
                     String hash=item.getString("digest"), link=item.getString("browser_download_url");
                     long bytes=item.getLong("size");
                     if(!hash.matches("sha256:[0-9a-f]{64}")||bytes<1||bytes>800000000||
-                       !link.equals(RELEASES+"/download/"+tag+"/Nightshift.apk"))throw new IOException();
+                       !link.equals(RELEASES+"/download/"+tag+"/"+asset))throw new IOException();
                     runOnUiThread(()->{size=bytes;url=link;digest=hash.substring(7);version=tag.substring(1);showVersion();});return;
                 }
                 throw new IOException();
@@ -159,7 +181,7 @@ public final class Main extends Activity {
         busy=true;cancelled=false;check.setEnabled(false);update.setText("Cancel download");
         status.setText("Downloading "+version);bar.setProgress(0);
         worker.execute(()->{
-            File part=new File(getCacheDir(),"game.part"), dest=InstallerFile.apk(this);
+            File part=new File(getCacheDir(),asset+".part"), dest=InstallerFile.apk(Main.this,isAir);
             try{
                 MessageDigest sha=MessageDigest.getInstance("SHA-256");
                 long total=0;
@@ -189,14 +211,17 @@ public final class Main extends Activity {
         });
     }
     void install(){
-        if(!ready||!InstallerFile.apk(this).exists()){refresh();return;}
+        if(!ready||!InstallerFile.apk(Main.this,isAir).exists()){refresh();return;}
         try{
             if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
                 asking=true;
                 startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));return;
             }
-            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(InstallerFile.URI,InstallerFile.MIME)
+            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(InstallerFile.uri(isAir),InstallerFile.MIME)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         }catch(Exception e){asking=false;detail.setText("Open Releases to install the APK manually.");}
     }
+}
+
+
 }

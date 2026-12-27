@@ -1,8 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.randomahhhh31creator.nightshift.launcher" android:versionCode="110" android:versionName="1.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.randomahhhh31creator.nightshift.launcher" android:versionCode="120" android:versionName="1.2.0">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <queries><package android:name="com.randomahhhh31creator.nightshift"/></queries>
+    <queries><package android:name="com.randomahhhh31creator.nightshift"/><package android:name="com.randomahhhh31creator.nightshiftair.play"/></queries>
     <application android:label="Nightshift Launcher" android:icon="@drawable/launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
             <intent-filter>

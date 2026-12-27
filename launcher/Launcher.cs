@@ -32,10 +32,12 @@ public class Updater {
     public Asset Asset;
     public string Tag;
     readonly HttpClient http=new HttpClient();
-    public Updater(string folder) {
+    readonly string assetName;
+    public Updater(string folder,bool air=false) {
+        assetName=air?"NightshiftAir.exe":"Nightshift.exe";
         Folder=folder;
         Directory.CreateDirectory(folder);
-        Game=Path.Combine(folder,"Nightshift.exe");
+        Game=Path.Combine(folder,assetName);
         Previous=Game+".previous";
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Nightshift-Launcher/1.0");
         http.Timeout=TimeSpan.FromMinutes(10);
@@ -52,10 +54,10 @@ public class Updater {
             response.EnsureSuccessStatusCode();
             var info=new JavaScriptSerializer().Deserialize<Release>(await response.Content.ReadAsStringAsync());
             if(info==null || info.assets==null || info.draft || info.prerelease) throw new InvalidDataException("No stable release.");
-            var item=Array.Find(info.assets, x=>x.name=="Nightshift.exe");
+            var item=Array.Find(info.assets, x=>x.name==assetName);
             if(item==null || item.size<1 || item.size>1073741824 || item.digest==null ||
                !item.digest.StartsWith("sha256:") || item.digest.Length!=71 ||
-               item.browser_download_url!=Home+"/download/"+info.tag_name+"/Nightshift.exe")
+               item.browser_download_url!=Home+"/download/"+info.tag_name+"/"+assetName)
                 throw new InvalidDataException("Missing game or SHA-256 digest.");
             Asset=item;
             Tag=info.tag_name;
@@ -109,20 +111,30 @@ class Launcher {
     Updater updater;
     bool current,busy;
     CancellationTokenSource download;
-    T Element<T>(string name) {return (T)window.FindName(name);}
+    string prefix="",ready;
+    T Element<T>(string name) {return (T)window.FindName(prefix+name);}
     public void Run(){
         var asm=typeof(Launcher).Assembly;
         using(var xml=asm.GetManifestResourceStream("Window.xaml")) window=(Window)XamlReader.Load(xml);
+        Bind(window,false);
+        new Launcher().Bind(window,true);
+        Element<Button>("Releases").Click+=(o,e)=>Open(Updater.Home);
+        new Application().Run(window);
+    }
+    void Bind(Window owner,bool air){
+        window=owner;
+        prefix=air?"Air":"";
+        ready=air?"Ready to fly":"Ready to race";
+        var asm=typeof(Launcher).Assembly;
         var cover=new BitmapImage();
         cover.BeginInit();
-        cover.StreamSource=asm.GetManifestResourceStream("cover.jpg");
+        cover.StreamSource=asm.GetManifestResourceStream(air?"air.jpg":"cover.jpg");
         cover.CacheOption=BitmapCacheOption.OnLoad;
         cover.EndInit();
         Element<Image>("Cover").Source=cover;
         play=Element<Button>("Play"); check=Element<Button>("Check"); get=Element<Button>("GetGame"); undo=Element<Button>("Undo");
         bar=Element<ProgressBar>("Bar"); title=Element<TextBlock>("Headline"); info=Element<TextBlock>("Info"); version=Element<TextBlock>("Versions");
-        updater=new Updater(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nightshift","Game"));
-        Element<Button>("Releases").Click+=(o,e)=>Open(Updater.Home);
+        updater=new Updater(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nightshift",air?"Air":"Game"),air);
         Element<Button>("Folder").Click+=(o,e)=>Open(updater.Folder);
         check.Click+=async(o,e)=>await Refresh();
         get.Click+=async(o,e)=>{if(download!=null) download.Cancel(); else await Fetch();};
@@ -133,7 +145,6 @@ class Launcher {
         };
         window.Loaded+=async(o,e)=>await Refresh();
         window.Closing+=(o,e)=>{if(download!=null){e.Cancel=true;download.Cancel();}};
-        new Application().Run(window);
     }
     void Open(string target){
         try { Process.Start(new ProcessStartInfo(target){UseShellExecute=true,WorkingDirectory=updater.Folder}); }
@@ -158,7 +169,7 @@ class Launcher {
         try{
             current=await updater.Check();
             version.Text="LATEST    "+updater.Tag;
-            title.Text=current?"Ready to race":File.Exists(updater.Game)?"Update available":"Install Nightshift";
+            title.Text=current?ready:File.Exists(updater.Game)?"Update available":"Available to install";
             info.Text=current?"You have the latest release.":"Windows 64-bit   /   "+(updater.Asset.size/1048576.0).ToString("0.0")+" MB   /   Saves and custom radio files stay in place.";
             bar.Value=current?100:0;
         } catch(Exception ex){
@@ -175,7 +186,7 @@ class Launcher {
                 info.Text=String.Format("{0:0.0} of {1:0.0} MB",n/1048576.0,updater.Asset.size/1048576.0);
                 if(n==updater.Asset.size) title.Text="Verifying download…";
             },download.Token);
-            current=true; title.Text="Ready to race"; info.Text=updater.Tag+" installed. SHA-256 verified.";
+            current=true; title.Text=ready; info.Text=updater.Tag+" installed. SHA-256 verified.";
         } catch(OperationCanceledException){title.Text="Download stopped"; info.Text="Press Install or Update to retry.";bar.Value=0;}
         catch(Exception ex){Error(ex);bar.Value=0;}
         finally{download.Dispose();download=null;busy=false;Buttons();}

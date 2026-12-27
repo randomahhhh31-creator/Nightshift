@@ -9,6 +9,7 @@ function Invoke-BuildStep([string]$exe,[string[]]$arguments) {
 }
 New-Item -ItemType Directory -Force "$Output\classes","$Output\assets" | Out-Null
 Copy-Item "$PSScriptRoot\..\launcher\cover.jpg" "$Output\assets\cover.jpg" -Force
+Copy-Item "$PSScriptRoot\..\launcher\air.jpg" "$Output\assets\air.jpg" -Force
 Invoke-BuildStep "$bt\aapt2.exe" @("compile","--dir","$PSScriptRoot\res","-o","$Output\res.zip")
 Invoke-BuildStep "$bt\aapt2.exe" @("link","-o","$Output\base.apk","-I",$android,"--manifest","$PSScriptRoot\AndroidManifest.xml","-A","$Output\assets","$Output\res.zip")
 Invoke-BuildStep "$Jdk\bin\javac.exe" @("-encoding","UTF-8","-source","8","-target","8","-classpath",$android,"-d","$Output\classes","$PSScriptRoot\src\InstallerFile.java","$PSScriptRoot\src\Main.java")

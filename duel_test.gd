@@ -104,10 +104,13 @@ func run():
 				assert(link.ack==0)
 			continue
 		if game.mode=="finish" and link.round_id==2:
-			if game.sim.cars.size()!=5 or game.track_id!=2 or link.messages.size()!=2:
-				print("REMATCH FAILED")
+			# LAN guest may acknowledge finish before the host observes its own finish frame.
+			var early_ack=host and not online and link.messages.size()==3 and link.messages[-1][1]=="Results received"
+			if game.sim.cars.size()!=5 or game.track_id!=2 or (link.messages.size()!=2 and not early_ack):
+				print("REMATCH FAILED ",game.sim.cars.size()," ",game.track_id," ",link.messages)
 				quit(1)
 				return
+			if early_ack: print("Early LAN result ack")
 			if game.sim.player.place<=0 or game.sim.cars[0].wear.length()<.1 or game.sim.player.v<10.:
 				print("SYNC FAILED ", game.sim.player.place," ",game.sim.player.v," ",game.sim.cars[0].wear)
 				quit(1)

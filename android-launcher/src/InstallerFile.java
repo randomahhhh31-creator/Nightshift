@@ -8,18 +8,19 @@ import java.io.*;
 
 // Only this verified, read-only file is available to Android's package installer.
 public final class InstallerFile extends ContentProvider {
-    static final Uri URI=Uri.parse("content://com.randomahhhh31creator.nightshift.launcher.files/Nightshift.apk");
+    static Uri uri(boolean air){return Uri.parse("content://com.randomahhhh31creator.nightshift.launcher.files/"+(air?"NightshiftAir.apk":"Nightshift.apk"));}
+    static boolean valid(Uri u){return uri(true).equals(u)||uri(false).equals(u);}
     static final String MIME="application/vnd.android.package-archive";
-    static File apk(Context c){return new File(c.getFilesDir(),"Nightshift.apk");}
+    static File apk(Context c,boolean air){return new File(c.getFilesDir(),uri(air).getLastPathSegment());}
     public boolean onCreate(){return true;}
-    public String getType(Uri u){return URI.equals(u)?MIME:null;}
+    public String getType(Uri u){return valid(u)?MIME:null;}
     public ParcelFileDescriptor openFile(Uri u,String mode) throws FileNotFoundException{
-        if(!URI.equals(u)||!"r".equals(mode))throw new FileNotFoundException();
-        return ParcelFileDescriptor.open(apk(getContext()),ParcelFileDescriptor.MODE_READ_ONLY);
+        if(!valid(u)||!"r".equals(mode))throw new FileNotFoundException();
+        return ParcelFileDescriptor.open(apk(getContext(),uri(true).equals(u)),ParcelFileDescriptor.MODE_READ_ONLY);
     }
     public Cursor query(Uri u,String[] fields,String where,String[] args,String order){
-        if(!URI.equals(u))return null;
-        File f=apk(getContext());
+        if(!valid(u))return null;
+        File f=apk(getContext(),uri(true).equals(u));
         if(fields==null)fields=new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE};
         MatrixCursor c=new MatrixCursor(fields);
         MatrixCursor.RowBuilder r=c.newRow();
