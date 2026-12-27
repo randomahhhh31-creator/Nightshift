@@ -39,6 +39,20 @@ async function serve(request,db){
   if(!result.meta.changes)return reply({error:"Invalid or expired code"},400)
   owner=await current()
  }
+ if(q.air===true){
+  const score=Number.isSafeInteger(q.best)&&q.best>=0&&q.best<=1000000?q.best:0
+  const driver=await sql("SELECT nick FROM drivers WHERE id=?",owner).first()
+  const callsign=driver && !q.rename?driver.nick:nick
+  const prior=q.op==="link"?await sql("SELECT best FROM pilots WHERE id=?",device).first():null
+  await sql("INSERT INTO pilots VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET nick=CASE WHEN ? THEN excluded.nick ELSE pilots.nick END,best=MAX(best,excluded.best),seen=excluded.seen",owner,callsign,Math.max(score,prior?.best||0),now,q.rename===true?1:0).run()
+  if(q.op==="pair"){
+   code=hex(crypto.getRandomValues(new Uint8Array(8)))
+   await sql("INSERT OR REPLACE INTO pairs VALUES(?,?,?)",await hash(code),owner,now+300).run()
+  }
+  const me=await sql("SELECT nick,best FROM pilots WHERE id=?",owner).first()
+  const rows=await sql("SELECT nick,best,seen>=? AS online,id FROM pilots WHERE EXISTS(SELECT 1 FROM devices WHERE owner=pilots.id) AND (seen>=? OR best>0) ORDER BY best DESC,nick,id",now-55,now-55).all()
+  return reply({owner,code,...me,pilots:rows.results})
+ }
  const updates=Array.from({length:7},(_,i)=>"CASE WHEN ? > 0 AND (json_extract(laps,'$["+i+"]')=0 OR ? < json_extract(laps,'$["+i+"]')) THEN ? ELSE json_extract(laps,'$["+i+"]') END")
  await sql("INSERT INTO drivers VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET laps=json_array("+updates.join(",")+"), nick=CASE WHEN ? THEN excluded.nick ELSE drivers.nick END,updated=excluded.updated",owner,nick,JSON.stringify(laps),now,...laps.flatMap(t=>[t,t,t]),q.rename===true?1:0).run()
  if(q.op==="pair"){
