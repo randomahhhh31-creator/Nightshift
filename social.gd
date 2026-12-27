@@ -207,7 +207,8 @@ func draw():
 		return
 	if g.mode in ["menu","finish"]:
 		lobby()
-		g.label(room.stats.summary(),42,94,16,g.SMOKE,true)
+		g.label(room.stats.extra,640,687,15,g.ICE,true,1)
+		g.label(room.stats.summary(),42,94,13,g.SMOKE,true)
 		if room.stats.recent:
 			btn(327,71,230,30,"COPIED" if Time.get_ticks_msec()<copied_until else "COPY NET REPORT",copy_report,g.front.BUTTON,15)
 		return
@@ -223,6 +224,8 @@ func draw():
 		return
 	if g.hudless: return
 	var net=room.stats
+	panel(150,665,980,35)
+	g.label(net.extra,640,689,16,g.ICE,true,1)
 	panel(939,115,309,42)
 	g.label(net.summary(),1094,143,16,g.Y if net.ping>160 or net.loss>3 else g.ICE,true,1)
 	if not g.touch.enabled or not g.touch.controls.values().any(func(box): return box.intersects(Rect2(246,25,116,70))):

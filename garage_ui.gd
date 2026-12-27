@@ -61,7 +61,7 @@ func garage(g):
 	g.label("LAN",1198,556,19,LIGHT,true,1)
 	buttons.append([Rect2(1134,490,120,91),KEY_U])
 	button(g,Rect2(550,y,160,107),"DUEL","host",g.ICE,23)
-	button(g,Rect2(719,y,179,107),"HOST 12","grid",g.Y,23)
+	button(g,Rect2(719,y,179,107),"UDP TEST","grid",g.Y,23)
 	button(g,Rect2(908,y,346,107),"JOIN CODE","join",PANEL,27)
 func options(g):
 	g.rect(0,0,1280,720,Color(.026,.034,.091,.96))
@@ -139,7 +139,7 @@ func click(g,p):
 			match k:
 				"grid":
 					g.link.panel=true
-					g.link.connect_room(true,true)
+					g.link.connect_room(true)
 				"host","join":
 					g.link.panel=true
 					g.touch.key(g,KEY_H if k=="host" else KEY_J)

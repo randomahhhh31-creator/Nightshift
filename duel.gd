@@ -115,8 +115,11 @@ func probe(op,id):
 	if grid:
 		grid.send(41,[id])
 		return
-	if relay: relay.send(op,[id],true)
-	elif peer and opponent: measure.rpc_id(opponent,op,id)
+	if relay: return relay.send(op,[id],true)
+	elif peer and opponent:
+		measure.rpc_id(opponent,op,id)
+		return true
+	return false
 @rpc("any_peer","call_remote","unreliable",3)
 func measure(op:int,id:int):
 	if active and sender()==opponent and op in [20,21]: handle(op,[id])
@@ -153,6 +156,9 @@ func update_name(id,nick):
 			if tag: tag.text=driver(c.id)
 func launch():
 	if not server or not active or game.mode not in ["menu","finish"]: return
+	if relay and not relay.direct.ready:
+		message="Waiting for UDP. Try LAN or another connection."
+		return
 	if grid:
 		grid.launch()
 		return
@@ -185,11 +191,12 @@ func connect_room(as_host,large=false):
 	message="Connecting to online relay..."
 	relay.start(code,server)
 	if code.begins_with("FA12"):
-		grid=preload("res://grid_room.gd").new()
-		grid.open(self)
+		shutdown("Lab supports DUEL or LAN only")
 func poll_room(dt):
 	relay.poll(dt)
-	if active: relay.direct.poll(dt,relay)
+	if active:
+		relay.direct.poll(dt,relay)
+		if game.mode=="menu": message=relay.direct.describe()
 	if relay.error!="":
 		shutdown(relay.error)
 		return
@@ -203,7 +210,7 @@ func poll_room(dt):
 		repeat_final-=dt
 		if repeat_final<=0.:
 			send_state(game.sim,true)
-			repeat_final=.25
+			repeat_final=1.
 	retry-=dt
 	if retry<=0.:
 		retry=1.
@@ -214,6 +221,9 @@ func poll_room(dt):
 			else: relay.send(3,[round_id])
 		elif game.mode=="menu" and server: advertise()
 		else: relay.send(11)
+	if active and game.mode=="race" and not relay.direct.ready and relay.direct.elapsed-relay.direct.last_echo>8.:
+		shutdown("UDP interrupted. Reconnect to resume testing.")
+		return
 	if active and idle>14.:
 		failed()
 		return
@@ -229,18 +239,24 @@ func poll_room(dt):
 			stats.skipped+=1
 			continue
 		handle(packet[0],packet[1])
+var damage_sent={}
 func send_state(sim,final):
 	var data=PackedFloat32Array([sim.clock,ack,round_id])
 	data.append_array(pack(sim.cars[0]))
 	data.append_array(pack(sim.cars[1]))
 	for c in sim.cars.slice(0,2):
 		var details=pack_damage(c)
+		if relay and not final:
+			if damage_sent.get(c.id)!=[round_id,c.damage_version] and relay.send(8,details):
+				damage_sent[c.id]=[round_id,c.damage_version]
+			details=details.slice(0,10)
+			details[1]=-1.
 		data.append(details.size())
 		data.append_array(details)
 	for c in sim.cars.slice(2):
 		for k in BOT_FIELDS: data.append(float(c.get(k)))
 	if relay:
-		if final and relay.direct.ready: relay.send(9,data,true)
+		if final and relay.direct.ready and data.size()<=286: relay.send(9,data,true)
 		relay.send(9 if final else 7,data,not final)
 	elif final: transmit(9,data)
 	else: state.rpc_id(opponent,data)
@@ -322,7 +338,9 @@ func handle(op,v):
 			go()
 			game.countdown=clampf(v[0],0.,3.)
 		elif op in [7,9] and n>=24+2*(BODY.size()+ENGINE.size()+20):
-			if v[2]!=round_id or (op==7 and v[0]<=motion.last_stamp): return
+			if v[2]!=round_id or (op==7 and v[0]<=motion.last_stamp):
+				stats.stale+=1
+				return
 			var mid=3+BODY.size()+ENGINE.size()+20
 			var a=v.slice(3,mid)
 			var end=2*mid-3
@@ -356,7 +374,7 @@ func handle(op,v):
 				game.social.options=false
 				game.mode="finish"
 				if relay: relay.send(17,[round_id])
-		elif op==8 and n>=10 and n<=94 and (n-10)%7==0:
+		elif op==8 and not server and n>=10 and n<=94 and (n-10)%7==0:
 			var hits=[]
 			var marks=[]
 			for i in range(10,n,7):
@@ -409,9 +427,12 @@ func departed(id):
 func arrived(id):
 	if server and not opponent: deadline=6.
 func _process(dt):
+	var t=Time.get_ticks_usec()
 	if grid: grid.poll(dt)
 	elif relay: poll_room(dt)
-	if active and (relay or peer): stats.tick(self,dt)
+	if active and (relay or peer):
+		stats.cpu=maxi(stats.cpu,Time.get_ticks_usec()-t)
+		stats.tick(self,dt)
 	if server and peer and not opponent and deadline>0. and deadline<=dt:
 		for id in multiplayer.get_peers(): peer.disconnect_peer(id)
 		deadline=0.
@@ -577,10 +598,10 @@ func tick(dt,keys):
 			send_state(sim,true)
 			game.mode="finish"
 			game.social.options=false
-		elif frames%(3 if relay and not relay.direct.ready else 2)==0: send_state(sim,false)
+		elif frames%(3 if stats.jitter>40. else 2)==0: send_state(sim,false)
 	else:
 		if relay:
-			if frames%(3 if relay.direct.ready else 6)==0 or keys!=last_input:
+			if frames%3==0 or (frames%2==0 and keys!=last_input):
 				relay.send(5,[frames,keys.x,keys.y,keys.z,round_id],true)
 				last_input=keys
 		else: drive.rpc_id(1,round_id,frames,keys)

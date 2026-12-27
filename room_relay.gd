@@ -21,13 +21,20 @@ var pong=0.
 var packets=[]
 var direct=preload("res://direct_path.gd").new()
 var dropped=0
+var tx=0
+var rx=0
+var tx_bytes=0
+var rx_bytes=0
+var max_payload=0
+var available_us=0
+var budget=18000 if "--low-bandwidth" in OS.get_cmdline_user_args() else 64000
 
 func start(code,host):
 	for direction in (["host","guest"] if host else ["guest","host"]):
-		var secret="nightshift-4/"+direction+"/"+code
+		var secret="nightshift-lab-1/"+direction+"/"+code
 		enc.append(("cipher/"+secret).sha256_buffer())
 		mac.append(("auth/"+secret).sha256_buffer())
-		var topic=field("nightshift/4/"+("path/"+secret).sha256_text().left(32))
+		var topic=field("nightshift/lab/"+("path/"+secret).sha256_text().left(32))
 		if enc.size()==1: outbox=topic
 		else: inbox=topic
 	socket.supported_protocols=PackedStringArray(["mqtt"])
@@ -100,11 +107,14 @@ func parse(kind,data):
 func sign_data(key,data):
 	return crypto.hmac_digest(HashingContext.HASH_SHA256,key,data)
 func send(op,values=[],fast=false,probe=false):
-	if not online: return
+	if not online: return false
+	if fast and op in [5,7,34,35] and not direct.ready:
+		dropped+=1
+		return false
 	var via_udp=probe or (fast and direct.ready)
 	if fast and not via_udp and socket.get_current_outbound_buffered_amount()>3072:
 		dropped+=1
-		return
+		return false
 	var bytes=PackedFloat32Array(values).to_byte_array()
 	var body=PackedByteArray()
 	body.resize(8)
@@ -122,10 +132,19 @@ func send(op,values=[],fast=false,probe=false):
 	aes.finish()
 	var payload=sealed+sign_data(mac[0],sealed)
 	if via_udp:
-		if direct.send(payload) or probe: return
-		direct.ready=false
-		send(op,values,fast)
-	else: write(48,outbox+payload)
+		var now=Time.get_ticks_usec()
+		if payload.size()>1200 or (op==7 and now<available_us) or not direct.send(payload):
+			direct.seq-=1
+			dropped+=1
+			return false
+		if op==7: available_us=now+ceili(payload.size()*1e6/budget)
+	else:
+		write(48,outbox+payload)
+		if error!="": return false
+	tx+=1
+	tx_bytes+=payload.size()
+	max_payload=maxi(max_payload,payload.size())
+	return true
 func receive(data,via_udp=false):
 	if data.size()<64 or data.size()>(3072 if shared else 2048) or data.size()%16!=0: return
 	var sealed=data.slice(0,data.size()-32)
@@ -136,7 +155,7 @@ func receive(data,via_udp=false):
 	aes.finish()
 	var number=body.decode_u32(0)
 	var count=body.decode_u16(6)
-	if (not shared and number<=(direct.last_seq if via_udp else last)) or count>body.size()-8 or count%4: return
+	if (not via_udp and not shared and number<=last) or count>body.size()-8 or count%4: return
 	var values=body.slice(8,count+8).to_float32_array()
 	for x in values:
 		if not is_finite(x) or absf(x)>100000000.: return
@@ -146,9 +165,11 @@ func receive(data,via_udp=false):
 		var id=int(values[0])
 		if number<=sequences.get(id,0) or (not sequences.has(id) and sequences.size()>=128): return
 		sequences[id]=number
+	rx+=1
+	rx_bytes+=data.size()
 	if via_udp:
 		if op not in [5,7,9,20,21,23,24]: return
-		direct.last_seq=number
+		if not direct.accept(number,op): return
 		if op==23 and values.size()==1:
 			send(24,values,false,true)
 			return

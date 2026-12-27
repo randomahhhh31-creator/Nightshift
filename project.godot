@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Nightshift"
+config/name="Nightshift Net Lab"
 config/icon="res://icon.svg"
 config/version="1.6.2"
 run/main_scene="res://main.tscn"
