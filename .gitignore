@@ -30,3 +30,4 @@ Radio/
 *.partial
 ws_check.gd
 *.lnk
+net_trials.*.translation
