@@ -1,0 +1,138 @@
+extends RefCounted
+# MQTT 3.1.1 over TLS. Two ephemeral topics, no retained data. The invite
+# never leaves the players' machines. Each direction has separate keys.
+const URL="wss://broker.emqx.io:8084/mqtt"
+var socket=WebSocketPeer.new()
+var crypto=Crypto.new()
+var inbox:PackedByteArray
+var outbox:PackedByteArray
+var enc=[]
+var mac=[]
+var online=false
+var error=""
+var phase=0
+var incoming=PackedByteArray()
+var seq=0
+var last=0
+var ping=0.
+var pong=0.
+var packets=[]
+
+func start(code,host):
+	for direction in (["host","guest"] if host else ["guest","host"]):
+		var secret="nightshift-3/"+direction+"/"+code
+		enc.append(("cipher/"+secret).sha256_buffer())
+		mac.append(("auth/"+secret).sha256_buffer())
+		var topic=field("nightshift/3/"+("path/"+secret).sha256_text().left(32))
+		if enc.size()==1: outbox=topic
+		else: inbox=topic
+	socket.supported_protocols=PackedStringArray(["mqtt"])
+	socket.inbound_buffer_size=65536
+	socket.outbound_buffer_size=32768
+	if socket.connect_to_url(URL)!=OK: error="Cannot reach the relay."
+func field(s):
+	var b=s.to_utf8_buffer()
+	return PackedByteArray([b.size()>>8,b.size()&255])+b
+func write(kind,body):
+	var head=PackedByteArray([kind])
+	var n=body.size()
+	while n>=128:
+		head.append((n&127)|128)
+		n=n>>7
+	head.append(n)
+	if socket.send(head+body)!=OK: error="Network connection stalled."
+func poll(dt):
+	socket.poll()
+	if socket.get_ready_state()==WebSocketPeer.STATE_CONNECTING: return
+	if socket.get_ready_state()!=WebSocketPeer.STATE_OPEN:
+		error="Relay offline. Try hosting again."
+		return
+	if phase==0:
+		socket.set_no_delay(true)
+		write(16,field("MQTT")+PackedByteArray([4,2,0,30])+field("ns"+crypto.generate_random_bytes(9).hex_encode()))
+		phase=1
+	ping+=dt
+	pong+=dt
+	if ping>10.:
+		ping=0.
+		write(192,PackedByteArray())
+	if pong>28.: error="Relay timed out."
+	for i in mini(64,socket.get_available_packet_count()):
+		incoming.append_array(socket.get_packet())
+		if incoming.size()>65536:
+			error="Relay buffer exceeded."
+			return
+		while incoming.size()>=2:
+			var pos=1
+			var size=0
+			while true:
+				if pos>4:
+					error="Invalid frame."
+					return
+				if pos>=incoming.size(): return
+				var b=incoming[pos]
+				size|=(b&127)<<((pos-1)*7)
+				pos+=1
+				if b<128: break
+			if pos+size>incoming.size(): break
+			parse(incoming[0],incoming.slice(pos,pos+size))
+			incoming=incoming.slice(pos+size)
+func parse(kind,data):
+	if kind==32 and phase==1:
+		if data.size()!=2 or data[1]!=0:
+			error="Relay refused connection."
+			return
+		write(130,PackedByteArray([0,1])+inbox+PackedByteArray([0]))
+		phase=2
+	elif kind==144 and phase==2:
+		if data.size()!=3 or data[2]!=0:
+			error="Room unavailable."
+			return
+		phase=3
+		online=true
+	elif kind==208: pong=0.
+	elif kind==48 and online and data.size()>inbox.size() and data.slice(0,inbox.size())==inbox:
+		receive(data.slice(inbox.size()))
+func sign_data(key,data):
+	return crypto.hmac_digest(HashingContext.HASH_SHA256,key,data)
+func send(op,values=[],fast=false):
+	if not online: return
+	if fast and socket.get_current_outbound_buffered_amount()>4096: return
+	var bytes=PackedFloat32Array(values).to_byte_array()
+	var body=PackedByteArray()
+	body.resize(8)
+	seq+=1
+	body.encode_u32(0,seq)
+	body.encode_u16(4,op)
+	body.encode_u16(6,bytes.size())
+	body.append_array(bytes)
+	body.resize((body.size()+15)&~15)
+	var iv=crypto.generate_random_bytes(16)
+	var aes=AESContext.new()
+	aes.start(AESContext.MODE_CBC_ENCRYPT,enc[0],iv)
+	var sealed=iv+aes.update(body)
+	aes.finish()
+	write(48,outbox+sealed+sign_data(mac[0],sealed))
+func receive(data):
+	if data.size()<64 or data.size()>2048 or data.size()%16!=0: return
+	var sealed=data.slice(0,data.size()-32)
+	if not crypto.constant_time_compare(sign_data(mac[1],sealed),data.slice(data.size()-32)): return
+	var aes=AESContext.new()
+	aes.start(AESContext.MODE_CBC_DECRYPT,enc[1],sealed.slice(0,16))
+	var body=aes.update(sealed.slice(16))
+	aes.finish()
+	var number=body.decode_u32(0)
+	var count=body.decode_u16(6)
+	if number<=last or count>body.size()-8 or count%4: return
+	var values=body.slice(8,count+8).to_float32_array()
+	for x in values:
+		if not is_finite(x) or absf(x)>100000000.: return
+	last=number
+	packets.append([body.decode_u16(4),values])
+func close():
+	if online:
+		send(10)
+		write(224,PackedByteArray())
+		socket.poll()
+	socket.close()
+	online=false
