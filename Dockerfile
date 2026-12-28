@@ -33,7 +33,8 @@ RUN --network=none set -eu; \
     "$godot" --headless --path src --import; \
     "$godot" --headless --path src --export-release Windows "$HOME/out/Nightshift.exe"; \
     "$godot" --headless --path src/air --import; \
-    "$godot" --headless --path src/air --export-release Windows "$HOME/out/NightshiftAir.exe"; \
+    "$godot" --headless --path src/air --export-release Windows "$HOME/out/NightshiftAir.exe" > air.log 2>&1 || { cat air.log; exit 1; }; \
+    if grep -E "SCRIPT ERROR|SHADER ERROR|Failed to load" air.log; then exit 1; fi; \
     for game in Nightshift NightshiftAir; do grep -qa "webrtc_native.windows.template_release.x86_64.dll" "out/$game.exe"; done; \
     pwsh -NoProfile -File src/launcher/Build.ps1 -Output "$HOME/out" -ReferenceAssemblies "$HOME/refs/build/.NETFramework/v4.8"
 

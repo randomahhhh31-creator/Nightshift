@@ -65,3 +65,12 @@ air/vendor/*
 !air/world/*.gd
 !air/p2p/*.gd
 !air/world/*.gdshader
+!air/world/*.gdshaderinc
+!air/combat/*.gdshader
+!air/combat/*.gdshaderinc
+!air/ui/*.gdshader
+!air/flight/airframes/*.tres
+!air/assets/boom/
+!air/vendor/*.txt
+!air/assets/*.ttf
+!air/assets/world/
