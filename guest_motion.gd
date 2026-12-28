@@ -2,7 +2,9 @@ extends RefCounted
 # The host stamps all cars with one physics clock. Never infer elapsed
 # time from input acknowledgements: held inputs are sent less frequently.
 const DT=1./60.
-const MAX_REPLAY=12
+# Slow relays limit how far a phone should replay. Direct rooms raise both.
+var max_replay=12
+var max_age=.35
 var correction=0.
 var last_stamp=-1.
 var history=[]
@@ -30,8 +32,8 @@ func before_snapshot(sim):
 func reconcile(sim,stamp,final):
 	# Correct the whole pack to the same tick, even when packets arrive
 	# together. Bound catch-up work on slow phones and during relay stalls.
-	var age=clampf(sim.clock-stamp,0.,.35)
-	var steps=clampi(roundi(age/DT),0,mini(history.size(),MAX_REPLAY))
+	var age=clampf(sim.clock-stamp,0.,max_age)
+	var steps=clampi(roundi(age/DT),0,mini(history.size(),max_replay))
 	correction=0.
 	last_stamp=stamp
 	since_packet=0.
@@ -65,7 +67,7 @@ func shift(sim,c,x,d):
 
 func tick(sim,keys):
 	history.append(keys)
-	if history.size()>MAX_REPLAY: history.pop_front()
+	if history.size()>max_replay: history.pop_front()
 	since_packet+=DT
 	advance(sim,keys,true)
 
