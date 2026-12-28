@@ -110,7 +110,7 @@ func send_invite(id):
 	if n.started and Time.get_ticks_msec()>n.expires:
 		notice="Invite expired. Reopen the room."
 		return
-	if n.started and (not n.server or not n.online or n.joined):
+	if n.started and (not n.server or not n.online or (n.joined and not n.room)):
 		notice="Leave your current match first"
 		return
 	var sent=false

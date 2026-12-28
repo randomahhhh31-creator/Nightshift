@@ -27,6 +27,8 @@ build(){
   printf 'listener 1883 0.0.0.0\nsocket_domain ipv4\nprotocol websockets\nallow_anonymous true\n' > /tmp/mosq.conf
   ns wan mosquitto -c /tmp/mosq.conf >/tmp/mosq.log 2>&1 &
   ns wan turnserver -n --log-file=stdout --simple-log --no-tls --no-dtls --no-cli -L $WAN.10 -L $WAN.11 -E $WAN.10 --lt-cred-mech -u lab:lab -r lab --allow-loopback-peers >/tmp/turn.log 2>&1 &
+  # The 1.8.0 duel code asks for its STUN server on port 19302.
+  ns wan turnserver -n --log-file=stdout --simple-log --no-tls --no-dtls --no-cli -S -p 19302 -L $WAN.10 >/tmp/stun.log 2>&1 &
   sleep 1
 }
 nat(){ # namespace type

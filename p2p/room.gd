@@ -49,7 +49,7 @@ func open(application,code,as_host,max_guests=11):
 	app=application
 	host=as_host
 	limit=max_guests
-	me=0 if host else randi_range(1,16777215)
+	me=0 if host else randi_range(2,16777215)
 	if not Native.ready():
 		error="Direct play is unavailable. "+Native.problem
 		return
@@ -204,7 +204,7 @@ func signaled(m,now):
 		if not seats[0].joined: message="Host found. Opening a direct connection"
 		seats[0].spare.remote(m.get("d"),m.get("c"))
 func offered(id,m,now):
-	if id<1 or id>16777215: return
+	if id<2 or id>16777215: return
 	var seat=seats.get(id)
 	if seat:
 		for peer in [seat.spare,seat.peer]:

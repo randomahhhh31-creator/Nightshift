@@ -219,7 +219,7 @@ func launch(owner,kind,target,dir):
 	if owner in sites:
 		b.position.y+=35.
 		v=owner.position.direction_to(target.position)*385.
-	shots.append({"node":b,"owner":owner,"target":target,"v":v,"kind":kind,"life":0.,"trail":0.})
+	shots.append({"id":shot_count,"node":b,"owner":owner,"target":target,"v":v,"kind":kind,"life":0.,"trail":0.})
 	shot_count+=1
 	if owner==g.player: g.audio.play_fx("gun" if kind==0 else "launch")
 func burst(p,r,col):

@@ -91,7 +91,8 @@ func _process(_dt):
 		else: send(1,30,encode_text(nick))
 func send(id,op,v):
 	var n=g.net
-	if n.relay:
+	if n.room: n.send_to(id,op,v)
+	elif n.relay:
 		n.relay.send(op,v)
 	elif n.lan:
 		n.lan.transfer_mode=MultiplayerPeer.TRANSFER_MODE_RELIABLE

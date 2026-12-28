@@ -2,7 +2,7 @@ extends Node3D
 const Jet=preload("res://flight/jet.gd")
 var weather=preload("res://world/weather.gd").new()
 var terrain=preload("res://world/range.gd").new()
-var net=preload("res://network/session.gd").new()
+var net=preload("res://network/p2p_session.gd").new()
 var arena=preload("res://combat/arena.gd").new()
 var audio=preload("res://combat/radio.gd").new()
 var player
@@ -196,6 +196,7 @@ func _physics_process(dt):
 	arena.tick(dt)
 func _exit_tree():
 	if pilots.friends.feed: pilots.friends.feed.socket.close()
+	if net.room: net.room.close()
 	if net.relay: net.relay.close()
 	if net.lan: net.lan.close()
 func _process(dt):
