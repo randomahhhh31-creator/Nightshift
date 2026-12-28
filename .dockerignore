@@ -1,0 +1,26 @@
+# Only the Windows game and launcher inputs belong in the build context.
+**
+!project.godot
+!export_presets.cfg
+!icon.svg
+!main.tscn
+!*.gd
+!*.gdshader
+!*.gdshaderinc
+*_test.gd
+ws_check.gd
+!effects/
+effects/*
+!effects/*.wav
+!music/
+music/*
+!music/*.mp3
+!music/CREDITS.txt
+!launcher/
+launcher/*
+!launcher/.gdignore
+!launcher/Build.ps1
+!launcher/Launcher.cs
+!launcher/Window.xaml
+!launcher/air.jpg
+!launcher/cover.jpg

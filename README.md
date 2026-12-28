@@ -89,7 +89,13 @@ The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **S
 
 The host runs the authoritative simulation. The guest predicts nearby car movement and contact together, then eases position and heading corrections into the following frames. Damage and finishing order come from the host. During a stall the local car continues driving. The guest skips superseded updates and spreads corrections across frames. Extended outages can still cause a resync or disconnect.
 
-**P2P** means both drivers have established a direct IPv4 UDP path using STUN discovery. This shares your public IP with the other player. Driving updates run at up to 30 Hz. **Relay** means updates travel through the shared service at up to 20 Hz. Session setup, chat and control messages still depend on the relay. Direct connections depend on firewall and NAT behavior. **LAN** uses ENet.
+### Multiplayer IP and port security
+
+The Docker build opens no ports. It does not isolate the game when you run it on Windows.
+
+- **P2P** shares your public IP address with the other driver. Direct play binds an available UDP port on all IPv4 interfaces and, when supported, IPv6. IPv4 discovery uses outbound STUN on UDP 19302. Only share invites with trusted players.
+- **LAN** hosts listen on UDP 31846. Restrict inbound access to trusted local networks. Do not forward this port to the internet.
+- **Relay** uses outbound secure WebSockets on TCP 8084 for setup, chat and control. Direct and relayed updates run at up to 30 Hz and 20 Hz respectively.
 
 ### Diagnosing stutters
 
@@ -102,6 +108,18 @@ The HUD shows the route, smoothed round trip in milliseconds and estimated loss.
 Online rooms connect to the shared EMQX MQTT broker over secure WebSockets on port 8084. Messages are encrypted and authenticated using the private invite. Keep the code private. The shared service can be unavailable or slow. LAN and single-player modes run without it.
 
 ## Build from source
+
+### Docker
+
+Run this from the repository root with Docker BuildKit in Linux container mode.
+
+```sh
+docker build --platform linux/amd64 --output type=local,dest=build .
+```
+
+This writes `build/Nightshift.exe` and `build/NightshiftLauncher.exe` to the host. The first build downloads Godot 4.5, its export templates and the launcher toolchain. No signing keys or port mappings are needed. Run the game executable directly to test local changes. The launcher downloads published releases.
+
+### Native
 
 Open project.godot in Godot 4.5, import assets, then run with F5. Use the matching export templates. For desktop touch testing pass `-- --touch` and inject Godot screen-touch events or use a touch display.
 
