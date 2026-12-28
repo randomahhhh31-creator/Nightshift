@@ -47,6 +47,8 @@ func _ready():
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(view)
 	view.add_child(cam)
+	# Placed every drawn frame from the smoothed aircraft. Smoothing it again left it far behind at low frame rates.
+	cam.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var display=TextureRect.new()
 	display.texture=view.get_texture()
 	display.size=Vector2(1280,720)

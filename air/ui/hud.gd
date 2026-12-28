@@ -47,19 +47,17 @@ func _draw():
 	elif g.scenario<28.: mid("%s fire    %s target    %s weapon    %s flare    %s chaff    %s zoom    %s scores"%["fire","target","weapon","flare","chaff","zoom","scores"].map(p.controls.hint),640,706,14,DIM)
 # Speed on the left, height on the right, heading along the top.
 func tapes(g,j):
+	# On a touch screen the thumbs own both edges, so the tapes move in beside the jet.
+	var inward=g.pilot.touch
+	if inward: draw_set_transform(Vector2(330,0))
 	var kph=j.speed*3.6
 	var slow=j.tune.stall and j.stalled
 	tape(150,kph,50,2.2,true,RED if slow else (AMBER if j.buffet else GREEN))
-	tape(1130,j.position.y,100,1.1,false,GREEN)
 	txt("%04d"%int(kph),84,367,26,RED if slow else GREEN)
 	txt("KPH",84,385,12,DIM)
-	right("%05d"%int(j.position.y),1200,367,26)
-	right("M",1200,385,12,DIM)
 	txt("MACH %.2f"%j.mach,64,262,14)
 	txt("G %+.1f"%j.gs,64,470,14,AMBER if absf(j.gs)>j.tune.max_g*.92 else GREEN)
 	txt("AOA %4.1f"%rad_to_deg(j.aoa),64,487,14,AMBER if j.buffet else GREEN)
-	right("V/S %+.0f"%j.linear_velocity.y,1216,262,14,RED if g.arena.alerts.has("PULL UP") else GREEN)
-	if j.clearance<900.: right("GND %d"%int(j.clearance),1216,470,14,AMBER if j.clearance<150. and not j.gear else GREEN)
 	# Throttle with its afterburner range and the real spool speed behind it
 	var x=176.
 	draw_rect(Rect2(x,262,9,196),PLATE)
@@ -75,6 +73,13 @@ func tapes(g,j):
 	if not j.limiter: states.append(["LIMITER OFF",AMBER])
 	if j.get_meta("serviced",false) and (j.hp<100. or g.arena.ammo!=g.arena.loadout(j)): states.append(["GROUND CREW WORKING",GREEN])
 	for i in states.size(): txt(states[i][0],64,508+i*18,14,states[i][1])
+	if inward: draw_set_transform(Vector2(-262,0))
+	tape(1130,j.position.y,100,1.1,false,GREEN)
+	right("%05d"%int(j.position.y),1200,367,26)
+	right("M",1200,385,12,DIM)
+	right("V/S %+.0f"%j.linear_velocity.y,1216,262,14,RED if g.arena.alerts.has("PULL UP") else GREEN)
+	if j.clearance<900.: right("GND %d"%int(j.clearance),1216,470,14,AMBER if j.clearance<150. and not j.gear else GREEN)
+	draw_set_transform(Vector2.ZERO)
 	var heading=fposmod(rad_to_deg(atan2(-j.basis.z.x,j.basis.z.z)),360.)
 	for i in range(-6,7):
 		var mark=roundf(heading/10.)*10.+i*10.
@@ -237,11 +242,12 @@ func stations(g,j,a,s):
 	var full=a.loadout(j)
 	var x=420.
 	var y=640.
-	if g.pilot.touch: y=606.
-	if g.pilot.touch: x=420.
+	if g.pilot.touch:
+		x=400.
+		y=684.
 	for i in 4:
 		var box=Rect2(x+i*84,y,80,30)
-		if g.pilot.touch: box=Rect2(x+i*78,y-190,74,30)
+		if g.pilot.touch: box=Rect2(x+i*78,y,74,30)
 		var on=i==a.weapon
 		draw_rect(box,PLATE if not on else Color("3a2208c8"))
 		draw_rect(box,AMBER if on else Color(DIM,.25),false,1.3)
@@ -250,8 +256,7 @@ func stations(g,j,a,s):
 		elif a.ammo[i]<=0: c=RED
 		txt(["GUN","HEAT","RDR","BOMB"][i],box.position.x+6,box.position.y+20,13,c)
 		right(str(a.ammo[i]) if full[i] else "—",box.end.x-6,box.position.y+20,15,c)
-	var foot=Vector2(x+344,y+13) if not g.pilot.touch else Vector2(420,y-168)
-	if g.pilot.touch: foot.y+=22
+	var foot=Vector2(x+344,y+13) if not g.pilot.touch else Vector2(x,y-9)
 	txt("FLR %02d  CHF %02d"%[a.decoys[0],a.decoys[1]],foot.x,foot.y,13,GREEN if a.decoys[0]>2 and a.decoys[1]>2 else AMBER)
 	if a.weapon in [1,2]:
 		var fraction=clampf(a.lock/a.LOCK[a.weapon],0.,1.)

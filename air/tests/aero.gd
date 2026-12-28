@@ -110,7 +110,7 @@ func run():
 			turner.aim=(Vector3(nose.x,0,nose.z).normalized().rotated(Vector3.UP,-1.2)+Vector3.UP*clampf((1500.-turner.position.y)*.002-turner.linear_velocity.y*.01,-.3,.3)).normalized()
 			await physics_frame
 			if i>=1200: last+=turner.turn_rate/300.
-		print("INFO turn: best %.1f deg/s, sustained %.1f deg/s at %.0f m/s, first 7 s cost %.0f m/s, height %.0f"%[best,last,turner.speed,lost,turner.position.y])
+		print("INFO turn: best in the first 7 s %.1f deg/s, sustained %.1f deg/s at %.0f m/s, first 7 s cost %.0f m/s, height %.0f"%[best,last,turner.speed,lost,turner.position.y])
 		check(260.-turner.speed>45. and turner.speed>85. and turner.position.y>900.,"hard turn trades speed")
 		turner.queue_free()
 		await physics_frame
