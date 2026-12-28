@@ -1,6 +1,6 @@
 # Air simcade overhaul: progress and handoff
 
-Branch `gameplay/air-simcade-overhaul`, from main at 1.9.0. Only `air/` and documents change. Racing, the launcher, `p2p/`, update feeds and `backend/` are untouched. Nothing here is released.
+Branch `gameplay/air-simcade-overhaul`, from main at 1.9.0. Only `air/`, the Docker build files and documents change. Racing, the launcher, `p2p/` and `backend/` are untouched. Released for Windows as Air 1.10.1 (tag air-v1.10.1, feed changed on main). The branch is not merged.
 
 Read [the flight model](docs/AIR_FLIGHT_MODEL.md) first. Pictures: [before and after](docs/air/before_after.jpg), [scenes](docs/air/scenes.jpg).
 
