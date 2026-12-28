@@ -58,6 +58,7 @@ func run():
 			g.link.join()
 		await create_timer(.17).timeout
 	var host=peers[0]
+	var timeout_trial="deadline" in OS.get_cmdline_user_args()
 	for tick in 3600:
 		await physics_frame
 		if tick%240==0 and peers[1].sim: print("snap ",peers[1].link.motion.last_stamp," relay ",peers[1].link.relay.last," sent ",host.link.relay.seq," dropped ",host.link.relay.dropped)
@@ -68,11 +69,15 @@ func run():
 				quit(1)
 				return
 		if host.mode=="race" and host.sim.clock>3.:
-			if not host.sim.cars.all(func(c):return c.motor!=null and c.v>1.):
+			if not host.sim.cars[1].place and not host.sim.cars.all(func(c):return c.motor!=null and c.v>1.):
 				print("INPUT FAILURE ",host.sim.cars.map(func(c):return c.v))
 				quit(1)
 				return
-			for car in host.sim.cars: car.d=host.road.LENGTH-.01
+			if timeout_trial:
+				if not host.sim.cars[1].place: host.sim.cars[1].d=host.road.LENGTH-.01
+				elif host.link.finish_remaining()>1.: host.sim.clock=host.sim.cars[1].finish+89.75
+			else:
+				for car in host.sim.cars: car.d=host.road.LENGTH-.01
 		if peers.all(func(g): return g.mode=="finish"):
 			var seats={}
 			for g in peers:
@@ -81,7 +86,11 @@ func run():
 				assert(not bus.direct.udp.is_bound() and not bus.direct.ipv6.is_bound() and bus.direct.query==-1)
 				assert(not bus.send(22,[127,0,0,1,9999]) and not bus.send(23,[1],false,true))
 				seats[g.sim.player.id]=true
-				if g.link.names[g.sim.player.id]!=g.link.username or g.sim.player.place<=0 or g.sim.player.model!=g.choice:
+				if timeout_trial and (absf(g.sim.clock-g.sim.cars[1].finish-90.)>.05 or g.sim.cars[0].place!=0 or g.sim.cars[1].place!=1):
+					print("Grid deadline error ",g.sim.clock)
+					quit(1)
+					return
+				if g.link.names[g.sim.player.id]!=g.link.username or (not timeout_trial and g.sim.player.place<=0) or g.sim.player.model!=g.choice:
 					print("WRONG DRIVER")
 					quit(1)
 					return

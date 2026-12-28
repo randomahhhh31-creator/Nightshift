@@ -184,6 +184,36 @@ func history(x,y,count,width):
 			y+=29
 func page(step):
 	scroll=clampi(scroll+step,0,maxi(0,room.messages.size()-5))
+func finish_board(seconds):
+	var sim=g.sim
+	var me=sim.player
+	g.rect(0,0,1280,720,Color(.01,.02,.06,.65))
+	var count=room.grid.ids.size() if room.grid else 2
+	var spacing=57 if count<=6 else 29
+	var bottom=252+spacing*count
+	var offset=floori((600-bottom)*.5)
+	panel(247,76+offset,786,bottom-47)
+	g.label("FINISHED   /   P%02d"%me.place,284,137+offset,34,g.Y,true)
+	g.label(g.fmt(me.finish),988,137+offset,33,Color.WHITE,true,2)
+	g.label("LIVE STANDINGS",284,193+offset,18,g.ICE,true)
+	g.label("TIME LEFT    %d:%02d"%[seconds/60,seconds%60],988,193+offset,21,g.Y,true,2)
+	var y=234+offset
+	for car in standings():
+		if car.id>=count: continue
+		var col=tint(car.id)
+		g.label("%02d"%sim.rank(car),284,y,19,col,true)
+		g.label(fit(room.driver(car.id),300,19),345,y,19,col,true)
+		var left=maxi(0,ceili(sim.laps*sim.road.LENGTH-car.d))
+		var status=g.fmt(car.finish) if car.place else "%d m remaining"%left
+		if not car.place and room.grid and room.grid.quit_ids.has(room.grid.ids[car.id]): status="Disconnected"
+		g.label(status,988,y,19,col,false,2)
+		if spacing>29:
+			var progress=1. if car.place else clampf(car.d/(sim.laps*sim.road.LENGTH),0.,1.)
+			g.rect(285,y+11,702,4,Color(.13,.18,.27))
+			g.rect(285,y+11,702*progress,4,col)
+		y+=spacing
+	g.label("Unfinished drivers receive a DNF when time runs out.",285,bottom+offset,16,g.SMOKE)
+	btn(530,bottom+offset+44,220,52,"CHAT   /   Y",open,g.ICE)
 func draw():
 	actions.clear()
 	if g.touch.editing or (g.credits and g.credits.visible): return
@@ -222,6 +252,15 @@ func draw():
 		g.label(room.stats.summary()+"    /    JITTER %d ms"%roundi(room.stats.jitter),640,595,22,g.ICE,true,1)
 		btn(294,620,692,72,"COPIED" if Time.get_ticks_msec()<copied_until else room.stats.diagnosis+"    /    COPY NETWORK REPORT",copy_report)
 		return
+	if g.mode=="race":
+		var remaining=room.finish_remaining()
+		if remaining>=0.:
+			var seconds=ceili(remaining)
+			if g.sim.player.place:
+				finish_board(seconds)
+				return
+			panel(485,86,310,42)
+			g.label("FINISH IN    %d:%02d"%[seconds/60,seconds%60],640,115,22,g.Y if seconds>15 else Color.CORAL,true,1)
 	if g.hudless: return
 	var net=room.stats
 	panel(150,665,980,35)

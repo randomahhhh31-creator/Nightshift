@@ -475,7 +475,6 @@ func draw():
 		slant(28,370,210,75,DARK)
 		label("POWER   %d%%"%roundi(p.engine_scale*100),49,399,17,Y)
 		label("GRIP   F %d   R %d"%[roundi(p.suspension.x*100),roundi(p.suspension.y*100)],49,427,16,ICE)
-	if link.active and p.place and mode=="race": label("FINISHED    /    WAITING FOR DRIVERS",640,205,23,Y,true,1)
 	if telemetry:
 		rect(35,155,262,204,Color(.04,.04,.1,.87))
 		label("WHEEL LOAD    /    kN",49,184,18,Y)

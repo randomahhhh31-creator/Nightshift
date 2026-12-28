@@ -41,6 +41,7 @@ func run():
 	var driven=false
 	var chatted=false
 	var second=false
+	var timeout_trial="deadline" in OS.get_cmdline_user_args()
 	for i in 3400:
 		await physics_frame
 		if i%180==0: print(game.mode," ",link.message," ",link.ack)
@@ -68,7 +69,12 @@ func run():
 				damaged=true
 			if host and game.sim.clock>3.:
 				assert(game.sim.cars[1].v>7.)
-				for c in game.sim.cars.slice(0,2): c.d=game.road.LENGTH-.05
+				if timeout_trial and second:
+					if not game.sim.player.place: game.sim.player.d=game.road.LENGTH-.05
+					elif game.sim.clock>game.sim.player.finish+1. and link.finish_remaining()>1.:
+						game.sim.clock=game.sim.player.finish+89.7
+				else:
+					for c in game.sim.cars.slice(0,2): c.d=game.road.LENGTH-.05
 		if game.mode=="finish" and not second:
 			if link.names!=["NightOwl","Slipstream"] or link.messages.size()!=2 or game.sim.cars.size()!=14 or game.sim.cars[3].v<1.:
 				print("ROOM FAILED ",link.names,link.messages,game.sim.cars.size())
@@ -111,13 +117,19 @@ func run():
 				quit(1)
 				return
 			if early_ack: print("Early LAN result ack")
-			if game.sim.player.place<=0 or game.sim.cars[0].wear.length()<.1 or game.sim.player.v<10.:
+			if timeout_trial:
+				var elapsed=game.sim.clock-game.sim.cars[0].finish
+				print("Deadline ",elapsed," DNF ",game.sim.cars[1].place==0)
+				if absf(elapsed-90.)>.05 or game.sim.cars[1].place!=0:
+					quit(1)
+					return
+			elif game.sim.player.place<=0 or game.sim.cars[0].wear.length()<.1 or game.sim.player.v<10.:
 				print("SYNC FAILED ", game.sim.player.place," ",game.sim.player.v," ",game.sim.cars[0].wear)
 				quit(1)
 				return
 			print("REMATCH ROUTE ",link.stats.summary())
 			print("DUEL PASS touch=",game.touch.enabled," host=",host," ",game.sim.player.id," place ",game.sim.player.place," speed ",game.sim.player.v," wear ",game.sim.cars[0].wear)
-			assert(game.sim.player.place>0 and game.sim.cars[0].wear.length()>.1)
+			assert(timeout_trial or game.sim.player.place>0 and game.sim.cars[0].wear.length()>.1)
 			if host:
 				for wait_tick in 600:
 					if (online and link.final_received) or (not online and link.messages.size()>2): break

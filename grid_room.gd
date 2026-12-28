@@ -230,14 +230,10 @@ func tick(dt,input):
 	link.frames+=1
 	var sim=game.sim
 	if link.server:
-		var done=true
 		for i in ids.size():
 			var id=ids[i]
 			if i: sim.grid_keys[i]=keys.get(id,Vector3.ZERO) if stamp-seen.get(id,0.)<.8 else Vector3.ZERO
-			if not sim.cars[i].place and not quit_ids.has(id): done=false
-		sim.tick(dt,input)
-		link.record_lap()
-		if done:
+		if link.race_step(dt,input):
 			game.mode="finish"
 			game.social.options=false
 			broadcast(true)

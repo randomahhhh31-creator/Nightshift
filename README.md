@@ -81,7 +81,7 @@ The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **S
 
 - Tap **Chat** or press **Y**. Send with Enter or **Send**. The last 40 messages stay in memory until you leave the room.
 - Nameplates identify cars. The live leaderboard follows your position. Yellow marks your car, cyan marks the other player and grey marks AI.
-- Results appear when both human drivers finish. AI still racing are marked DNF.
+- The first human finisher starts a 90-second countdown in duels and grids. Finishers see live standings, time left and remaining distances. Results appear when all connected players finish or the timer expires. Unfinished drivers get DNF. AI cannot start the countdown.
 
 ![Race with driver labels and live standings](docs/grid.jpg)
 

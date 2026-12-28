@@ -640,6 +640,27 @@ func prelaunch():
 		relay.send(12,[pedal,round_id])
 		previous_throttle=pedal
 	frames+=1
+const FINISH_GRACE=90.
+# Both protocols already replicate the host clock, places and crossing times.
+func finish_remaining():
+	var first=INF
+	for i in (grid.ids.size() if grid else 2):
+		var car=game.sim.cars[i]
+		if car.place: first=minf(first,car.finish)
+	return -1. if first==INF else clampf(first+FINISH_GRACE-game.sim.clock,0.,FINISH_GRACE)
+func race_complete():
+	var remaining=finish_remaining()
+	if remaining>=0. and remaining<=.000001: return true
+	for i in (grid.ids.size() if grid else 2):
+		if grid and grid.quit_ids.has(grid.ids[i]): continue
+		if not game.sim.cars[i].place: return false
+	return true
+func race_step(dt,keys):
+	var remaining=finish_remaining()
+	if remaining<0. or remaining>.000001:
+		game.sim.tick(dt if remaining<0. else minf(dt,remaining),keys)
+	record_lap()
+	return race_complete()
 func tick(dt,keys):
 	if grid:
 		grid.tick(dt,keys)
@@ -649,9 +670,7 @@ func tick(dt,keys):
 	if server:
 		elapsed+=dt
 		sim.remote_input=last_input if elapsed<(.7 if relay else .36) else Vector3.ZERO
-		sim.tick(dt,keys)
-		record_lap()
-		if sim.cars[0].place and sim.cars[1].place:
+		if race_step(dt,keys):
 			send_state(sim,true)
 			game.mode="finish"
 			game.social.options=false
