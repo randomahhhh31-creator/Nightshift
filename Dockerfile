@@ -30,6 +30,8 @@ RUN --network=none set -eu; \
     mkdir out; \
     "$godot" --headless --path src --import; \
     "$godot" --headless --path src --export-release Windows "$HOME/out/Nightshift.exe"; \
+    "$godot" --headless --path src/air --import; \
+    "$godot" --headless --path src/air --export-release Windows "$HOME/out/NightshiftAir.exe"; \
     pwsh -NoProfile -File src/launcher/Build.ps1 -Output "$HOME/out" -ReferenceAssemblies "$HOME/refs/build/.NETFramework/v4.8"
 
 FROM scratch

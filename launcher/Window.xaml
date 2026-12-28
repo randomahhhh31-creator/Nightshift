@@ -17,7 +17,9 @@
  </Window.Resources>
 <Grid Margin="18,0,18,26"><Grid.RowDefinitions><RowDefinition Height="80"/><RowDefinition/></Grid.RowDefinitions>
 <TextBlock Text="///  NIGHTSHIFT    /    LIBRARY" Foreground="#F6F8FF" FontWeight="Black" FontStyle="Italic" VerticalAlignment="Center" FontSize="23" Margin="12,0"/>
-<Button Name="Releases" Content="GitHub releases   ↗" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="9"/>
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+<Button Name="Self" Content="Update launcher   1.3.0" Margin="4"/>
+<Button Name="Releases" Content="GitHub releases   ↗" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="9"/></StackPanel>
 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
 <Border Grid.Column="0" Background="#191C31" Margin="9,0" CornerRadius="12" ClipToBounds="True">
 <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="263"/></Grid.RowDefinitions>

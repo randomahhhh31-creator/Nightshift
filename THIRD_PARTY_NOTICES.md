@@ -1,0 +1,9 @@
+# Nightshift distribution notices
+
+Keep these notices with source and builds. Original Nightshift code has no project-wide license grant yet. The component licenses below apply to their respective works.
+
+- Godot 4.5 is MIT licensed. Include notices/Godot-LICENSE.txt and notices/GodotComponents-LICENSE.txt. See https://godotengine.org/license/. The launcher uses Windows .NET Framework and the Android platform. Build tools and export templates are not source dependencies to redistribute in Git.
+- See music/CREDITS.txt for the four FSM Team / | e s c p | tracks and Kevin MacLeod's Ouroboros (CC BY 4.0), original URLs and playback changes. The two other instrumentals and the effects/*.wav recordings are project audio generated with OpenAI Sound, edited for Nightshift, per the original credits.
+- Racing models, track scenery and shaders are created in the project. The icon and launcher drawable are project artwork. The docs images and launcher covers depict the games. The Air cover includes the adapted General Dynamics F-16 – Falcon by karelkiers (https://skfb.ly/oJwTs, https://creativecommons.org/licenses/by/4.0/). It was converted and simplified for the game. No endorsement is implied.
+- For the Air models, audio, textures, shader adaptations and license texts see air/ASSET_MANIFEST.md, air/THIRD_PARTY_NOTICES.md and air/vendor. Keep the airport adaptation and explosion recording under CC BY-SA 3.0. The engine-generated JPGs alongside the models follow their respective model licenses. No external source archives are needed to play or compile.
+- Attribution licenses allow sharing under their terms. See https://creativecommons.org/licenses/by/3.0/, https://creativecommons.org/licenses/by/4.0/, https://creativecommons.org/licenses/by-sa/3.0/ and https://creativecommons.org/publicdomain/zero/1.0/.

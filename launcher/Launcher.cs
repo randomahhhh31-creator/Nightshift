@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media.Imaging;
 
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 namespace Nightshift {
 public class Asset {
     public string name {get;set;}
@@ -20,6 +21,7 @@ public class Asset {
     public string browser_download_url {get;set;}
 }
 public class Release {
+    public string version {get;set;}
     public string tag_name {get;set;}
     public Asset[] assets {get;set;}
     public bool prerelease {get;set;}
@@ -31,10 +33,14 @@ public class Updater {
     public string Folder, Game, Previous;
     public Asset Asset;
     public string Tag;
-    readonly HttpClient http=new HttpClient();
+    readonly HttpClient http;
+    public const string Feed="https://raw.githubusercontent.com/"+Repo+"/main/release/";
+    readonly string product;
     readonly string assetName;
-    public Updater(string folder,bool air=false) {
-        assetName=air?"NightshiftAir.exe":"Nightshift.exe";
+    public Updater(string folder,bool air=false,bool launcher=false,HttpMessageHandler transport=null) {
+        http=transport==null?new HttpClient():new HttpClient(transport,false);
+        product=launcher?"launcher":air?"air":"racing";
+        assetName=launcher?"NightshiftLauncher.exe":air?"NightshiftAir.exe":"Nightshift.exe";
         Folder=folder;
         Directory.CreateDirectory(folder);
         Game=Path.Combine(folder,assetName);
@@ -50,17 +56,20 @@ public class Updater {
     public async Task<bool> Check() {
         Asset=null;
         using (var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(18)))
-        using (var response=await http.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest",timeout.Token)) {
+        using (var response=await http.GetAsync(Feed+product+".json",timeout.Token)) {
             response.EnsureSuccessStatusCode();
             var info=new JavaScriptSerializer().Deserialize<Release>(await response.Content.ReadAsStringAsync());
-            if(info==null || info.assets==null || info.draft || info.prerelease) throw new InvalidDataException("No stable release.");
+            if(info==null || info.assets==null || info.draft || info.prerelease ||
+               !System.Text.RegularExpressions.Regex.IsMatch(info.version??"", @"\A[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}\z") ||
+               (info.tag_name!="v1.8.0" && info.tag_name!=product+"-v"+info.version))
+                throw new InvalidDataException("No stable release.");
             var item=Array.Find(info.assets, x=>x.name==assetName);
             if(item==null || item.size<1 || item.size>1073741824 || item.digest==null ||
-               !item.digest.StartsWith("sha256:") || item.digest.Length!=71 ||
+               !System.Text.RegularExpressions.Regex.IsMatch(item.digest,@"\Asha256:[0-9a-f]{64}\z") ||
                item.browser_download_url!=Home+"/download/"+info.tag_name+"/"+assetName)
                 throw new InvalidDataException("Missing game or SHA-256 digest.");
             Asset=item;
-            Tag=info.tag_name;
+            Tag="v"+info.version;
         }
         return File.Exists(Game) && await Task.Run(()=>Hash(Game)==Asset.digest);
     }
@@ -119,6 +128,29 @@ class Launcher {
         Bind(window,false);
         new Launcher().Bind(window,true);
         Element<Button>("Releases").Click+=(o,e)=>Open(Updater.Home);
+        var self=Element<Button>("Self");
+        var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nightshift","Launcher");
+        self.Click+=async(o,e)=>{
+            self.IsEnabled=false;
+            try{
+                var u=new Updater(folder,false,true);
+                self.Content="Checking…";
+                await u.Check();
+                if(new Version(u.Tag.Substring(1))<=asm.GetName().Version){
+                    self.Content="Launcher up to date";return;
+                }
+                u.Folder=Directory.CreateDirectory(Path.Combine(folder,u.Tag)).FullName;
+                u.Game=Path.Combine(u.Folder,"NightshiftLauncher.exe");
+                u.Previous=u.Game+".previous";
+                if(!File.Exists(u.Game)||Updater.Hash(u.Game)!=u.Asset.digest)
+                    await u.Install(n=>self.Content="Launcher "+(100*n/u.Asset.size)+"%",CancellationToken.None);
+                self.Content="Open "+u.Tag+" folder";
+                MessageBox.Show("Verified "+u.Tag+". Open the new launcher in the next folder. Keep this copy for rollback.","Nightshift");
+                Open(u.Folder);
+            }catch(Exception ex){self.Content="Retry launcher";MessageBox.Show(ex.Message);}
+            finally{self.IsEnabled=true;}
+        };
+        window.Closing+=(o,e)=>{if(!self.IsEnabled)e.Cancel=true;};
         new Application().Run(window);
     }
     void Bind(Window owner,bool air){

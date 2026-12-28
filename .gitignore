@@ -30,3 +30,15 @@ Radio/
 *.partial
 ws_check.gd
 *.lnk
+!air/assets/*.import
+!air/**/*.gd.uid
+!air/*.gd.uid
+!air/vendor/*.uid
+air/builds/*
+!air/builds/.gdignore
+air/logs/*
+!air/logs/.gdignore
+.env*
+*.pfx
+*.pem
+export_credentials.cfg

@@ -1,0 +1,19 @@
+config_version=5
+[application]
+config/icon="res://assets/flare_01.png"
+config/name="Nightshift Air"
+config/version="1.8.0"
+run/main_scene="res://main.tscn"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+[physics]
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+3d/default_gravity=9.81
+[rendering]
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
