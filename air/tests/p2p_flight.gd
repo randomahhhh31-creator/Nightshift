@@ -26,6 +26,10 @@ class Session extends "res://network/p2p_session.gd":
 		relay.direct_allowed=true
 		relay.start(code,host)
 		enter(host)
+	var landed=0
+	func tell_hit(shooter,victim,part,big):
+		landed+=1
+		super.tell_hit(shooter,victim,part,big)
 	func close(): pass
 	func network(dt):
 		super.network(dt)
@@ -53,7 +57,7 @@ class Session extends "res://network/p2p_session.gd":
 		if not log.has(key): log[key]=[g.player.position if server else g.actors[0].position,slots.values()[0].jet.position if server else g.player.position,g.scenario]
 var opt={"role":"host","guests":"1","secs":"20","path":"p2p","share":"/tmp/nightshift_race","stun":"203.0.113.10","index":"1"}
 var g
-var hits=0.
+
 func pct(list,q):
 	if not list: return -1.
 	var s=list.duplicate()
@@ -113,12 +117,11 @@ func run():
 			g.pilot.heading=sin(g.scenario*.55)*.9
 			g.pilot.tilt=sin(g.scenario*.4)*.12
 			g.pilot.dry=.7
-			hits+=maxf(0.,100.-g.player.hp)/18.
 			g.player.hp=100.
+			g.player.hull.reset()
 		elif opt.index=="1" and g.actors[0]!=g.player and g.actors[0].visible:
 			a.selected=g.actors[0]
-			var lead=a.selected.position+a.selected.linear_velocity*a.selected.position.distance_to(g.player.position)/1060.
-			if legacy and n.state.has(a.selected): lead=a.selected.position+n.state[a.selected][2]*a.selected.position.distance_to(g.player.position)/1060.
+			var lead=a.lead_point()
 			g.pilot.align_to(g.player.position.direction_to(lead))
 			g.pilot.dry=clampf(.7+(g.player.position.distance_to(a.selected.position)-450.)*.002,.3,1.)
 			if g.scenario>4. and (-g.player.basis.z).dot(g.player.position.direction_to(lead))>.9985:
@@ -134,8 +137,9 @@ func run():
 		f.store_string(JSON.stringify(out))
 		f.close()
 		DirAccess.rename_absolute(opt.share+".tmp",opt.share+".truth")
-		result.hits=snappedf(hits,.1)
-		result.rounds=640-n.slots.values()[0].ammo[0]
+		result.hits=n.landed
+		var d=n.slots.values()[0]
+		result.rounds=d.jet.frame.rounds-d.ammo[0]
 		result.late_inputs=n.underruns
 		await create_timer(3.).timeout
 	else:

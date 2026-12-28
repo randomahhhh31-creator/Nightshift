@@ -9,10 +9,14 @@ var player
 var pilots=preload("res://network/pilots.gd").new()
 var pilot=preload("res://flight/pilot.gd").new()
 var view=SubViewport.new()
+var screen
 var cam=Camera3D.new()
 var hud=preload("res://ui/hud.gd").new()
 var panel=preload("res://ui/panel.gd").new()
 var debug=false
+var minds=false # AI decision overlay
+var tactics_tags=true # AI state above its marker
+var marker_names=1 # Names beside the aiming marks: off, first 45 seconds, always
 var actors=[]
 var scenario=0.
 var duration=300.
@@ -23,11 +27,18 @@ var sams=true
 var safe=false
 var evasive=false
 var density=1.
-var clouds=1.
+var clouds=2 # Weather LEVELS index
+var level=2
+var crt=.35
+var shadows=true
+var bloom=true
+var sun=DirectionalLight3D.new()
+var env=Environment.new()
 var distance=16000.
 var particles=1.
 var retro=1.
-var alloy=ShaderMaterial.new()
+var airframe=0
+var from_runway=false
 var snap=false
 var detail=true
 var scale3d=.75
@@ -36,40 +47,44 @@ func _ready():
 	if preload("res://p2p/check.gd").wanted(): add_child(preload("res://p2p/check.gd").new())
 	add_child(terrain)
 	view.world_3d=get_world_3d()
+	view.audio_listener_enable_3d=true
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(view)
 	view.add_child(cam)
+	# Placed every drawn frame from the smoothed aircraft. Smoothing it again left it far behind at low frame rates.
+	cam.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var display=TextureRect.new()
 	display.texture=view.get_texture()
 	display.size=Vector2(1280,720)
 	display.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	display.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	display.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	display.material=ShaderMaterial.new()
+	display.material.shader=preload("res://ui/tube.gdshader")
+	screen=display
 	add_child(display)
 	cam.far=48000.
 	cam.near=.65
 	cam.current=true
 	cam.add_child(weather)
 	weather.position.z=-2.
-	if OS.has_feature("mobile"):
-		clouds=.15
-		scale3d=.6
 	player=spawn("RAVEN",Vector3(0,1480,6700))
-	var sun=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-37,-29,0)
-	sun.light_color=Color("ffdfb0")
-	sun.light_energy=.92
-	var env=Environment.new()
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance=420.
+	sun.shadow_bias=.06
+	sun.shadow_normal_bias=1.5
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("bed0de")
-	env.ambient_light_energy=.56
 	cam.environment=env
 	add_child(sun)
+	weather.sun=sun
+	weather.env=env
+	apply_level(1 if OS.has_feature("mobile") else 2)
 	var layer=CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game=self
 	layer.add_child(panel)
+	audio.g=self
 	add_child(audio)
 	add_child(arena)
 	arena.attach(self)
@@ -79,28 +94,42 @@ func _ready():
 	if not pilot.touch and not smoke: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if not smoke and DisplayServer.get_name()!="headless" and not OS.get_cmdline_user_args().has("--flight"):
 		toggle()
+# One switch for all display costs. Cloud shapes, haze distance and fog are the same at every level,
+# so no setting lets a pilot see further than another.
+const GRAPHICS=["LOW","MEDIUM","HIGH","ULTRA"]
+func apply_level(i):
+	level=clampi(i,0,3)
+	clouds=[0,0,2,3][level] if OS.has_feature("mobile") else level
+	scale3d=[.5,.65,.75,1.][level]
+	particles=[.4,.7,1.,1.][level]
+	detail=level>0
+	shadows=level>1
+	bloom=level>1
 func spawn(tag,pos):
 	var j=Jet.new()
 	j.callsign=tag
 	j.position=pos
 	j.linear_velocity=Vector3.FORWARD*205.
-	var model=preload("res://assets/f16.glb").instantiate()
-	j.add_child(model)
-	alloy.shader=preload("res://vendor/aircraft.gdshader")
-	for m in model.find_children("*","MeshInstance3D"):
-		for i in m.mesh.get_surface_count():
-			var material=m.mesh.surface_get_material(i)
-			if material is StandardMaterial3D and material.albedo_texture:
-				alloy.set_shader_parameter("albedo_texture",material.albedo_texture)
-				m.set_surface_override_material(i,alloy)
-	if tag!="RAVEN":
-		var far=preload("res://assets/f16_lod.glb").instantiate()
-		j.add_child(far)
-		for m in model.find_children("*","MeshInstance3D"): m.visibility_range_end=620.
-		for m in far.find_children("*","MeshInstance3D"): m.visibility_range_begin=620.
+	j.terrain=terrain
+	if actors.is_empty(): j.fit(airframe)
+	else: j.fit(actors.size()%Jet.FRAMES.size())
+	dress(j)
 	add_child(j)
 	actors.append(j)
 	return j
+func dress(j):
+	if j.skin: j.skin.free()
+	j.skin=preload("res://flight/skin.gd").new()
+	j.add_child(j.skin)
+	j.skin.arena=arena
+	j.skin.dress(j)
+# Change the aircraft type in place. Used on respawn and by replicated state.
+func refit(j,id):
+	j.fit(id)
+	dress(j)
+	if j.has_meta("burn"):
+		j.get_meta("burn").free()
+		arena.decorate(j)
 func toggle():
 	if pilot.edit: pilot.edit=false
 	else: panel.visible=not panel.visible
@@ -150,6 +179,9 @@ func apply_rules():
 			arena.cooldown.erase(site)
 			site.hide()
 			site.set_meta("hp",0.)
+	for t in arena.props:
+		t.visible=not net.started
+		arena.cooldown.erase(t)
 	arena.selected=null
 	arena.cycle()
 	arena.danger=false
@@ -162,13 +194,14 @@ func restart():
 	arena.ended=false
 	for s in arena.shots: s.node.queue_free()
 	arena.shots.clear()
-	for t in actors+arena.sites:
+	for t in actors+arena.sites+arena.props:
 		arena.revive(t)
 		if t in actors:
 			t.kills=0
 			t.deaths=0
-		t.set_meta("next",10.)
+		t.set_meta("next",3.)
 	apply_rules()
+	for t in actors: arena.arrive(t)
 func action(what):
 	if panel.visible or pilot.edit or net.waiting: return
 	if net.started and not net.server: net.request(what)
@@ -200,11 +233,20 @@ func _exit_tree():
 	if net.room: net.room.close()
 	if net.relay: net.relay.close()
 	if net.lan: net.lan.close()
+func choose_airframe(id):
+	airframe=id
+	player.set_meta("frame",id)
+	if net.started and not net.server: pilots.send(1,37,[id])
+	elif not net.started or net.waiting: arena.revive(player)
 func _process(dt):
 	pilot.camera(self,dt)
 	weather.update(self)
-	alloy.set_shader_parameter("snap_enabled",snap)
+	if sun.shadow_enabled!=shadows: sun.shadow_enabled=shadows
+	if env.glow_enabled!=bloom: env.glow_enabled=bloom
+	terrain.ambient(arena.fx,cam.global_position,dt)
+	for j in actors: j.skin.mat.set_shader_parameter("snap_enabled",snap)
 	audio.tick(player)
+	screen.material.set_shader_parameter("strength",crt)
 	view.size=Vector2i(1280*scale3d,720*scale3d)
 	if Engine.get_process_frames()%45==0: terrain.quality(distance,detail)
 	hud.queue_redraw()

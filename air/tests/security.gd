@@ -71,7 +71,7 @@ func run():
 			peer.poll()
 			if peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
 				peer.set_target_peer(1)
-				peer.put_packet(prefix+PackedFloat32Array([5,i,0,0,-1,0,0,0,1,0,0,0,0,0]).to_byte_array())
+				peer.put_packet(prefix+PackedFloat32Array([5,i,0,0,-1,0,0,0,1,0,0,0,0,0,1]).to_byte_array())
 			elif peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED: break
 		assert(not host.net.joined and host.net.slots.is_empty() and peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED)
 		peer.close()

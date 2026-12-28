@@ -12,7 +12,8 @@ Retain all vendor license texts. Links point to the reviewed upstream revisions.
 - [Ultimate retro shaders](https://github.com/Zorochase/ultimate-retro-shader-collection/tree/8cd971d0a275ef126151a99adf49cae1a64614c4) vertex snap and affine UVs.
 - [PSX visuals](https://github.com/scolastico/psx_visuals_gd4/tree/9668c203f25f559ac36b6d0e468f4ed446ca4eee) Bayer dither subset only.
 - [Simplified flight sim](https://github.com/fbcosentino/godot-simplified-flightsim/tree/06cefe53b29e1e557530b277a1ad8c41dc915119) optional axis drag.
-- Engine-generated JPGs for the airport, F-16 and SAM are derived from the corresponding models. The airport archive README specifies CC BY-SA 3.0. Credit Nikke / Nickotopia (http://www.nickotopia.com).
+- [FlightSim](https://github.com/vazgriz/FlightSim) F-15 and missile models, Ryan Vazquez.
+- Engine-generated JPGs for the F-16 and SAM are derived from the corresponding models.
 
 ## Online rooms
 Unmodified official binaries of [webrtc-native 1.2.2](https://github.com/godotengine/webrtc-native/tree/1.2.2-stable) (MIT), including libdatachannel and libjuice (MPL-2.0), Mbed TLS (Apache-2.0), usrsctp and libsrtp (BSD-3-Clause) and plog (MIT). Source links are in the parent project's notices and on the release page. License texts are packed under addons/webrtc_native.

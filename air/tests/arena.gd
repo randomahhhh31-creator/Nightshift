@@ -8,9 +8,11 @@ func run():
 	var g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
 	g.sams=false
+	g.arena.tactics.skill=0 # A target that does not dodge. dogfight.gd covers the rest.
 	var a=g.arena
 	var p=g.player
 	var ai=g.actors[1]
+	g.refit(ai,0) # The heavier Warden survives one missile
 	for i in 100: await physics_frame
 	check(a.selected==ai,"default selection")
 	var mask=PhysicsRayQueryParameters3D.create(Vector3(5630,5000,-6100),Vector3(5630,-50,-6100))
@@ -22,7 +24,7 @@ func run():
 	g.action("fire")
 	check(a.ammo[1]==7,"heat launch")
 	for i in 210: await physics_frame
-	check(ai.deaths==1 and p.kills==1,"air intercept")
+	check(ai.deaths==1 and p.kills==1,"air intercept, hull %.0f shots %s parts %s"%[ai.hp,a.shots.map(func(s): return [s.kind,s.life,s.target!=null,s.node.position.distance_to(ai.position)]),ai.hull.part])
 	for i in 240: await physics_frame
 	check(ai.visible and ai.hp>0,"air respawn")
 	var site=a.sites[0]
@@ -34,17 +36,11 @@ func run():
 	for i in 100: await physics_frame
 	check(not site.visible,"bomb splash")
 	a.launch(ai,2,p,-ai.basis.z)
-	var threat=a.shots.back()
 	g.action("chaff")
-	await physics_frame
-	await physics_frame
-	check(threat.target==null and a.decoys[1]==9,"chaff")
-	a.launch(ai,1,p,-ai.basis.z)
-	threat=a.shots.back()
 	g.action("flare")
 	await physics_frame
 	await physics_frame
-	check(threat.target==null,"flare")
+	check(a.decoys==[9,9],"chaff and flare drop")
 	a.revive(site)
 	for i in 6:
 		a.launch(p,0,null,Vector3.FORWARD)

@@ -15,23 +15,24 @@ func run():
 	var a=h.arena
 	var guest=h.actors[1]
 	var site=a.sites[0]
+	a.active_ai=false # The AI fighter would attack the host as well
 	site.position=guest.position+Vector3(1100,-250,-1800)
 	site.set_meta("next",0.)
 	for s in a.sites.slice(1): s.hide()
 	var found=false
 	var warning=false
 	var locked=false
-	var decoy=false
+	var released=false # Whether it works is chance, see seekers.gd. Here it only has to arrive in time.
 	for i in 270:
 		await physics_frame
 		if g.arena.get("targeted"): locked=true
 		for shot in a.shots:
 			if shot.owner==site and shot.target==guest: found=true
-			if shot.owner==site and shot.target==null: decoy=true
 		if g.arena.danger and not warning:
 			warning=true
 			g.action("chaff")
+		if h.net.slots.values()[0].decoys[1]==9 and a.shots.any(func(s): return s.owner==site): released=true
 	var radar=g.arena.contacts().any(func(c): return c.node==g.actors[0] and c.air)
-	var ok=radar and found and warning and locked and decoy and g.arena.decoys[1]==9 and guest.visible and not h.arena.danger
-	print("Guest SAM target ",found," warning ",warning," lock ",locked," chaff ",decoy," pass ",ok)
+	var ok=radar and found and warning and locked and released and not h.arena.danger
+	print("Guest SAM target ",found," warning ",warning," lock ",locked," chaff in time ",released," radar ",radar," pass ",ok)
 	quit(0 if ok else 1)

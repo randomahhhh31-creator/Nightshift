@@ -1,3 +1,26 @@
+# Air 1.10.1 Android evidence
+
+The owner asked for the APK. Uploaded to air-v1.10.1 on 2026-12-28 as a new file, and added to the Air feed in ce484fc. Built from 6be1305, which differs from the tag only in air/ui/hud.gd. The Windows EXE and the existing release files are unchanged.
+
+- **APK.** com.randomahhhh31creator.nightshiftair.play, 1.10.1, version code 201, arm64-v8a and x86_64, all six libraries 16 KB aligned, signature v2 and v3, same certificate as 1.9.0.
+- **Frame rate fix.** The first build flew at 6 FPS on the emulator against 33 to 60 for 1.9.0. The HUD's circles, arcs and polygons each made a GPU buffer every frame. Drawn as lines and four-point shapes it gave 43 to 46 FPS. Full Air suite passed on 6be1305.
+- **Android 15 emulator, x86_64, 16 KB pages.** Launcher 1.3.0 offered 1.10.1 to an installed 1.9.0 and updated it with both save files unchanged. Fire, stick mode, throttle, brake, afterburner, flare, chaff, weapon, view, zoom, track and menu worked by touch. Clouds and aircraft rendered. An audio player started.
+- **Crossplay.** The released Windows package hosted the Android APK and each shot the other down. Android then hosted, Windows joined and the match started. Same computer, direct connection.
+- **Slower start.** About 30 s to the menu on the emulator, against 5 s for 1.9.0. 1.1 s is game code. The rest is the first draw of each shader, about 2.4 s each there, repeated on every start. Not measured on a phone.
+- **Seen, not fixed.** The briefing describes mouse and keyboard on touch screens. In a room the multiplayer status line widens the menu past the screen edge. One can_process engine warning while joining.
+- **Not tested.** A physical phone, sound by ear, two real networks, arm64 at run time, two fingers at once.
+
+# Air 1.10.1 evidence
+
+Windows only at first. The owner asked for this build in the launcher. Published 2026-12-28 from 99b2c37 on gameplay/air-simcade-overhaul as air-v1.10.1. The branch is not merged. Only release/air.json and release/air.md changed on main (61bdef6). GitHub Latest is still v1.9.0.
+
+- **1.10.0 withdrawn.** The Docker allow list missed new shaders, sounds and models, so that EXE could not start. It was public for a few minutes, never in the feed, and is now a draft. The build now receives every Air game file and fails on script errors.
+- **EXE.** One Docker build from a clean clone. The smoke test and a scripted match from the packed resources ran without script errors. The public files match the tested files.
+- **Windows update.** The update code of the published launcher 1.3.0 went from 1.9.0 to 1.10.1 with the live feed, rolled back, and returned.
+- **Regression.** The full Air suite passed on 78d3dc3. Later commits changed only the build files, the version and notes.
+- **Android.** No APK until the upload above.
+- **Not tested.** Real controllers, sound by ear, two real homes, and a second build for identical hashes.
+
 # Release 1.9.0 evidence
 
 Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f. Published 2026-12-28 from 51ff7de. A fresh GitHub checkout of it built the same EXEs.

@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/icon="res://assets/flare_01.png"
 config/name="Nightshift Air"
-config/version="1.9.0"
+config/version="1.10.1"
 run/main_scene="res://main.tscn"
 [display]
 window/size/viewport_width=1280
@@ -17,3 +17,20 @@ common/physics_interpolation=true
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+[shader_globals]
+sky_field={
+"type": "sampler2D",
+"value": ""
+}
+sky_shape={
+"type": "vec4",
+"value": Vector4(0.535, 0.4, 0.45, 1700)
+}
+sky_sun={
+"type": "vec4",
+"value": Vector4(-0.57, 0.4, -0.71, 0.7)
+}
+sky_clock={
+"type": "float",
+"value": 0.0
+}

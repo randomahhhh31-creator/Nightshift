@@ -88,7 +88,9 @@ func _process(_dt):
 		announced=nick
 		sync_at=now+8000
 		if g.net.server: roster()
-		else: send(1,30,encode_text(nick))
+		else:
+			send(1,30,encode_text(nick))
+			send(1,37,[g.airframe])
 func send(id,op,v):
 	var n=g.net
 	if n.room: n.send_to(id,op,v)
@@ -103,6 +105,7 @@ func send(id,op,v):
 func broadcast(op,v):
 	for id in g.net.slots: send(id,op,v)
 func roster():
+	broadcast(38,[g.weather.sky])
 	for i in g.actors.size():
 		if not g.actors[i].get_meta("ai",false): broadcast(31,[i]+encode_text(g.actors[i].callsign))
 func log_line(text):
@@ -131,10 +134,18 @@ func handle(id,op,v):
 			if name_clean!="" and j.callsign!=name_clean:
 				j.callsign=name_clean
 				sync_at=0
+		elif op==37 and v.size()==1 and v[0]>=0 and v[0]<g.Jet.FRAMES.size():
+			j.set_meta("frame",int(v[0]))
+			if j.frame_id!=int(v[0]) and (g.net.waiting or g.scenario<j.get_meta("fresh",0.)): # Too late once it has flown a while
+				g.refit(j,int(v[0]))
+				g.net.slots[id].ammo=g.arena.loadout(j)
 		elif op==32: deliver(id,j.callsign,decode_text(v,100))
 	elif (g.net.relay or id==1) and v.size()>0:
 		if op==31 and v[0]>=0 and v[0]<12: names[int(v[0])]=decode_text(v.slice(1),12)
+		if op==38 and v.size()==1: g.weather.sky=clampi(int(v[0]),0,g.weather.SKIES.size()-1)
 		if op==33: log_line(decode_text(v,120))
+		if op==39 and v.size()==1: g.arena.seekers.heard(int(v[0]))
+		if op==36 and v.size()==3: g.arena.confirm(clampi(int(v[1]),0,7),v[2]>.5)
 func clean(value,limit):
 	var result=""
 	for ch in value:

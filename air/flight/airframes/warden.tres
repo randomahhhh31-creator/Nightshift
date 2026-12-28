@@ -1,0 +1,40 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/warden.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/warden_far.glb" id="3"]
+[resource]
+script=ExtResource("1")
+burner_time=22.0
+burner_cool=34.0
+title="WARDEN"
+role="INTERCEPTOR"
+brief="Heavy twin. Fast, tough and well armed. Fight with speed and height, not in a slow turn."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.36, 0.385, 0.37, 1)
+mass=20500.0
+inertia=Vector3(300000, 345000, 64000)
+area=56.0
+span=13.0
+chord=4.8
+lift=4.1
+lift_max=1.5
+stall=23.0
+drag=0.0205
+induced=0.118
+brake=0.085
+thrust=151000.0
+spool_up=2.1
+spool_down=3.2
+nozzles=Array[Vector3]([Vector3(-0.68, 0.06, 5.7), Vector3(0.68, 0.06, 5.7)])
+max_g=8.2
+response=4.3
+roll_rate=2.55
+wheels=Array[Vector3]([Vector3(0, -2, -6), Vector3(-1.5, -2, 1.5), Vector3(1.5, -2, 1.5)])
+armor=1.35
+boxes=Array[AABB]([AABB(-1.4, -0.9, -11.8, 2.8, 2, 14), AABB(-6.5, -0.4, -2.7, 4.5, 0.8, 6), AABB(2, -0.4, -2.7, 4.5, 0.8, 6), AABB(-4.1, -0.1, 4.2, 2.4, 0.5, 3.1), AABB(1.7, -0.1, 4.2, 2.4, 0.5, 3.1), AABB(-1.8, 0.5, 2.8, 3.6, 3, 3.3), AABB(-1.5, -0.7, 1.5, 3, 1.5, 4.2), AABB(-1.4, -0.7, -3.6, 2.8, 1.5, 4.4)])
+rounds=900
+guns=Array[Vector3]([Vector3(1.7, 0.2, -3.6)])
+heat=6
+radar=10
+bombs=10

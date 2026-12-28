@@ -21,6 +21,7 @@ func run():
 	var t=g.actors[1]
 	g.pilot.tracked=t
 	t.set_meta("ai",false)
+	g.refit(t,0)
 	g.action("weapon")
 	g.action("weapon")
 	var a=g.arena

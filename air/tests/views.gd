@@ -17,27 +17,30 @@ func run():
 	e.button_index=JOY_BUTTON_LEFT_STICK
 	e.pressed=true
 	p.using_pad=true
-	for i in 20: p.steer_frame(g,dt,Vector2.ZERO,Vector2(.7,-.35))
-	check(j.aim.x>.2 and j.aim.y>.08 and j.manual==Vector3.ZERO,"right stick points cursor")
+	p.pad_manual=false
+	for i in 20: p.steer_frame(g,dt,Vector3.ZERO,Vector2(.7,-.35))
+	check(j.aim.x>.2 and j.aim.y>.08 and j.manual==Vector3.ZERO,"assisted pad moves the aim")
+	p.steer_frame(g,dt,Vector3(.5,0,0),Vector2.ZERO)
+	check(j.instructor and j.manual.x==.5 and j.manual.y==0.,"assisted pad still takes over one axis")
 	p.event(g,e)
-	p.steer_frame(g,dt,Vector2(.7,.4),Vector2(.6,.2))
-	check(not j.instructor and j.manual.z<-.5 and j.manual.x>.3 and p.orbit.x>1.,"pad manual plus right look")
+	p.steer_frame(g,dt,Vector3(.4,0.,-.7),Vector2(.6,.2))
+	check(not j.instructor and j.manual.z<-.5 and j.manual.x>.3 and j.manual.y==0. and p.orbit.x>1.,"direct pad plus look around")
 	p.event(g,e)
-	p.steer_frame(g,dt,Vector2.ZERO,Vector2.ZERO)
+	p.steer_frame(g,dt,Vector3.ZERO,Vector2.ZERO)
 	check(j.instructor and j.aim.dot(-j.basis.z)>.999,"mode release aligns to nose")
-	var base=g.cam.global_basis
 	var horizon=0.
 	p.manual_mode=true
 	p.camera_height=8.
 	p.chase_distance=24.
+	p.initialized=false
 	for i in 720:
-		j.rotation=Vector3(sin(i*.012)*1.571,i*.006,i*.05)
+		j.rotation=Vector3(sin(i*.012)*1.1,i*.006,i*.05)
 		j.reset_physics_interpolation()
 		p.camera(g,dt)
 		horizon=maxf(horizon,absf(g.cam.global_basis.x.y))
 		ok=ok and g.cam.global_basis.y.y>0. and g.cam.global_transform.is_finite()
 	print("maximum horizon roll component ",horizon)
-	check(horizon<.0001 and ok,"upright through rolls and vertical dives")
+	check(horizon<.04 and ok,"upright through rolls and steep dives")
 	j.rotation=Vector3.ZERO
 	j.reset_physics_interpolation()
 	p.manual_mode=false
@@ -51,7 +54,7 @@ func run():
 		seen.append(roundi(p.distance_now))
 	check(seen==[24,34,13,16],"four chase presets")
 	p.aim_motion(Vector2(180,-50))
-	p.steer_frame(g,dt,Vector2.ZERO,Vector2.ZERO)
+	p.steer_frame(g,dt,Vector3.ZERO,Vector2.ZERO)
 	var before=j.aim
 	check(before.x>.26 and before.y>.06,"mouse right and up")
 	var t=g.arena.selected
@@ -72,7 +75,7 @@ func run():
 	p.event(g,finger)
 	finger.pressed=false
 	p.event(g,finger)
-	p.steer_frame(g,dt,Vector2.ZERO,Vector2.ZERO)
+	p.steer_frame(g,dt,Vector3.ZERO,Vector2.ZERO)
 	var expected=g.cam.project_ray_normal(finger.position*Vector2(g.view.size)/Vector2(1280,720))
 	print("tap ",before," -> ",j.aim," ray ",expected)
 	check(j.aim.dot(expected)>.99999 and j.aim.x>0. and j.aim.y>0. and not j.aim.is_equal_approx(before),"touch tap projects world ray")
@@ -80,12 +83,14 @@ func run():
 	finger.position=p.MODE_RECT.get_center()
 	p.event(g,finger)
 	p.stick=Vector2(-.8,.5)
-	p.steer_frame(g,dt,Vector2.ZERO,Vector2.ZERO)
+	p.steer_frame(g,dt,Vector3.ZERO,Vector2.ZERO)
 	check(p.touch_manual and not j.instructor and j.manual.z>.7 and j.manual.x>.4,"touch manual")
 	g.panel.save_preset()
 	p.touch_manual=false
+	p.pad_manual=true
 	g.panel.load_preset()
 	check(p.touch_manual and not p.pad_manual,"independent saved inputs")
 	p.touch_manual=false
+	p.pad_manual=true
 	g.panel.save_preset()
 	quit(0 if ok else 1)

@@ -16,6 +16,7 @@ func run():
 			j.aim=Vector3.FORWARD.rotated(Vector3.UP,-deg_to_rad(d[1])*i/60.)
 			if i==419: d[2]=j.speed;d[3]=j.position.y
 			if i>=420: d[4]+=j.turn_rate/1200.
+		for x in root.get_children(): if "heat" in x: x.heat=0. # These curves are about thrust. burner.gd covers endurance.
 		await physics_frame
 	for d in jets:
 		var j=d[0]
