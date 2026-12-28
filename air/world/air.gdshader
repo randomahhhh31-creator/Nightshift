@@ -1,76 +1,121 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, depth_test_disabled;
+// The sky, haze, valley mist and clouds, drawn over the finished scene in one pass.
+#include "res://world/sky.gdshaderinc"
 uniform sampler2D scene : hint_screen_texture, filter_linear;
 uniform sampler2D depth : hint_depth_texture, filter_nearest;
-uniform sampler2D field : repeat_enable, filter_linear;
-uniform float quality=1.;
+uniform sampler3D cloud_volume_texture : repeat_enable,filter_linear;
+uniform int steps=56;
+uniform float first=85.; // Length of the nearest step
+uniform float growth=1.055;
+uniform int looks=2; // Light samples toward the sun
+uniform bool volume=true; // Fine 3D detail near the camera
 uniform float haze=16000.;
 uniform float grain=1.;
-uniform float clock_s;
-uniform sampler3D cloud_volume_texture : repeat_enable,filter_linear;
-const float wind_uplift=2.;
-#include "res://vendor/cloud.gdshaderinc"
+uniform vec3 sun_color : source_color=vec3(1.,.86,.66);
+uniform vec3 zenith : source_color=vec3(.2,.35,.5);
+uniform vec3 horizon : source_color=vec3(.7,.75,.75);
+uniform vec3 glow : source_color=vec3(.98,.85,.66);
+uniform vec3 shade : source_color=vec3(.4,.47,.54);
+uniform vec4 mist=vec4(.0002,150.,80.,0.); // density, floor height, falloff height
+uniform float cirrus=.5;
+uniform float flash=0.; // Lightning inside the clouds
+uniform float saturation=.86;
 #include "res://vendor/dither.gdshaderinc"
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
-float noise2(vec2 p){return textureLod(field,p,0.).r;}
-float bank(vec3 p){
-	vec2 a=(p.xz+vec2(clock_s*7.,clock_s*2.))/39000.;
-	float m=noise2(a);
-	float n=noise2(a*3.17+p.y*.000028);
-	float z=(p.y-1830.-(m-.5)*1100.)/990.;
-	float upper=1.-abs(p.y-4650.)/470.;
-	float shape=max(1.-z*z,upper);
-	float f=m*.68+n*.32+shape*.32-.797;
-	if(f<-.096)return 0.;
-	float detail=noise2(a*10.6+p.y*.00018);
-	f+=(detail-.5)*.17;
-	if(quality>.6)f+=(get_cloud_volume(vec4(p,clock_s),vec4(0.),vec4(-clock_s*7.,0.,0.,1650.))-.5)*.13;
-	return smoothstep(-.025,.145,f);
+float veil_noise(vec2 q){
+	float a=sky_noise(q/vec2(61000.,17000.)+.2);
+	float b=sky_noise(q/vec2(19000.,4300.)+a*.12);
+	return smoothstep(.5,.95,a*.55+b*.6);
 }
-bool outOfBoundsLight(vec3 p){return p.y>5200. || p.y<300.;}
-#include "res://vendor/light.gdshaderinc"
 void fragment(){
 	vec2 uv=SCREEN_UV;
 	float d=texture(depth,uv).r;
-	vec3 ndc=vec3(uv,d)*2.-1.;
-	vec4 pt=INV_PROJECTION_MATRIX*vec4(ndc,1.);
+	vec4 pt=INV_PROJECTION_MATRIX*vec4(vec3(uv,d)*2.-1.,1.);
 	vec3 v=pt.xyz/pt.w;
 	vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*v);
-	vec3 sun=normalize(vec3(-.62,.43,-.78));
+	vec3 cam=CAMERA_POSITION_WORLD;
+	vec3 sun=sky_sun.xyz;
 	float mu=clamp(dot(sun,ray),0.,1.);
-	vec3 fog=mix(vec3(.63,.685,.68),vec3(.98,.82,.63),pow(mu,5.));
-	vec3 sky=mix(fog,vec3(.125,.27,.405),smoothstep(-.05,.65,ray.y));
-	sky+=vec3(1.,.76,.45)*(.39*pow(mu,52.)+.92*smoothstep(.9993,.9997,mu));
-	float dist=d<.000001?48000.:length(v);
+	vec3 fog=mix(horizon,glow,pow(mu,5.)*.85+.15*mu);
+	vec3 sky=mix(fog,zenith,smoothstep(-.04,.62,ray.y));
+	bool open=d<.000001;
+	float dist=open?48000.:length(v);
+	if(open){
+		sky+=sun_color*(.36*pow(mu,52.)+1.1*smoothstep(.9992,.9997,mu));
+		if(ray.y>.015&&cirrus>0.){
+			float reach=(9400.-cam.y)/ray.y;
+			float wisp=veil_noise(cam.xz+ray.xz*reach+sky_clock*9.)*smoothstep(.015,.16,ray.y);
+			sky=mix(sky,mix(horizon,sun_color,.35+.65*pow(mu,3.))*1.04,wisp*cirrus);
+		}
+	}
 	vec3 col=texture(scene,uv).rgb;
-	col=mix(col,sky,smoothstep(360.,haze,dist)*.8+.20*smoothstep(haze*.64,haze,dist));
+	col=mix(col,sky,open?1.:(1.-exp(-max(0.,dist-250.)/(haze*.72)))*.84+.16*smoothstep(haze*.64,haze*1.1,dist));
+	// Mist lies in the low ground. Exact integral of an exponential layer along the ray.
+	float slant=ray.y/mist.z;
+	float path=abs(slant)<.00001?dist:(1.-exp(-min(dist,30000.)*slant))/slant;
+	float low=mist.x*exp(-max(cam.y-mist.y,-60.)/mist.z)*path;
+	col=mix(col,mix(horizon,glow,.25+.5*mu),1.-exp(-max(0.,low)));
+	// March only between the lowest base and the highest top.
+	float bottom=sky_shape.w-120.;
+	float top=sky_shape.z>0.?5050.:sky_shape.w+1350.;
+	if(sky_shape.y>0.)top=max(top,sky_shape.w+4000.);
+	float t0=0.;
+	float t1=min(dist,24500.);
+	if(abs(ray.y)>.0004){
+		float a=(bottom-cam.y)/ray.y;
+		float b=(top-cam.y)/ray.y;
+		t0=max(t0,min(a,b));
+		t1=min(t1,max(a,b));
+	}else if(cam.y<bottom||cam.y>top)t1=-1.;
 	float jitter=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
 	float trans=1.;
 	vec3 clouds=vec3(0.);
-	float start=0.;
-	float ds=mix(160.,85.,quality);
-	for(int i=0;i<56;i++){
-		if(start>=min(dist,22500.)||trans<.018)break;
-		float step_len=min(ds,dist-start);
-		float r=start+(.32+.36*jitter)*step_len;
-		vec3 p=CAMERA_POSITION_WORLD+ray*r;
-		if(p.y>300. && p.y<5200.){
-			float a=bank(p);
+	float ds=first+t0*(growth-1.);
+	float t=t0;
+	float phase=.62+.55*pow(mu,3.)+1.5*pow(mu,24.);
+	for(int i=0;i<steps;i++){
+		if(t>=t1||trans<.02)break;
+		float len=min(ds,t1-t);
+		float r=t+(.2+.6*jitter)*len;
+		vec3 p=cam+ray*r;
+		vec3 c=sky_bank(p);
+		if(c.x>.001){
+			float a=c.x;
+			if(volume&&r<5200.){
+				float worn=texture(cloud_volume_texture,p/1150.+vec3(sky_clock*.0016,0.,0.)).r*.65+texture(cloud_volume_texture,p/310.).r*.35;
+				a=clamp(a-(1.-a)*worn*.9*(1.-smoothstep(3200.,5200.,r)),0.,1.);
+			}
 			if(a>.001){
-				float alpha=1.-exp(-a*step_len*.0046);
-				float light=clamp(.42+(p.y-1500.)*.00039+.26*(1.-a),.0,1.);
-				if(quality>.55)light=clamp(light*.62+.70*light_path(p,sun*175.,trans,.1)-.09,0.,1.);
-				vec3 c=mix(vec3(.29,.354,.41),vec3(.99,.94,.84),light);
-				c+=vec3(.45,.32,.2)*pow(mu,8.)*(1.-a);
-				clouds+=trans*alpha*mix(c,fog,smoothstep(3800.,21600.,r));
+				float alpha=1.-exp(-a*len*.0052);
+				float tau=0.;
+				if(looks>0)tau+=sky_bank(p+sun*130.).x*.9;
+				if(looks>1)tau+=sky_bank(p+sun*420.).x*1.5;
+				if(looks>2)tau+=sky_bank(p+sun*950.).x*1.7;
+				if(looks==0)tau=(1.-c.y)*1.9;
+				else if(looks==1)tau+=(1.-c.y)*1.1;
+				float lit=exp(-tau)*(1.-.35*exp(-a*5.));
+				vec3 body=shade*mix(.52,1.12,smoothstep(0.,.8,c.y));
+				vec3 tone=body*(1.+flash*5.*smoothstep(.75,.2,c.y))+sun_color*lit*phase*.62;
+				tone=mix(tone,fog,smoothstep(3600.,22000.,r)*.93);
+				clouds+=trans*alpha*tone;
 				trans*=1.-alpha;
 			}
 		}
-		start+=ds;
-		ds*=mix(1.156,1.064,quality)+.005*ease_out_quad(0.,1.,float(i)/56.);
+		// Clear air far from any cloud is crossed in longer steps.
+		t+=len+max(0.,-c.z-.10)*2600.;
+		ds*=growth;
 	}
 	col=col*trans+clouds;
-	col*=1.-.28*dot(uv-.5,uv-.5);
+	float grey=dot(col,vec3(.3,.59,.11));
+	col=mix(vec3(grey),col,saturation);
+	// Soft shoulder, then a little contrast around the middle, in display space.
+	col=max(col,vec3(0.));
+	col=mix(col,1.-exp(-(col-.55)*1.6)*.45,step(.55,col)*smoothstep(.55,.8,col));
+	vec3 g=sqrt(clamp(col,0.,1.));
+	g=mix(g,g*g*(3.-2.*g),.22);
+	col=g*g;
+	col*=1.-.34*dot(uv-.5,uv-.5);
 	vec3 retro=dither(vec4(col,1.),FRAGCOORD.xy,5).rgb;
 	ALBEDO=mix(col,retro,grain);
 }

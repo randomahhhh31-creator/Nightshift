@@ -397,6 +397,7 @@ func revive(t):
 		t.manual=Vector3.ZERO
 		t.spool=0. if rolling else -1.
 		t.set_meta("next",g.scenario+5.)
+		t.set_meta("fresh",g.scenario+4.)
 		t.reset_physics_interpolation()
 		if t==g.player:
 			g.pilot.spawn_reset(t)

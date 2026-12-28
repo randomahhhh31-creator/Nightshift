@@ -41,7 +41,7 @@ void fragment(){
 	float m=texture(grain,local.zy*.31+local.x*.21).r;
 	vec3 skin;
 	if(textured){
-		skin=texture(albedo_texture,uv).rgb*1.25*paint;
+		skin=texture(albedo_texture,uv).rgb*2.3*paint;
 	}else{
 		// Painted metal: two grey bands, stains running aft and panel joints.
 		float band=smoothstep(.46,.5,texture(grain,local.xz*.021+.3).r);
@@ -61,7 +61,7 @@ void fragment(){
 	float torn=smoothstep(.5,.54,hurt*1.05-d*.8+.06)*step(.12,hurt);
 	skin=mix(skin,vec3(.42,.38,.34)*n*1.6,torn*.8);
 	if(hurt>.42 && m+n*.25<hurt*.62-.02)discard;
-	ALBEDO=skin;
+	ALBEDO=textured?skin:skin*1.7;
 	ROUGHNESS=mix(rough,.3,wet);
 	METALLIC=metal;
 	SPECULAR=.4;

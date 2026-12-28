@@ -45,3 +45,4 @@ func tick(j):
 	loops[3].volume_linear=music*.72
 func _exit_tree():
 	for p in get_children(): p.stop()
+func thunder(_where): pass

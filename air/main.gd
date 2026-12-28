@@ -23,7 +23,12 @@ var sams=true
 var safe=false
 var evasive=false
 var density=1.
-var clouds=1.
+var clouds=2 # Weather LEVELS index
+var level=2
+var shadows=true
+var bloom=true
+var sun=DirectionalLight3D.new()
+var env=Environment.new()
 var distance=16000.
 var particles=1.
 var retro=1.
@@ -52,20 +57,17 @@ func _ready():
 	cam.current=true
 	cam.add_child(weather)
 	weather.position.z=-2.
-	if OS.has_feature("mobile"):
-		clouds=.15
-		scale3d=.6
 	player=spawn("RAVEN",Vector3(0,1480,6700))
-	var sun=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-37,-29,0)
-	sun.light_color=Color("ffdfb0")
-	sun.light_energy=.92
-	var env=Environment.new()
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance=420.
+	sun.shadow_bias=.06
+	sun.shadow_normal_bias=1.5
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("bed0de")
-	env.ambient_light_energy=.56
 	cam.environment=env
 	add_child(sun)
+	weather.sun=sun
+	weather.env=env
+	apply_level(1 if OS.has_feature("mobile") else 2)
 	var layer=CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -81,6 +83,17 @@ func _ready():
 	if not pilot.touch and not smoke: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if not smoke and DisplayServer.get_name()!="headless" and not OS.get_cmdline_user_args().has("--flight"):
 		toggle()
+# One switch for all display costs. Cloud shapes, haze distance and fog are the same at every level,
+# so no setting lets a pilot see further than another.
+const GRAPHICS=["LOW","MEDIUM","HIGH","ULTRA"]
+func apply_level(i):
+	level=clampi(i,0,3)
+	clouds=[0,0,2,3][level] if OS.has_feature("mobile") else level
+	scale3d=[.5,.65,.75,1.][level]
+	particles=[.4,.7,1.,1.][level]
+	detail=level>0
+	shadows=level>1
+	bloom=level>1
 func spawn(tag,pos):
 	var j=Jet.new()
 	j.callsign=tag
@@ -213,6 +226,9 @@ func choose_airframe(id):
 func _process(dt):
 	pilot.camera(self,dt)
 	weather.update(self)
+	if sun.shadow_enabled!=shadows: sun.shadow_enabled=shadows
+	if env.glow_enabled!=bloom: env.glow_enabled=bloom
+	terrain.ambient(arena.fx,cam.global_position,dt)
 	for j in actors: j.skin.mat.set_shader_parameter("snap_enabled",snap)
 	audio.tick(player)
 	view.size=Vector2i(1280*scale3d,720*scale3d)

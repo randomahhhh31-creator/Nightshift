@@ -2,7 +2,7 @@ extends SceneTree
 # Several pilots share one room over real WebRTC connections on this computer, in one process.
 # Args: guests=3
 const Peer=preload("res://p2p/peer.gd")
-class Room extends "res://p2p/room.gd":
+class Room extends "res://network/air_room.gd":
 	func make_signal(): return Wire.new()
 class Wire:
 	static var all=[]
@@ -108,7 +108,8 @@ func run():
 	for k in range(2,games.size()): games[k].pilot.heading=PI*.5
 	host.pilot.heading=0.
 	host.pilot.tilt=0.
-	var ammo=640
+	var ammo=jet.frame.rounds
+	var full=ammo
 	var down=await until(func():
 		var a=shooter.arena
 		if a.weapon!=0: a.weapon=0
@@ -120,12 +121,13 @@ func run():
 	ammo=seat[0].ammo[0]
 	if not down: return fail("cannon, hp %.0f ammo %d"%[victim.hp,ammo])
 	if not await until(func(): return shooter.player.kills==1 and shooter.actors[0].deaths==1,120): return fail("score")
-	print("cannon kill after ",640-ammo," rounds of 640")
+	print("cannon kill after ",full-ammo," rounds of ",full)
 	# Lock and fire one radar missile, and drop one flare. Counts must match on both ends.
 	if not await until(func(): return victim.visible and shooter.actors[0].visible,600): return fail("respawn")
 	host.arena.revive(jet)
 	host.arena.revive(victim)
 	victim.position=jet.position+Vector3(0,30,-1600)
+	victim.hp=60. # A Raven at full health can survive a glancing warhead
 	seat[0].ammo=[640,8,6,8]
 	for i in 40: await physics_frame
 	shooter.arena.weapon=2

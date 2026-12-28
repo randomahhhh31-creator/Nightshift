@@ -135,7 +135,7 @@ func handle(id,op,v):
 				sync_at=0
 		elif op==37 and v.size()==1 and v[0]>=0 and v[0]<g.Jet.FRAMES.size():
 			j.set_meta("frame",int(v[0]))
-			if g.net.waiting and j.frame_id!=int(v[0]):
+			if j.frame_id!=int(v[0]) and (g.net.waiting or g.scenario<j.get_meta("fresh",0.)): # Too late once it has flown a while
 				g.refit(j,int(v[0]))
 				g.net.slots[id].ammo=g.arena.loadout(j)
 		elif op==32: deliver(id,j.callsign,decode_text(v,100))

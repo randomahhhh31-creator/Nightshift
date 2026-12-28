@@ -282,7 +282,7 @@ func receive(id,op,v):
 # A 1.9.0 guest on the LAN shows this line in its message area, then sees the host leave.
 func outdated(id):
 	g.pilots.send(id,33,g.pilots.encode_text("Host has a newer Air build. Update to join."))
-	pending[id]=Time.get_ticks_msec()+1200
+	pending[id]=mini(pending[id],Time.get_ticks_msec()+1200) if pending[id]>Time.get_ticks_msec()+1200 else pending[id]
 func guest_aim(j,target,kind): return g.arena.Shot.assist(j,target) if kind==0 else -j.basis.z
 # Tell one guest that its shot landed. Reliable and only for the shooter.
 func tell_hit(shooter,victim,part,big):

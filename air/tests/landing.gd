@@ -19,7 +19,7 @@ func run():
 		var p=g.pilot
 		var name=j.frame.title
 		for i in 90: await physics_frame
-		check(j.visible and j.grounded==3 and j.speed<.5 and j.basis.y.y>.99,name+" sits on its wheels, height %.2f"%(j.position.y-149.5))
+		check(j.visible and j.grounded==3 and j.speed<.5 and j.basis.y.y>.99,name+" sits on its wheels, height %.2f"%(j.position.y-149.08))
 		var from=j.position.z
 		p.dry=1.
 		var lift_at=-1.
@@ -32,7 +32,7 @@ func run():
 		for i in 200: await physics_frame
 		check(not j.gear and j.gear_out<.1,name+" gear up by itself")
 		# Straight-in approach from three kilometres.
-		var touch=Vector3(g.terrain.field.x,149.5,g.terrain.field.y+1150.)
+		var touch=Vector3(g.terrain.field.x,149.08,g.terrain.field.y+1150.)
 		j.position=touch+Vector3(30,150,2300)
 		j.rotation=Vector3.ZERO
 		j.linear_velocity=Vector3.FORWARD*98.
