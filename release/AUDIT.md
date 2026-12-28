@@ -1,3 +1,14 @@
+# Air 1.10.1 evidence
+
+Windows only. The owner asked for this build in the launcher. Published 2026-12-28 from 99b2c37 on gameplay/air-simcade-overhaul as air-v1.10.1. The branch is not merged. Only release/air.json and release/air.md changed on main (61bdef6). GitHub Latest is still v1.9.0.
+
+- **1.10.0 withdrawn.** The Docker allow list missed new shaders, sounds and models, so that EXE could not start. It was public for a few minutes, never in the feed, and is now a draft. The build now receives every Air game file and fails on script errors.
+- **EXE.** One Docker build from a clean clone. The smoke test and a scripted match from the packed resources ran without script errors. The public files match the tested files.
+- **Windows update.** The update code of the published launcher 1.3.0 went from 1.9.0 to 1.10.1 with the live feed, rolled back, and returned.
+- **Regression.** The full Air suite passed on 78d3dc3. Later commits changed only the build files, the version and notes.
+- **Android.** No APK. The Android launcher's Air card shows "Play offline" when Air is installed and "Check unavailable" when it is not, until an APK is in the feed.
+- **Not tested.** Real controllers, sound by ear, two real homes, and a second build for identical hashes.
+
 # Release 1.9.0 evidence
 
 Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f. Published 2026-12-28 from 51ff7de. A fresh GitHub checkout of it built the same EXEs.
