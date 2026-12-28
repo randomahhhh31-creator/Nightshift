@@ -6,6 +6,8 @@ const GREEN=Color("b9f5c4")
 const DIM=Color(.70,.92,.75,.68)
 const AMBER=Color("ffb058")
 const RED=Color("ff5f45")
+const PAPER=Color("f4f7ec") # Where the pilot asks to go
+const SKY=Color("86cdf2") # Where the aircraft is really going
 const PLATE=Color(.02,.045,.05,.62)
 const FONT=preload("res://assets/hud.ttf")
 const OFF=Vector2(-500,-500)
@@ -40,10 +42,13 @@ func _draw():
 	if p.locked and is_instance_valid(p.tracked): mid("TRACKING  "+g.arena.tag(p.tracked),640,98,15,AMBER)
 	if p.view_notice>0.: mid("VIEW  "+p.view_name(),640,540,16)
 	if g.debug: telemetry(g,j)
+	if g.minds: minds(g)
 	if p.touch: touch_pad(j,p)
 	elif p.using_pad:
-		mid("%s Mode   %s Track   %s Look   %s Camera   %s Target   %s Weapon   %s Fire"%["mode","track","look","view","target","weapon","fire"].map(p.controls.pad_hint),640,706,14,DIM)
-	elif g.scenario<14.: mid("Mouse aim    %s/%s thrust    %s boost    %s look    %s track    %s gear    %s brake    Esc menu"%["throttle_up","throttle_down","boost","look","track","gear","brake"].map(p.controls.hint),640,706,14,DIM)
+		if g.scenario<14.: mid("Right stick pitch and roll   %s/%s yaw   %s/%s throttle   %s afterburner   %s flare   %s chaff"%["yaw_left","yaw_right","throttle_up","throttle_down","boost","flare","chaff"].map(p.controls.pad_hint),640,706,14,DIM)
+		else: mid("%s Mode   %s Track   %s Look   %s Camera   %s Target   %s Weapon   %s Fire"%["mode","track","look","view","target","weapon","fire"].map(p.controls.pad_hint),640,706,14,DIM)
+	elif g.scenario<14.: mid("Mouse aim    %s/%s pitch    %s/%s roll    %s/%s yaw    %s/%s throttle    %s again at 100%% for afterburner"%["pitch_up","pitch_down","roll_left","roll_right","yaw_left","yaw_right","throttle_up","throttle_down","throttle_up"].map(p.controls.hint),640,706,14,DIM)
+	elif g.scenario<42. and g.scenario>=28.: mid("%s look    %s track    %s gear    %s brake    %s zoom    %s view    Esc menu"%["look","track","gear","brake","zoom","view"].map(p.controls.hint),640,706,14,DIM)
 	elif g.scenario<28.: mid("%s fire    %s target    %s weapon    %s flare    %s chaff    %s zoom    %s scores"%["fire","target","weapon","flare","chaff","zoom","scores"].map(p.controls.hint),640,706,14,DIM)
 # Speed on the left, height on the right, heading along the top.
 func tapes(g,j):
@@ -65,7 +70,7 @@ func tapes(g,j):
 	var demand=clampf(j.throttle/1.3,0.,1.)
 	draw_rect(Rect2(x+1,458-196*demand,7,196*demand),Color(AMBER if j.boost else GREEN,.75))
 	txt("%d%%"%int(j.throttle*100),x-4,476,13,AMBER if j.boost else GREEN)
-	if j.boost: txt("AB",x-3,255,13,AMBER)
+	burner(j,x)
 	var states=[]
 	if j.gear or j.gear_out>.02: states.append(["GEAR" if j.gear_out>.98 else "GEAR ···",GREEN if j.gear_out>.98 else AMBER])
 	if j.hull.gear_broken(): states.append(["GEAR LOST",RED])
@@ -89,6 +94,15 @@ func tapes(g,j):
 		draw_line(Vector2(px,50),Vector2(px,57 if whole%30 else 61),DIM,1.)
 		if whole%30==0: mid({0:"N",90:"E",180:"S",270:"W"}.get(whole,"%02d"%(whole/10)),px,46,13,DIM)
 	draw_colored_polygon(PackedVector2Array([Vector2(640,63),Vector2(635,70),Vector2(645,70)]),GREEN)
+# Afterburner left, beside the throttle: amber while lit, red and climbing back while it cools.
+func burner(j,x):
+	var left=1.-j.heat
+	var c=RED if j.cooked else (AMBER if j.boost or left<.35 else GREEN)
+	draw_rect(Rect2(x+13,262,6,196),PLATE)
+	draw_rect(Rect2(x+14,458-196*left,4,196*left),Color(c,.8))
+	if j.cooked: draw_line(Vector2(x+11,458-196*(1.-j.REARM)),Vector2(x+21,458-196*(1.-j.REARM)),PAPER,1.)
+	if j.cooked and Time.get_ticks_msec()%700<180: return
+	txt(("AB HOT %ds" if j.cooked else ("AB ON %ds" if j.boost else "AB %ds"))%ceili(j.burner_left()),x-10,254,13,c)
 func tape(x,value,step,scale,left,color):
 	var side=-1. if left else 1.
 	draw_line(Vector2(x,272),Vector2(x,448),DIM,1.)
@@ -103,29 +117,52 @@ func tape(x,value,step,scale,left,color):
 			if left: right(str(int(mark)),x-13,y+4,11,DIM)
 			else: txt(str(int(mark)),x+13,y+4,11,DIM)
 	draw_colored_polygon(PackedVector2Array([Vector2(x,360),Vector2(x-side*8.,355),Vector2(x-side*8.,365)]),color)
+# Three different marks. The large pale ring is the mouse: where the pilot wants to fly. The green
+# cross is the nose, and so the guns. The small blue circle with wings is the flight path: where
+# the aircraft is moving right now, a little below the nose in a turn.
 func sights(g,j,p):
-	# Steering ring: where the pilot is asking to go
-	var target=cue(j.position+j.aim*2000.)
+	var named=g.marker_names==2 or (g.marker_names==1 and g.scenario<45.)
+	var gun=cue(j.position-j.basis.z*1100.)
+	var path=cue(j.position+j.linear_velocity.normalized()*1100.) if j.speed>30. else OFF
 	if not p.manual_mode and not p.free:
-		if target==OFF:
-			var relative=g.cam.global_basis.transposed()*j.aim
-			var bearing=Vector2(relative.x,-relative.y)
-			target=Vector2(640,360)+(bearing.normalized() if bearing.length_squared()>.00001 else Vector2.DOWN)*900.
+		var target=cue(j.position+p.aim*2000.)
+		if target==OFF: target=edge(g,p.aim)*900.+Vector2(640,360)
 		var ring=target.clamp(Vector2(24,24),Vector2(1256,696))
-		draw_circle(ring,16,Color("10222a90"),false,4.,true)
-		draw_circle(ring,16,GREEN,false,1.6,true)
-		draw_circle(ring,2.,GREEN)
+		# A faint thread from nose to ring shows the turn still to come.
+		if gun!=OFF and gun.distance_to(ring)>34.: draw_line(gun+gun.direction_to(ring)*14.,ring-gun.direction_to(ring)*18.,Color(PAPER,.22),1.,true)
+		draw_circle(ring,18,Color("10222a90"),false,4.,true)
+		draw_circle(ring,18,PAPER,false,2.,true)
+		draw_circle(ring,2.,PAPER)
+		if named: mid("AIM",ring.x,ring.y-25,12,PAPER)
 		if p.locked and target!=ring:
 			var arrow=(target-ring).normalized()
 			draw_polyline(PackedVector2Array([ring+arrow.rotated(-.55)*10.,ring+arrow*21.,ring+arrow.rotated(.55)*10.]),AMBER,3.,true)
-	# Nose: where the guns point
-	var gun=cue(j.position-j.basis.z*1100.)
-	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]: draw_line(gun+d*4.,gun+d*11.,GREEN,2.)
-	# Flight path: where the aircraft is really going
-	if j.speed>30.:
-		var path=cue(j.position+j.linear_velocity.normalized()*1100.)
-		draw_circle(path,5.5,DIM,false,1.4,true)
-		for d in [Vector2(-1,0),Vector2(1,0),Vector2(0,-1)]: draw_line(path+d*5.5,path+d*12.,DIM,1.4)
+	if gun==OFF or not Rect2(16,16,1248,688).has_point(gun):
+		# The nose is out of view: point to it from the side it is on.
+		var way=edge(g,-j.basis.z)
+		var at=Vector2(640,360)+way*300.
+		draw_colored_polygon(PackedVector2Array([at+way*13.,at+way.rotated(2.5)*9.,at+way.rotated(-2.5)*9.]),GREEN)
+		mid("NOSE",at.x-way.x*30.,at.y-way.y*24.+5.,12)
+	else:
+		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP]: draw_line(gun+d*4.,gun+d*12.,GREEN,2.)
+		if g.arena.weapon==0:
+			# Fall of shot at 450 and 900 metres
+			var Shot=g.arena.Shot
+			var last=gun+Vector2.DOWN*4.
+			for far in [450.,900.]:
+				var t=far/Shot.MUZZLE
+				var fall=cue(j.position-j.basis.z*far+Vector3.DOWN*Shot.FALL*.5*t*t)
+				if fall==OFF: break
+				if fall.distance_to(gun)>4.: draw_line(last,fall,Color(GREEN,.55),1.)
+				var side=(fall-gun).normalized().orthogonal() if fall.distance_to(gun)>1. else Vector2.RIGHT
+				draw_line(fall-side*(5. if far<500. else 8.),fall+side*(5. if far<500. else 8.),GREEN,1.6)
+				last=fall
+		else: draw_line(gun+Vector2.DOWN*4.,gun+Vector2.DOWN*12.,GREEN,2.)
+		if named and (p.manual_mode or gun.distance_to(cue(j.position+p.aim*2000.))>34.): right("GUNS",gun.x-16,gun.y+4,12)
+	if path!=OFF:
+		draw_circle(path,4.5,Color(SKY,.85),false,1.5,true)
+		for d in [Vector2(-1,0),Vector2(1,0),Vector2(0,-1)]: draw_line(path+d*4.5,path+d*10.,Color(SKY,.85),1.5)
+		if named and path.distance_to(gun)>13.: txt("PATH",path.x+14,path.y+12,12,SKY)
 	# Hit marks around the nose
 	for m in g.arena.marks:
 		var big=m[2]
@@ -148,6 +185,11 @@ func sights(g,j,p):
 	draw_circle(at,1.6,GREEN)
 	# Slip
 	draw_circle(at+Vector2(clampf(j.slip*120.,-20.,20.),41),3,AMBER if absf(j.slip)>.08 else GREEN)
+# Screen direction toward something that is out of view.
+func edge(g,direction):
+	var side=g.cam.global_basis.transposed()*direction
+	var way=Vector2(side.x,-side.y)
+	return way.normalized() if way.length_squared()>.00001 else Vector2.DOWN
 func silhouette(g,j):
 	var at=Vector2(1112,628) if not g.pilot.touch else Vector2(352,177)
 	var h=j.hull
@@ -217,6 +259,7 @@ func combat(g,j):
 				var close=far<900.
 				draw_circle(mark,8,Color(AMBER,1. if close else .6),false,2.,true)
 				draw_circle(mark,2,AMBER)
+				if g.marker_names==2 or (g.marker_names==1 and g.scenario<45.): txt("SHOOT HERE",mark.x+19,mark.y-8,12,AMBER)
 				draw_arc(mark,13,-PI*.5,-PI*.5+TAU*clampf(1.-far/a.REACH[0],.02,1.),32,Color(AMBER,.8),2.)
 				if far<1500.: draw_line(pos,mark,Color(AMBER,.25),1.)
 		if t==s:
@@ -225,6 +268,15 @@ func combat(g,j):
 				msg+="  "+t.frame.title
 				if t.hp<100.: msg+="  %d%%"%maxi(1,ceili(t.hp))
 			txt(msg,clampf(pos.x-54,15,1040),clampf(pos.y+44,55,675),14,AMBER)
+			# What the AI has decided to do, straight from its own state.
+			if air and g.tactics_tags and t.get_meta("ai",false):
+				var word=a.tactics.label(t)
+				var wide=FONT.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+				var top=Vector2(clampf(pos.x,wide*.5+20.,1260.-wide*.5),clampf(pos.y-clampf(9000./maxf(far,1.),9.,30.)-52.,92.,650.))
+				var hot=t.get_meta("state",0) in [a.tactics.GUNS,a.tactics.MISSILE]
+				draw_rect(Rect2(top.x-wide*.5-6.,top.y,wide+12.,18),PLATE)
+				draw_rect(Rect2(top.x-wide*.5-6.,top.y,wide+12.,18),Color(RED if hot else AMBER,.6),false,1.)
+				mid(word,top.x,top.y+14,13,RED if hot else AMBER)
 		elif pos!=OFF and (a.vis<.74 or a.weapon==2) and (air and far<9000. or far<(9000. if t in a.sites else 2600.)): txt(a.tag(t),pos.x+18,pos.y+4,12,color)
 	if a.weapon==3 and j.visible:
 		var t=0.
@@ -313,6 +365,39 @@ func telemetry(g,j):
 		"JET %d us   PHYS %.2f ms   FPS %d   DRAWS %d"%[j.elapsed_us,Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.,Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]]
 	draw_rect(Rect2(852,86,392,lines.size()*17+12),PLATE)
 	for i in lines.size(): txt(lines[i],862,105+i*17,13)
+# Why the selected AI does what it does. The scores live on the host only.
+func minds(g):
+	var a=g.arena
+	var t=a.selected if a.selected is RigidBody3D and a.selected.get_meta("ai",false) else null
+	for x in g.actors:
+		if not t and x.visible and x.get_meta("ai",false): t=x
+	if not t: return
+	var lines=["%s   %s   %s"%[a.tag(t),t.frame.title,a.tactics.LEVELS[a.tactics.level(t)]],"STATE  "+a.tactics.label(t)]
+	var m=t.get_meta("mind",{})
+	var known=not g.net.started or g.net.server
+	if known and m:
+		var foe=m.foe if is_instance_valid(m.foe) else null
+		lines.append("FOR  %.1f s    BECAUSE  %s"%[g.scenario-m.since,m.why])
+		lines.append("AGAINST  %s"%(a.tag(foe)+"  %.1f km"%(t.position.distance_to(foe.position)*.001) if foe else "NOBODY"))
+		var arms=t.get_meta("arms")
+		var track=a.tactics.tracking.get(t)
+		var wait=maxf(0.,maxf(m.launch,t.get_meta("next",0.))-g.scenario)
+		lines.append("GUN %d   HEAT %d   RDR %d   %s"%[arms[0],arms[1],arms[2],"LOCK %.1f s"%track[1] if track else ("NEXT MISSILE %.0f s"%wait if wait>0. else "MISSILE READY")])
+		lines.append("FLR %d   CHF %d   AB %s"%(t.get_meta("decoys")+["HOT" if t.cooked else "%d%%"%int(100.-t.heat*100.)]))
+		lines.append("SPEED %d%% of best turning speed"%int(100.*t.speed/a.tactics.corner(t)))
+	else: lines.append("Reasons are only known to the host")
+	var order=range(m.scores.size()) if known and m else []
+	order=order.filter(func(i): return m.scores[i]>.01)
+	order.sort_custom(func(x,y): return m.scores[x]>m.scores[y])
+	order=order.slice(0,6)
+	var top=86. if not g.debug else 262.
+	draw_rect(Rect2(852,top,392,(lines.size()+order.size())*17+14),PLATE)
+	for i in lines.size(): txt(lines[i],862,top+19+i*17,13,AMBER if i==1 else GREEN)
+	for i in order.size():
+		var y=top+19+(lines.size()+i)*17
+		draw_rect(Rect2(1040,y-9,clampf(m.scores[order[i]]/1.6,0.,1.)*150.,8),Color(AMBER if order[i]==m.state else DIM,.5))
+		txt(a.tactics.LABEL[order[i]],862,y,12,AMBER if order[i]==m.state else DIM)
+		right("%.2f"%m.scores[order[i]],1234,y,12,DIM)
 func touch_pad(j,p):
 	for r in [p.MODE_RECT,p.LOCK_RECT,p.VIEW_RECT,p.ZOOM_RECT]:
 		draw_rect(r,PLATE)
@@ -325,7 +410,7 @@ func touch_pad(j,p):
 	draw_circle(Vector2(165,550),105,Color(GREEN,.5),false,2)
 	draw_circle(Vector2(165,550)+p.stick*105.,30,Color(GREEN,.35))
 	draw_line(Vector2(365,653),Vector2(365,390),Color(GREEN,.5),6)
-	draw_circle(Vector2(365,653-j.throttle*205.),14,AMBER)
+	draw_circle(Vector2(365,653-minf(1.,j.throttle)*205.),14,AMBER)
 	for i in p.spots.size():
 		var a=p.spots[i]
 		draw_circle(a,44*p.size,PLATE)

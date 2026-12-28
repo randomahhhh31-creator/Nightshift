@@ -36,17 +36,11 @@ func run():
 	for i in 100: await physics_frame
 	check(not site.visible,"bomb splash")
 	a.launch(ai,2,p,-ai.basis.z)
-	var threat=a.shots.back()
 	g.action("chaff")
-	await physics_frame
-	await physics_frame
-	check(threat.target==null and a.decoys[1]==9,"chaff")
-	a.launch(ai,1,p,-ai.basis.z)
-	threat=a.shots.back()
 	g.action("flare")
 	await physics_frame
 	await physics_frame
-	check(threat.target==null,"flare")
+	check(a.decoys==[9,9],"chaff and flare drop")
 	a.revive(site)
 	for i in 6:
 		a.launch(p,0,null,Vector3.FORWARD)

@@ -128,7 +128,7 @@ func group(pairs):
 		var btn=button(name,pairs[name])
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(btn)
-func param(obj,k,lo,hi,step):
+func param(obj,k,lo,hi,step,title=""):
 	var row=HBoxContainer.new()
 	rows.add_child(row)
 	var text=Label.new()
@@ -139,7 +139,7 @@ func param(obj,k,lo,hi,step):
 	bar.max_value=hi
 	bar.step=step
 	bar.value=obj[k]
-	var show_value=func(v): text.text=k.replace("_"," ").capitalize()+"     "+str(snappedf(v,.001))
+	var show_value=func(v): text.text=(title if title else k.replace("_"," ").capitalize())+"     "+str(snappedf(v,.001))
 	show_value.call(obj[k])
 	bar.value_changed.connect(func(v):
 		obj[k]=v
@@ -232,8 +232,10 @@ func refresh():
 		"Briefing":
 			if not g.net.started: label(rows,"Free flight   /   No enemies, ground launchers or time limit.",18,"ffcc86")
 			copy("05:00   /   FREE FOR ALL" if g.duration==300 else "FREE FOR ALL","Score 100 points per kill. Highest score when the clock runs out wins. Downed pilots return after four seconds.")
-			copy("First sortie","Move the mouse to place the steering ring. The flight computer flies the jet toward it. Hold A or D, Q or E, or the arrow keys to take over one axis at any time. For guns, put the nose cross on the amber lead circle and fire in short bursts.")
-			copy("Energy","A hard turn costs speed, and a slow jet turns badly. Ease off, dive or use Boost to get speed back. The small open circle shows where the jet is really going. If the airflow breaks away, ease the turn and let the nose drop.")
+			copy("First sortie","Move the mouse to turn the pale ring anywhere, even behind you. The view follows it and the flight computer flies the jet after it. W and S pitch, A and D roll, Q and E yaw. Each takes over its own axis while held. For guns, put the green cross on the amber circle and fire in short bursts.")
+			copy("Marks on the glass","PALE RING  where you want to fly    •    GREEN CROSS  nose and guns, with ticks for shell drop at 450 and 900 m\nSMALL BLUE CIRCLE  where the jet is really moving    •    AMBER CIRCLE  where to put the green cross to hit")
+			copy("Throttle and afterburner","Hold Shift and Ctrl for more and less throttle. At 100% press Shift again to light the afterburner and Ctrl to put it out. It overheats after 12 to 22 seconds depending on the aircraft, then must cool. The bar beside the throttle shows what is left.")
+			copy("Energy","A hard turn costs speed, and a slow jet turns badly. Ease off, dive or use the afterburner to get speed back. If the airflow breaks away, ease the turn and let the nose drop.")
 			copy("Damage","Hits break the part they strike. A torn wing pulls to one side, a hit tail turns slowly, a hit engine loses thrust and a holed tank leaks and may burn. A fast dive blows a fire out. Stop on the runway to repair and rearm.")
 			if not g.net.started:
 				group({"TEST FLIGHT":func():g.solo(true),"SOLO COMBAT":func():g.solo(false),"HOST OR JOIN":func():page("Multiplayer")})
@@ -258,11 +260,12 @@ func refresh():
 			group({"SAVE":save_preset,"RELOAD":load_preset})
 			settings(g,p)
 		"Weapons":
-			copy("01    Cannon","Rounds drop and take time to arrive. The amber lead circle allows for both, and for the turn the target is in. Its arc fills as the range closes. Best inside 900 m. The Gnat carries few rounds that hit twice as hard.")
-			copy("02    Heat    /    4.5 km","Select an aircraft and point the nose within 30°. Stay clear of dense cloud for 0.66 s. Fire on READY. Flares break heat guidance.")
-			copy("03    Radar    /    8.2 km","Select an aircraft with T. Hold the nose within 30° for 1.25 s. Radar works in cloud. Fire on READY. The missile guides itself after launch. Chaff breaks guidance. A distant retreating jet may outrun it.")
+			copy("01    Cannon","Rounds drop and take time to arrive. Shells fall about 5 m at 500 m and 16 m at 900 m. The amber lead circle allows for drop, flight time and the turn the target is in. Its arc fills as the range closes. Best inside 900 m. The Gnat carries few rounds that hit twice as hard.")
+			copy("02    Heat    /    4.5 km","Select an aircraft and point the nose within 30°. Stay clear of dense cloud for 0.66 s. Fire on READY. Flares may pull it away, unless the target is running its afterburner.")
+			copy("03    Radar    /    8.2 km","Select an aircraft with T. Hold the nose within 30° for 1.25 s. Radar works in cloud. Fire on READY. The missile guides itself after launch. Chaff works best against it from the side. A distant retreating jet may outrun it.")
+			copy("Defending","A decoy is a chance, not an escape. Against HEAT put the afterburner out, turn across the missile and drop several flares. Against RADAR turn until the missile is off your wing and drop chaff. A fooled missile may find you again. You carry ten of each.")
 			copy("04    Bomb    /    145 m blast","Fly toward a ground site. Release when the predicted impact circle overlaps the site. Clear the blast area.")
-			copy("Tracking is a camera mode","L follows a target without steering or locking a weapon. Incoming HEAT means use flares. RADAR means use chaff.")
+			copy("Tracking is a camera mode","L follows a target without steering or locking a weapon.")
 		"Controls":
 			binding_page(p.controls)
 			copy("Touch","SYS  menu    •    Tap sky to aim or drag to steer    •    STICK  switch mode\nLeft pad  steer    •    Vertical bar  throttle    •    Bottom arrows  yaw\nUse VIEW, TRACK and ZOOM for camera. Hold LOOK and drag for free look. Move action buttons in Settings.")
@@ -281,7 +284,15 @@ func binding_page(c):
 		c.invert_y=not c.invert_y
 		c.save(prefs)
 		refresh()})
-	binding_notice=label(rows,"Mouse steers the aim cursor. With Track unbound on pad, tap Look to track.",16)
+	group({"PITCH KEYS   /   "+("INVERTED" if c.invert_keys else "NORMAL"):func():
+		c.invert_keys=not c.invert_keys
+		c.save(prefs)
+		refresh(),"PITCH STICK   /   "+("INVERTED" if c.invert_stick else "NORMAL"):func():
+		c.invert_stick=not c.invert_stick
+		c.save(prefs)
+		refresh()})
+	label(rows,"NORMAL: W or stick up raises the nose. INVERTED: S or stick back raises it.",15)
+	binding_notice=label(rows,"Mouse turns the aim. With Track unbound on pad, tap Look to track.",16)
 	var header=HBoxContainer.new()
 	rows.add_child(header)
 	for heading in ["ACTION","KEY / MOUSE","ALTERNATE","CONTROLLER"]:
@@ -333,7 +344,7 @@ func settings(g,p):
 		refresh(),"TELEMETRY":func(): g.debug=not g.debug,"VIEW  /  "+p.view_name():func():
 		p.cycle_view()
 		refresh()})
-	group({"PAD  /  "+("MANUAL" if p.pad_manual else "CURSOR"):func():
+	group({"PAD  /  "+("DIRECT" if p.pad_manual else "ASSISTED"):func():
 		p.switch_mode(g,true)
 		refresh(),"TOUCH  /  "+("MANUAL" if p.touch_manual else "CURSOR"):func():
 		p.touch_manual=not p.touch_manual
@@ -351,6 +362,13 @@ func settings(g,p):
 		p.shake=not p.shake
 		refresh()})
 	label(rows,"Match and display",19,"ffb058")
+	group({"MARK NAMES   /   "+["OFF","FIRST 45 S","ALWAYS"][g.marker_names]:func():
+		g.marker_names=(g.marker_names+1)%3
+		refresh(),"AI STATE TAGS   /   "+("ON" if g.tactics_tags else "OFF"):func():
+		g.tactics_tags=not g.tactics_tags
+		refresh(),"AI DECISIONS   /   "+("ON" if g.minds else "OFF"):func():
+		g.minds=not g.minds
+		refresh()})
 	for k in (["snap"] if g.net.started else ["sams","safe","evasive","snap"]):
 		rows.add_child(button({"sams":"Ground launchers","safe":"Invulnerability","evasive":"Evasive AI","snap":"Retro vertex snapping"}[k]+"    "+("ON" if g[k] else "OFF"),func():
 			g[k]=not g[k]
@@ -365,7 +383,12 @@ func settings(g,p):
 		for k in t: param(t,k,g.Jet.DEFAULT[k]*.4,g.Jet.DEFAULT[k]*2.,g.Jet.DEFAULT[k]*.01)
 	label(rows,"Input and button layout",19,"ffb058")
 	param(p,"sensitivity",.3,2.5,.05)
-	param(p,"dead",.03,.4,.01)
+	label(rows,"Controller sticks. Curve 1 is linear. Separation keeps a pull from leaking into roll.",15)
+	param(p,"dead",.0,.4,.01,"Dead zone")
+	param(p,"curve",1.,3.,.05,"Response curve")
+	param(p,"pad_gain",.5,1.5,.05,"Stick sensitivity")
+	param(p,"pad_smooth",.0,.3,.01,"Stick smoothing, s")
+	param(p,"separation",.0,.4,.01,"Axis separation")
 	param(p,"size",.65,1.45,.05)
 	group({"MOVE TOUCH BUTTONS / MENU TO EXIT":func():
 		p.touch=true
@@ -386,8 +409,8 @@ func save_preset():
 	if not game.net.started: prefs.set_value("flight","tune",game.player.tune)
 	for k in ["music","effects","engine"]: prefs.set_value("audio",k,game.audio[k])
 	prefs.set_value("display","model",2)
-	for k in ["level","scale3d","retro","particles","snap","crt"]: prefs.set_value("display",k,game[k])
-	for k in ["shake","assist","auto_gear","mouse_gain","sensitivity","dead","chase_distance","camera_height","smoothing","fov","size","spots","pad_manual","touch_manual"]: prefs.set_value("pad",k,game.pilot[k])
+	for k in ["level","scale3d","retro","particles","snap","crt","tactics_tags","marker_names"]: prefs.set_value("display",k,game[k])
+	for k in ["shake","assist","auto_gear","mouse_gain","sensitivity","dead","curve","pad_gain","pad_smooth","separation","chase_distance","camera_height","smoothing","fov","size","spots","pad_manual","touch_manual"]: prefs.set_value("pad",k,game.pilot[k])
 	game.pilot.controls.save(prefs)
 func load_preset():
 	if prefs.load("user://preset.cfg")==OK:
@@ -396,13 +419,15 @@ func load_preset():
 		# Settings from 1.9.0 used other cloud and distance scales, so only the new ones are read.
 		if prefs.get_value("display","model",1)==2:
 			game.apply_level(int(prefs.get_value("display","level",game.level)))
-			for k in ["scale3d","retro","particles","snap","crt"]: game[k]=prefs.get_value("display",k,game[k])
+			for k in ["scale3d","retro","particles","snap","crt","tactics_tags","marker_names"]: game[k]=prefs.get_value("display",k,game[k])
 		game.airframe=clampi(int(prefs.get_value("flight","airframe",0)),0,game.Jet.FRAMES.size()-1)
 		if not game.net.started and game.player.frame_id!=game.airframe:
 			game.player.set_meta("frame",game.airframe)
 			game.refit(game.player,game.airframe)
 		if not game.net.started and prefs.get_value("flight","model",1)==4: game.player.tune.merge(prefs.get_value("flight","tune",{}),true)
 		for k in prefs.get_section_keys("pad") if prefs.has_section("pad") else []:
+			# Before the new layout the pad steered a cursor and used a wider dead zone.
+			if k in ["pad_manual","dead"] and int(prefs.get_value("controls","version",1))<2: continue
 			if k in game.pilot and k!="controls": game.pilot[k]=prefs.get_value("pad",k)
 		game.pilot.controls.read_config(prefs)
 	if visible: refresh()
@@ -516,7 +541,7 @@ func hangar(g):
 	about.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size.x=330
 	var top=f.thrust*(1.+.3*f.afterburner)/(f.mass*9.81)
-	for bar in [["Thrust",top/1.45],["Turn, slow",f.lift_max*f.area/f.mass/.0066],["Roll",f.roll_rate/3.3],["Toughness",f.armor/1.45],["Guns",f.gun_damage*.38+f.guns.size()*.09],["Missiles",(f.heat+f.radar)/17.]]:
+	for bar in [["Thrust",top/1.45],["Turn, slow",f.lift_max*f.area/f.mass/.0066],["Roll",f.roll_rate/3.3],["Toughness",f.armor/1.45],["Guns",f.gun_damage*.38+f.guns.size()*.09],["Missiles",(f.heat+f.radar)/17.],["Afterburner",f.burner_time/24.]]:
 		var line=HBoxContainer.new()
 		facts.add_child(line)
 		label(line,bar[0],15).custom_minimum_size.x=112
@@ -531,7 +556,7 @@ func hangar(g):
 		fill.bg_color=Color("b9f5c4")
 		gauge.add_theme_stylebox_override("fill",fill)
 		line.add_child(gauge)
-	label(rows,"%.1f t      %d rounds      %d heat   %d radar   %d bombs      %.0f g"%[f.mass/1000.,f.rounds,f.heat,f.radar,f.bombs,f.max_g],16)
+	label(rows,"%.1f t      %d rounds      %d heat   %d radar   %d bombs      %.0f g      afterburner %.0f s"%[f.mass/1000.,f.rounds,f.heat,f.radar,f.bombs,f.max_g,f.burner_time],16)
 	if g.net.started and not g.net.waiting: label(rows,"In a match the new aircraft is ready the next time you respawn.",15,"ffcc86")
 func test_range(g,p):
 	if g.net.started:

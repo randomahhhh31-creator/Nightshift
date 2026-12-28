@@ -29,6 +29,7 @@ func run():
 			if mode in ["climbing_turn","turn"]:
 				j.aim=Vector3(0,.3 if mode=="climbing_turn" else 0.,-1).normalized().rotated(Vector3.UP,-.21*t)
 			if mode=="transition": j.throttle=.15 if t<3. or t>=8. else 1.3
+			j.heat=0. # These curves are about thrust. burner.gd covers endurance.
 			await physics_frame
 			var v=j.linear_velocity.length()
 			acc=(v-prev)*60.
@@ -54,6 +55,7 @@ func run():
 		print(mode," ",pass_case," speed %.2f..%.2f final %.2f accel %.3f alt %.0f"%[low,high,prev,acc,j.position.y])
 		ok=ok and pass_case
 		j.queue_free()
+		j.heat=0. # These curves are about thrust. burner.gd covers endurance.
 		await physics_frame
 	file.close()
 	quit(0 if ok else 1)

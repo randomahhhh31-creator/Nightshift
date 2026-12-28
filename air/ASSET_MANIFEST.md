@@ -20,6 +20,12 @@ Files unchanged except renaming and engine import. Playback levels and pitch adj
 - gun.mp3 · [Light Machine Gun](https://opengameart.org/content/light-machine-gun) by KuraiWolf, [MP3](https://opengameart.org/sites/default/files/lmg_fire01.mp3), CC BY 4.0.
 - warning.wav · [Warning Noise](https://opengameart.org/content/warning-noise) by Jerimee, [WAV](https://opengameart.org/sites/default/files/warning.wav), CC BY 3.0.
 - blast.wav · [9 Explosion Sounds](https://opengameart.org/content/9-explosion-sounds) by Unnamed (Viktor.Hahn@web.de), [explosion05.wav](https://opengameart.org/sites/default/files/explosions_1.zip), CC BY-SA 3.0. Keep this individual recording under that license.
+- boom/burst_1.ogg, burst_2.ogg, burst_3.ogg, pop.ogg and cough.ogg · [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) by rubberduck, CC0. Originals bang_09, bang_03, cannon_01, bang_02 and bang_04.
+- boom/hit_1.ogg to hit_4.ogg and tear_1.ogg to tear_3.ogg · [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) by rubberduck, CC0. Originals metal_sheet_02, 04, 05 and metal_slam_01, then metal_falling_01, metal_sheet_03 and 06.
+- boom/flare.ogg, chaff.ogg and thunder.ogg · [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) by rubberduck, CC0. Originals sfx100v2_air_01, air_02 and thunder_01.
+- boom/far_1.wav · [Muffled Distant Explosion](https://opengameart.org/content/muffled-distant-explosion) by NenadSimic, CC0.
+- boom/kill_1.mp3 · [Chunky Explosion](https://opengameart.org/content/chunky-explosion) by Joth, CC0.
+- boom/kill_2.wav, kill_3.wav, ground_1.wav, ground_2.wav and far_2.wav · [9 Explosion Sounds](https://opengameart.org/content/9-explosion-sounds) by Unnamed (Viktor.Hahn@web.de), CC BY-SA 3.0. Originals explosion08, 02, 07, 03 and 06. Keep these recordings under that license, like blast.wav.
 - lock.wav and switch.wav · [Interface Beeps](https://opengameart.org/content/interface-beeps) by Bart, [beep-15 and beep-07](https://opengameart.org/sites/default/files/beeps.zip), CC0.
 ## Effects
 - fire_01.png, flare_01.png, smoke_02.png, trace_01.png · [Particle Pack](https://opengameart.org/content/particle-pack-80-sprites) by Kenney Vleugels (Kenney.nl), [archive](https://opengameart.org/sites/default/files/kenney_particlePack.zip), CC0. Source PNGs unchanged. Attribution optional. Filter credits in vendor/Kenney-LICENSE.txt.

@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" path="res://assets/raven_far.glb" id="3"]
 [resource]
 script=ExtResource("1")
+burner_time=16.0
+burner_cool=24.0
 title="RAVEN"
 role="MULTIROLE"
 brief="Balanced single-engine fighter. Holds its speed in a hard turn and forgives mistakes."

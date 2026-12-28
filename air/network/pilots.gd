@@ -144,6 +144,7 @@ func handle(id,op,v):
 		if op==31 and v[0]>=0 and v[0]<12: names[int(v[0])]=decode_text(v.slice(1),12)
 		if op==38 and v.size()==1: g.weather.sky=clampi(int(v[0]),0,g.weather.SKIES.size()-1)
 		if op==33: log_line(decode_text(v,120))
+		if op==39 and v.size()==1: g.arena.seekers.heard(int(v[0]))
 		if op==36 and v.size()==3: g.arena.confirm(clampi(int(v[1]),0,7),v[2]>.5)
 func clean(value,limit):
 	var result=""

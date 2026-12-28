@@ -1,5 +1,6 @@
 extends Node
-# All sound. Loops follow the player's jet and change smoothly. Short sounds share a fixed pool.
+# All sound. Loops follow the player's jet and change smoothly. Short sounds share two fixed pools:
+# one for the cockpit and one for places in the world, heard from their own direction.
 var music=.28
 var engine=.6
 var effects=.75
@@ -8,15 +9,29 @@ var gun_until=0
 var loops={}
 var pool=[]
 var turn=0
+var world=[] # Players with a position
+var world_turn=0
+var last={} # key: [variant, when, where]
+var cough_wait=0.
 var fight=0. # 0 on patrol, 1 in a fight
 var rattle=0.
 var creak_wait=0.
 var later=[] # Sounds on their way: [seconds left, key, gain, pitch]
 var wheels=0
-const FX={"incoming_heat":preload("res://assets/beep-06.wav"),"incoming_radar":preload("res://assets/beep-12.wav"),"heat_seek":preload("res://assets/beep-02.wav"),"heat_ready":preload("res://assets/beep-04.wav"),"radar_seek":preload("res://assets/beep-09.wav"),"radar_ready":preload("res://assets/beep-13.wav"),"gun":preload("res://assets/gun.mp3"),"blast":preload("res://assets/blast.wav"),"launch":preload("res://assets/launch.wav"),"lock":preload("res://assets/lock.wav"),"switch":preload("res://assets/switch.wav"),"warning":preload("res://assets/warning.wav"),"pull_up":preload("res://assets/warning.wav"),"tick":preload("res://assets/tick.wav"),"tick_big":preload("res://assets/tick_big.wav"),"impact":preload("res://assets/impact.wav"),"snap":preload("res://assets/snap.wav"),"thud":preload("res://assets/thud.wav"),"creak":preload("res://assets/creak.wav")}
+const FX={"incoming_heat":preload("res://assets/beep-06.wav"),"incoming_radar":preload("res://assets/beep-12.wav"),"heat_seek":preload("res://assets/beep-02.wav"),"heat_ready":preload("res://assets/beep-04.wav"),"radar_seek":preload("res://assets/beep-09.wav"),"radar_ready":preload("res://assets/beep-13.wav"),"gun":preload("res://assets/gun.mp3"),"launch":preload("res://assets/launch.wav"),"lock":preload("res://assets/lock.wav"),"switch":preload("res://assets/switch.wav"),"warning":preload("res://assets/warning.wav"),"pull_up":preload("res://assets/warning.wav"),"tick":preload("res://assets/tick.wav"),"tick_big":preload("res://assets/tick_big.wav"),"impact":preload("res://assets/impact.wav"),"snap":preload("res://assets/snap.wav"),"thud":preload("res://assets/thud.wav"),"flare":preload("res://assets/boom/flare.ogg"),"chaff":preload("res://assets/boom/chaff.ogg"),"pop":preload("res://assets/boom/pop.ogg"),"cough":preload("res://assets/boom/cough.ogg"),"thunder":preload("res://assets/boom/thunder.ogg"),"decoyed":preload("res://assets/beep-09.wav"),"overheat":preload("res://assets/lock.wav"),
+	"kill":[preload("res://assets/boom/kill_1.mp3"),preload("res://assets/boom/kill_2.wav"),preload("res://assets/boom/kill_3.wav"),preload("res://assets/blast.wav")],
+	"ground":[preload("res://assets/boom/ground_1.wav"),preload("res://assets/boom/ground_2.wav")],
+	"burst":[preload("res://assets/boom/burst_1.ogg"),preload("res://assets/boom/burst_2.ogg"),preload("res://assets/boom/burst_3.ogg")],
+	"far":[preload("res://assets/boom/far_1.wav"),preload("res://assets/boom/far_2.wav")],
+	"hit":[preload("res://assets/boom/hit_1.ogg"),preload("res://assets/boom/hit_2.ogg"),preload("res://assets/boom/hit_3.ogg"),preload("res://assets/boom/hit_4.ogg")],
+	"tear":[preload("res://assets/boom/tear_1.ogg"),preload("res://assets/boom/tear_2.ogg"),preload("res://assets/boom/tear_3.ogg")],
+	"creak":preload("res://assets/creak.wav")}
 # Volume and pitch where they differ from .66 and 1
-const LEVEL={"warning":.6,"pull_up":.85,"switch":.17,"lock":.17,"gun":.17,"heat_seek":.17,"radar_seek":.17,"heat_ready":.17,"radar_ready":.17,"tick":.5,"tick_big":.75,"impact":.8,"snap":1.,"creak":.12}
-const PITCH={"pull_up":1.5,"snap":.62,"impact":.9,"tick":1.5,"tick_big":.9,"creak":.42}
+const LEVEL={"warning":.6,"pull_up":.85,"switch":.17,"lock":.17,"gun":.17,"heat_seek":.17,"radar_seek":.17,"heat_ready":.17,"radar_ready":.17,"tick":.5,"tick_big":.75,"impact":.8,"snap":1.,"creak":.12,"kill":1.25,"ground":1.1,"burst":1.,"far":1.1,"hit":.7,"tear":1.,"flare":.6,"chaff":.55,"pop":.5,"cough":.5,"decoyed":.3,"overheat":.4}
+const PITCH={"pull_up":1.5,"snap":.62,"impact":.9,"tick":1.5,"tick_big":.9,"creak":.42,"kill":.92,"ground":.8,"burst":.8,"flare":.8,"chaff":.9,"cough":.6,"decoyed":.6,"overheat":.55}
+# How far away a sound is still at full volume, and the sounds that turn into a dull thump when far.
+const NEAR={"kill":260.,"ground":240.,"burst":150.,"gun":80.,"impact":70.,"hit":70.,"tear":110.,"flare":45.,"chaff":45.}
+const BOOMS=["kill","ground","burst"]
 func _ready():
 	if DisplayServer.get_name()=="headless": return
 	for key in ["engine","burn","air","rumble","pass","fire","patrol","combat"]:
@@ -27,36 +42,74 @@ func _ready():
 		add_child(p)
 		p.play()
 		loops[key]=p
-	for i in 20:
+	for i in 14:
 		var p=AudioStreamPlayer.new()
 		add_child(p)
 		pool.append(p)
+	for i in 18:
+		var p=AudioStreamPlayer3D.new()
+		p.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p.attenuation_filter_cutoff_hz=20500.
+		p.panning_strength=1.4
+		p.top_level=true
+		add_child(p)
+		world.append(p)
 func play_fx(key,gain=1.,pitch=1.):
 	if pool.is_empty() or gain<.02: return
-	# The oldest voice gives way. Guns only ever use the first six.
-	var span=6 if key=="gun" else pool.size()-6
+	# The oldest voice gives way. Guns only ever use the first four.
+	var span=4 if key=="gun" else pool.size()-4
 	turn+=1
-	var p=pool[turn%span+(0 if key=="gun" else 6)]
-	p.stream=FX[key]
+	start(pool[turn%span+(0 if key=="gun" else 4)],key,gain,pitch)
+func start(p,key,gain,pitch):
+	p.stream=pick(key)
 	p.volume_linear=effects*gain*LEVEL.get(key,.66)
 	p.pitch_scale=PITCH.get(key,1.)*pitch
 	p.play()
-# A sound somewhere in the world. It arrives late, quieter and duller with distance.
+# Recordings with several takes never repeat the same one twice in a row.
+func pick(key):
+	var s=FX[key]
+	if not s is Array: return s
+	var i=randi()%s.size()
+	if i==last.get(key+"#",-1): i=(i+1)%s.size()
+	last[key+"#"]=i
+	return s[i]
+# A sound somewhere in the world. It arrives late, quieter and duller with distance, and from the
+# right side. Two reports of one event close together count as one.
 func at(key,where):
-	if pool.is_empty(): return
+	if world.is_empty(): return
 	var d=g.cam.global_position.distance_to(where)
-	if d>6000.: return
-	var gain=clampf(80./maxf(80.,d),.04,1.)
-	var pitch=lerpf(1.,.7,clampf(d/3500.,0.,1.))*randf_range(.93,1.07)
-	if d<240.: play_fx(key,gain,pitch)
-	elif later.size()<24: later.append([d/900.,key,gain,pitch])
+	if d>9000. or (d>6000. and key not in BOOMS): return
+	var now=Time.get_ticks_msec()
+	var before=last.get(key)
+	if key!="gun" and before and now-before[0]<70 and before[1].distance_to(where)<50.: return
+	last[key]=[now,where]
+	var near=NEAR.get(key,80.)
+	var gain=near/maxf(near,d)
+	var pitch=randf_range(.92,1.08)
+	if key in BOOMS:
+		# Close by you hear the crack, far away only the low rumble that follows it.
+		var close=1.-smoothstep(500.,2200.,d)
+		if close>.03: send(key,where,d,maxf(gain,.1)*close,pitch)
+		if close<.97: send("far",where,d,clampf(gain*2.6,.10,.85)*(1.-close),pitch*(.9 if key=="burst" else .75))
+	else: send(key,where,d,gain,pitch*lerpf(1.,.72,clampf(d/3500.,0.,1.)))
+func send(key,where,d,gain,pitch):
+	if gain<.02: return
+	if d<240.: place(key,where,gain,pitch)
+	elif later.size()<28: later.append([d/900.,key,gain,pitch,where])
+# Guns and hits share a few voices, so a burst cannot cut off an explosion.
+func place(key,where,gain,pitch):
+	world_turn+=1
+	var small=key in ["gun","hit","impact"]
+	var p=world[world_turn%6 if small else 6+world_turn%(world.size()-6)]
+	p.global_position=where
+	start(p,key,gain,pitch)
 func gun(j):
 	if j==g.player: play_fx("gun",1.,randf_range(.95,1.05)*(.72 if j.frame.gun_damage>1.5 else 1.))
 	elif Time.get_ticks_msec()>gun_until:
 		gun_until=Time.get_ticks_msec()+90
 		at("gun",j.position)
 func thunder(where):
-	if later.size()<24: later.append([1.2+where*3.,"blast",.5+.4*(1.-where),.32])
+	if later.size()<24: later.append([1.2+where*3.,"thunder",.9-.4*where,.8,null])
 func fade(key,volume,rate,dt): loops[key].volume_linear=move_toward(loops[key].volume_linear,clampf(volume,0.,1.),rate*dt)
 func tick(j):
 	if loops.is_empty(): return
@@ -64,7 +117,8 @@ func tick(j):
 	for item in later.duplicate():
 		item[0]-=dt
 		if item[0]<=0.:
-			play_fx(item[1],item[2],item[3])
+			if item[4]==null: play_fx(item[1],item[2],item[3])
+			else: place(item[1],item[4],item[2],item[3])
 			later.erase(item)
 	var alive=float(j.visible)
 	var spool=clampf(j.spool,0.,1.6)
@@ -87,6 +141,12 @@ func tick(j):
 	if alive and creak_wait<=0. and absf(j.gs)>j.tune.max_g*.86:
 		creak_wait=randf_range(.5,1.4)
 		play_fx("creak",.5+.5*(1.-j.hp*.01),randf_range(.7,1.15))
+	# A hit engine misfires until it is repaired.
+	cough_wait-=dt
+	var ill=1.-j.hull.level(6)
+	if alive and ill>.35 and cough_wait<=0. and j.spool>.3:
+		cough_wait=randf_range(.25,1.5)*(1.4-ill)
+		play_fx("cough",randf_range(.3,.8)*ill,randf_range(.8,1.2))
 	if j.grounded and not wheels: play_fx("thud",.8,.8)
 	wheels=j.grounded
 	# The nearest other jet, louder and higher as it comes at you.

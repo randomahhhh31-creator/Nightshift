@@ -1,7 +1,9 @@
 extends RefCounted
 # Shared by the pilot, guests, the host and the AI, so everyone agrees where to aim.
-const MUZZLE=1010.
-const FALL=9.81
+# Shells are a little slow and fall at three times normal gravity. That makes the drop visible at
+# arcade gun range: about 5 m at 500 m and 17 m at 900 m.
+const MUZZLE=900.
+const FALL=32.
 const LIFE=2.3
 # Where to point the gun so that a shell meets the target. Accounts for both velocities, the
 # target's turn and shell drop.
@@ -17,12 +19,12 @@ static func aim_point(shooter,target):
 	var u=target.linear_velocity if target is RigidBody3D else Vector3.ZERO
 	var a=target.accel if target is RigidBody3D else Vector3.ZERO
 	return lead(shooter.position,shooter.linear_velocity,target.position,u,a)
-# A small pull toward the lead point once the pilot is nearly on it.
+# A small pull toward the lead point once the pilot is nearly on it. It never does the whole job.
 static func assist(shooter,target):
 	var dir=-shooter.basis.z
 	if not is_instance_valid(target) or not target.visible: return dir
 	var ideal=shooter.position.direction_to(aim_point(shooter,target))
-	return ideal if dir.dot(ideal)>.998 else dir
+	return dir.slerp(ideal,.7*(1.-smoothstep(.022,.045,dir.angle_to(ideal))))
 # Repeatable spread from the shot number, about 1.6 milliradians.
 static func scatter(dir,index):
 	var a=fmod(index*2.39996,TAU)

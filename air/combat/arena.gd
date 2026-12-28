@@ -7,6 +7,7 @@ const REACH=[2300.,4500.,8200.,3600.]
 const LOCK=[0.,.66,1.25,0.]
 const Shot=preload("res://combat/ballistics.gd")
 const Hull=preload("res://flight/hull.gd")
+const Seekers=preload("res://combat/seekers.gd")
 const CREDIT=25. # Seconds an attacker keeps the kill after the last hit
 var g
 var fx=preload("res://combat/fx.gd").new()
@@ -20,7 +21,8 @@ var sites=[]
 var props=[] # Practice targets. Offline only, never sent over the network.
 var cooldown={}
 var decoys=[10,10]
-var signal_time=[0.,0.]
+var signal_time=[0.,0.] # Until the next flare and chaff may be dropped
+var seekers=Seekers.new()
 var danger=false
 var tactics=preload("res://combat/tactics.gd").new()
 var targeted=false
@@ -59,7 +61,9 @@ func breakup(j,pos,velocity):
 	wreck.position=pos
 	wreck.begin(self,j,j.basis,velocity)
 	fx.explode(pos,15.,velocity*.5)
-	if not g.net.server and g.net.started: g.audio.at("blast",pos)
+	if j==g.player and g.pilot.shake: g.pilot.kick(1.4)
+	g.audio.at("kill",pos)
+	if pos.y-g.terrain.ground(pos.x,pos.z)<30.: g.audio.at("ground",pos)
 	return wreck
 # One wing or tail comes off. The skin calls this on every computer once the part is missing.
 func shed(j,part):
@@ -71,6 +75,7 @@ func shed(j,part):
 	var at=j.to_global(j.frame.boxes[part].get_center())
 	fx.explode(at,5.,j.linear_velocity*.8)
 	g.audio.at("snap",at)
+	g.audio.at("tear",at)
 	if j==g.player: g.pilot.kick(1.)
 func cues(dt):
 	var key=""
@@ -118,13 +123,15 @@ func trails(j):
 			var strength=clampf(pull*.2,0.,.62)
 			fx.puff(0,j.to_global(Vector3(side*(frame.span*.5-.1),0.,box.end.z-.8)),v*.12,.95,.35,1.5,Color(.93,.94,.95,strength))
 			if pull>1.7: fx.puff(0,j.to_global(Vector3(side*frame.span*.24,.5,box.get_center().z)),v*.86,.16,2.4,4.2,Color(.95,.96,.97,strength*.45))
+func key(what): return g.pilot.controls.pad_hint(what) if g.pilot.using_pad else g.pilot.controls.hint(what)
 func update_alerts(dt):
 	cues(dt)
+	for i in 2: signal_time[i]=maxf(0.,signal_time[i]-dt)
 	var p=g.player
 	var list=[]
 	if p.visible:
 		var ground=p.position.y-g.terrain.ground(p.position.x,p.position.z)
-		if danger: list.append("RADAR   /   C  CHAFF" if missile_type==2 else "HEAT   /   F  FLARE")
+		if danger: list.append("RADAR MISSILE   /   %s  CHAFF"%key("chaff") if missile_type==2 else "HEAT MISSILE   /   %s  FLARE%s"%[key("flare"),"   /   AB OFF" if p.boost else ""])
 		if p.hull.fire(): list.append("FIRE   /   DIVE TO PUT IT OUT")
 		if targeted: list.append("RADAR TRACK" if enemy_lock==2 else "HEAT TRACK")
 		var landing=p.gear and p.speed<125.
@@ -166,8 +173,10 @@ func contacts():
 	return items
 func attach(game):
 	g=game
+	seekers.a=self
 	add_child(fx)
 	g.player.set_meta("home",g.player.position)
+	tactics.reset(g.player)
 	bot()
 	for pos in [Vector2(-920,1540),Vector2(2800,-3500),Vector2(-3120,-8600)]:
 		var site=Node3D.new()
@@ -209,6 +218,7 @@ func bot():
 	var j=g.spawn("VIPER "+str(i),Vector3(48+(i-1)*320,1490,5840-i*230))
 	j.set_meta("home",j.position)
 	j.set_meta("ai",true)
+	tactics.reset(j)
 	if g.actors.size()>2: decorate(j)
 var sprite_materials={}
 func sprite(parent,p,diameter,col,tex):
@@ -310,11 +320,10 @@ func handle(what):
 			g.audio.play_fx("switch")
 		"flare","chaff":
 			var i=0 if what=="flare" else 1
-			if decoys[i]<=0 or signal_time[i]>1.4: return
+			if decoys[i]<=0 or signal_time[i]>0.: return
 			decoys[i]-=1
-			signal_time[i]=2.
-			spill(g.player,i)
-			g.audio.play_fx("launch")
+			signal_time[i]=Seekers.WAIT
+			seekers.pop(g.player,i)
 		"fire":
 			if weapon in [1,2] and seeker_reason()!="": return
 			if delay>0. or ammo[weapon]<=0 or lock<LOCK[weapon]: return
@@ -325,13 +334,29 @@ func handle(what):
 			if weapon in [1,2]: say(LABEL[weapon]+"   /   LAUNCHED")
 			if weapon!=0: lock=0.
 func lead_point(): return Shot.aim_point(g.player,selected)
+# Flares burn for a few seconds and trail smoke. Chaff is a spreading, glittering cloud.
 func spill(j,kind):
-	for i in 5:
-		var v=j.linear_velocity*.6+j.basis*Vector3(randf_range(-26,26),randf_range(-34,-8),randf_range(4,18))
+	if j.position.distance_squared_to(g.cam.global_position)<4.e7:
 		if kind==0:
-			fx.puff(3,j.position,v,1.7,5.,2.5,Color(1.,.8,.5),-14.)
-			fx.puff(0,j.position,v*.8,2.2,.8,3.5,Color(.8,.8,.78,.5),-6.)
-		else: fx.puff(0,j.position,v,2.4,1.,8.,Color(.75,.77,.78,.35),-3.)
+			for i in 6:
+				var side=-1. if i%2 else 1.
+				var v=j.linear_velocity*.62+j.basis*Vector3(side*randf_range(12,34),randf_range(-30,-6),randf_range(2,16))
+				var tail=j.to_global(Vector3(side*.8,-.6,3.))
+				fx.puff(3,tail,v,2.6,7.,3.,Color(1.,.86,.62),-15.)
+				fx.puff(1,tail,v,1.5,2.2,.8,Color(1.,.62,.28),-15.)
+				for k in fx.many(4): fx.puff(0,tail,v*(1.-k*.2),2.4+k*.4,.7,4.5,Color(.86,.85,.82,.5),-9.+k*2.)
+			fx.puff(3,j.to_global(Vector3(0,-.6,3.)),j.linear_velocity*.9,.18,13.,9.,Color(1.,.9,.7))
+		else:
+			for i in fx.many(8):
+				var v=j.linear_velocity*.22+j.basis*Vector3(randf_range(-16,16),randf_range(-10,8),randf_range(0,14))
+				fx.puff(0,j.to_global(Vector3(0,-.4,4.)),v,3.4,1.2,11.,Color(.78,.82,.86,.34),-2.)
+			for i in fx.many(16):
+				var v=j.linear_velocity*.2+j.basis*Vector3(randf_range(-24,24),randf_range(-18,14),randf_range(-4,20))
+				fx.puff(2,j.to_global(Vector3(0,-.4,4.)),v,randf_range(.8,2.2),.5,.25,Color(.85,.93,1.),-3.)
+	if j==g.player:
+		g.audio.play_fx(["flare","chaff"][kind])
+		g.audio.play_fx("pop",.8 if kind==0 else .5,1. if kind==0 else 1.4)
+	else: g.audio.at(["flare","chaff"][kind],j.position)
 func muzzle(j,index): return j.position+j.basis*j.frame.guns[index%j.frame.guns.size()]
 func launch(owner,kind,target,dir):
 	var at=owner.position+dir*10.
@@ -346,7 +371,7 @@ func launch(owner,kind,target,dir):
 	if owner in sites:
 		at.y+=35.
 		v=owner.position.direction_to(target.position)*385.
-	shots.append({"id":shot_count,"node":bolt(at,v,kind,owner==g.player),"owner":owner,"target":target,"v":v,"kind":kind,"life":0.,"trail":0.})
+	shots.append({"id":shot_count,"node":bolt(at,v,kind,owner==g.player),"owner":owner,"target":target,"v":v,"kind":kind,"life":0.,"trail":0.,"lure":null,"mark":null,"fooled":0})
 	shot_count+=1
 	if kind!=0:
 		if owner==g.player: g.audio.play_fx("launch")
@@ -382,9 +407,10 @@ func damage(t,amount,source,part=-1):
 	if source is RigidBody3D and source!=t: source.kills+=1
 	say(tag(t)+"   /   DOWN")
 	feed.append([6.,(tag(source)+"   ›   " if source is RigidBody3D and source!=t else "")+tag(t)])
-	g.audio.at("blast",t.position)
 	if t==g.player and g.pilot.shake and not Input.get_connected_joypads().is_empty(): Input.start_joy_vibration(Input.get_connected_joypads()[0],.6,.9,.3)
-	if not t is RigidBody3D: burst(t.position,36,orange)
+	if not t is RigidBody3D:
+		burst(t.position,36,orange)
+		g.audio.at("ground",t.position)
 	t.hide()
 	cooldown[t]=4. if t is RigidBody3D else 14.
 func report(shooter,victim,part,big):
@@ -405,10 +431,13 @@ func revive(t):
 		t.rotation=Vector3.ZERO
 		t.linear_velocity=Vector3.ZERO if rolling else Vector3.FORWARD*205.
 		t.angular_velocity=Vector3.ZERO
+		t.speed=t.linear_velocity.length()
 		t.hull.reset()
 		t.gear=rolling
 		t.gear_out=1. if rolling else 0.
 		t.brake=false
+		t.heat=0.
+		t.cooked=false
 		t.clear_impact()
 		t.freeze=false
 		t.collision_layer=1
@@ -437,21 +466,17 @@ func step_shot(s,dt):
 		var v=s.v.length()
 		# Motor for two seconds, then coast and slow down.
 		v=minf(v+430.*dt,760.) if s.life<2.1 else maxf(v-v*.075*dt,230.)
-		if not is_instance_valid(s.target) or not s.target.visible: s.target=null
-		if s.target:
-			if (s.target==g.player and signal_time[k-1]>0.) or s.target.get_meta("decoy"+str(k-1),-1.)>g.scenario: s.target=null
-			else:
-				if s.target==g.player:
-					danger=true
-					missile_type=k
-				var reach=a.distance_to(s.target.position)
-				var intercept=s.target.position+s.target.linear_velocity*minf(3.,reach/v)
-				var want=a.direction_to(intercept)
-				var dir=s.v.normalized()
-				var angle=dir.angle_to(want)
-				# Fins need speed. A late hard turn across the missile's path can beat it.
-				var turn=(1.25 if k==1 else .95)*smoothstep(180.,480.,v)*dt
-				s.v=(dir.slerp(want,minf(1.,turn/maxf(angle,.0001))) if angle<3. else want)*v
+		var goal=seekers.guide(s,dt)
+		if s.target==g.player:
+			danger=true
+			missile_type=k
+		if goal!=null:
+			var want=a.direction_to(goal)
+			var dir=s.v.normalized()
+			var angle=dir.angle_to(want)
+			# Fins need speed. A late hard turn across the missile's path can beat it.
+			var turn=(1.25 if k==1 else .95)*smoothstep(180.,480.,v)*dt
+			s.v=dir.slerp(want,minf(1.,turn/maxf(angle,.0001)))*v if angle<3. else s.v.normalized()*v
 		else: s.v=s.v.normalized()*v
 	elif k==3: s.v.y-=dt*28.
 	else: s.v.y-=dt*Shot.FALL
@@ -484,11 +509,11 @@ func step_shot(s,dt):
 		if k==0:
 			if victim:
 				fx.hit(b.position,u)
-				g.audio.at("impact",b.position)
+				g.audio.at("hit",b.position)
 			elif ground and b.position.y>1.: fx.dust(b.position,2.)
 		else:
 			fx.explode(b.position,20. if k==3 else 9.,u*.7)
-			g.audio.at("blast",b.position)
+			g.audio.at("ground" if ground or k==3 else "burst",b.position)
 		if k==3:
 			for t in sites+g.actors+props:
 				if t.position.distance_to(b.position)<145.: damage(t,HIT[k],s.owner)
@@ -554,7 +579,6 @@ func tick(dt):
 	var p=g.player
 	delay=maxf(0.,delay-dt)
 	notice_left-=dt
-	for i in 2: signal_time[i]=maxf(0.,signal_time[i]-dt)
 	for t in cooldown.keys():
 		cooldown[t]-=dt
 		if cooldown[t]<=0.: revive(t)

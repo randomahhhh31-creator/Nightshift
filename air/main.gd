@@ -14,6 +14,9 @@ var cam=Camera3D.new()
 var hud=preload("res://ui/hud.gd").new()
 var panel=preload("res://ui/panel.gd").new()
 var debug=false
+var minds=false # AI decision overlay
+var tactics_tags=true # AI state above its marker
+var marker_names=1 # Names beside the aiming marks: off, first 45 seconds, always
 var actors=[]
 var scenario=0.
 var duration=300.
@@ -44,6 +47,7 @@ func _ready():
 	if preload("res://p2p/check.gd").wanted(): add_child(preload("res://p2p/check.gd").new())
 	add_child(terrain)
 	view.world_3d=get_world_3d()
+	view.audio_listener_enable_3d=true
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(view)
 	view.add_child(cam)

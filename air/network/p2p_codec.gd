@@ -1,8 +1,8 @@
 extends RefCounted
 # Compact flight state and inputs for direct rooms.
 const HEADER=36
-const OWN=52
-const JET=36
+const OWN=54
+const JET=37
 const SHOT=15
 const INPUT_HEADER=11
 const INPUT=12
@@ -30,17 +30,22 @@ static func put_jet(b,at,j,cooldown):
 	b[at+24]=clampi(j.kills,0,255)
 	b[at+25]=clampi(j.deaths,0,255)
 	b[at+26]=int(j.visible)|(int(j.get_meta("ai",false))<<1)|(int(j.gear)<<2)|(int(j.brake)<<3)|(j.frame_id<<4)
-	b[at+27]=clampi(roundi(j.throttle*180.),0,255)
+	b[at+27]=clampi(roundi(j.demand()*180.),0,255)
 	b[at+28]=clampi(ceili(cooldown*10.),0,255)
 	var parts=j.hull.pack()
 	for i in 5: b[at+29+i]=parts[i]
 	b.encode_s8(at+34,roundi(j.surfaces.x*127.))
 	b.encode_s8(at+35,roundi(j.surfaces.z*127.))
-# The same numbers per jet that a LAN snapshot carries. See session.gd for the last five.
+	b[at+36]=mind(j)
+# AI state in the low half, then how many flares and chaff were dropped, both modulo four.
+static func mind(j):
+	var spent=j.get_meta("spent",[0,0])
+	return (int(j.get_meta("state",0))&15)|((spent[0]&3)<<4)|((spent[1]&3)<<6)
+# The same numbers per jet that a LAN snapshot carries. See session.gd for the last seven.
 static func get_jet(b,at):
 	var q=get_turn(b,at+9)
 	var u=get3(b,at+17,30.)
-	return PackedFloat32Array([get24(b,at),get24(b,at+3),get24(b,at+6),q.x,q.y,q.z,q.w,u.x,u.y,u.z,b[at+23],b[at+24],b[at+25],float(b[at+26]&1),b[at+27]/180.,b[at+28]*.1,float((b[at+26]>>1)&1),b[at+26]>>2,b[at+29]|(b[at+30]<<8),b[at+31]|(b[at+32]<<8),b[at+33]|((b.decode_s8(at+34)+128)<<8),b.decode_s8(at+35)])
+	return PackedFloat32Array([get24(b,at),get24(b,at+3),get24(b,at+6),q.x,q.y,q.z,q.w,u.x,u.y,u.z,b[at+23],b[at+24],b[at+25],float(b[at+26]&1),b[at+27]/180.,b[at+28]*.1,float((b[at+26]>>1)&1),b[at+26]>>2,b[at+29]|(b[at+30]<<8),b[at+31]|(b[at+32]<<8),b[at+33]|((b.decode_s8(at+34)+128)<<8),b.decode_s8(at+35),0.,b[at+36]])
 static func put_own(b,at,j):
 	for i in 3:
 		b.encode_float(at+4*i,j.position[i])
@@ -50,6 +55,7 @@ static func put_own(b,at,j):
 	b.encode_float(at+44,j.spool)
 	for i in 3: b.encode_s8(at+48+i,roundi(clampf(j.surfaces[i],-1.,1.)*127.))
 	b[at+51]=clampi(roundi(j.gear_out*255.),0,255)
+	b.encode_u16(at+52,roundi(j.heat*32767.)|(int(j.cooked)<<15))
 static func get_own(b,at):
 	var v=[]
 	for i in 9:
@@ -58,7 +64,7 @@ static func get_own(b,at):
 		v.append(x)
 	var spool=b.decode_float(at+44)
 	if not is_finite(spool): return []
-	return [Vector3(v[0],v[1],v[2]),get_turn(b,at+36),Vector3(v[3],v[4],v[5]),Vector3(v[6],v[7],v[8]),clampf(spool,-1.,2.),Vector3(b.decode_s8(at+48),b.decode_s8(at+49),b.decode_s8(at+50))/127.,b[at+51]/255.]
+	return [Vector3(v[0],v[1],v[2]),get_turn(b,at+36),Vector3(v[3],v[4],v[5]),Vector3(v[6],v[7],v[8]),clampf(spool,-1.,2.),Vector3(b.decode_s8(at+48),b.decode_s8(at+49),b.decode_s8(at+50))/127.,b[at+51]/255.,(b.decode_u16(at+52)&32767)/32767.,b[at+53]>127]
 static func put_shot(b,at,s,owner):
 	b.encode_u16(at,s.id&65535)
 	b[at+2]=(s.kind&3)|(mini(owner,63)<<2)

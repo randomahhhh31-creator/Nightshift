@@ -13,10 +13,12 @@ func run():
 	j.throttle=1.3
 	root.add_child(j)
 	for i in 18000:
+		for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 		await physics_frame
 		if i%3600==3599: print("alt %.0f true speed %.1f mach %.2f"%[j.position.y,j.speed,j.mach])
 	ok=ok and j.mach>1.85 and j.mach<2.12
 	j.queue_free()
+	for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 	await physics_frame
 	for v in [155,205,250]:
 		var t=Jet.new()
@@ -26,9 +28,11 @@ func run():
 		root.add_child(t)
 		for i in 1200:
 			t.aim=Vector3.FORWARD.rotated(Vector3.UP,-.26*i/60.)
+			for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 			await physics_frame
 		print("turn entry ",v," final %.1f rate %.2f deg/s height %.0f"%[t.speed,t.turn_rate,t.position.y])
 		ok=ok and t.turn_rate>10 and t.position.y>1950.
 		t.queue_free()
+		for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 		await physics_frame
 	quit(0 if ok else 1)

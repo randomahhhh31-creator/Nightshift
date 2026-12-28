@@ -7,7 +7,6 @@ extends "res://network/session.gd"
 # tick with its own record of the same tick, and draws all other jets where they will be when its
 # current input runs. What a pilot aims at is therefore what the host tests. The host never has
 # to rewind the world or accept a guest's word for a position, a direction or a hit.
-const Codec=preload("res://network/p2p_codec.gd")
 const Config=preload("res://p2p/config.gd")
 const Bucket=preload("res://p2p/bucket.gd")
 const EVENT=20
@@ -148,7 +147,7 @@ func network(dt):
 		gap=0
 		peak_error=0.
 func take_event(id,b):
-	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37,38]: return
+	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37,38,39]: return
 	if server:
 		if not talk.has(id): talk[id]=Bucket.new()
 		if not talk[id].allow(6,20): return
@@ -331,6 +330,7 @@ func take_state(b):
 	for j in health:
 		if j.visible and j.hp<health[j]-.5:
 			a.fx.hit(j.position+Vector3(randf_range(-2,2),0,randf_range(-3,3)),j.linear_velocity)
+			g.audio.at("hit",j.position)
 			if j==g.player: g.pilot.kick(clampf((health[j]-j.hp)*.03,.1,.9))
 	at+=count*Codec.JET
 	var seen={}
@@ -343,11 +343,17 @@ func take_state(b):
 		tracers[s[0]].goal=pos
 	for key in tracers.keys():
 		if key<0 or seen.has(key): continue
-		if tracers[key].kind!=0:
-			a.fx.explode(tracers[key].node.position,9.)
-			g.audio.at("blast",tracers[key].node.position)
+		if tracers[key].kind!=0: land(tracers[key])
 		tracers[key].node.queue_free()
 		tracers.erase(key)
+# A missile or bomb left the host's list. It went off only if something was there to hit.
+func land(s):
+	var a=g.arena
+	var at=s.node.position
+	var low=at.y-g.terrain.ground(at.x,at.z)<45.
+	if not low and s.kind!=3 and not g.actors.any(func(j): return (j.visible or g.arena.cooldown.has(j)) and j.position.distance_to(at)<110.): return
+	a.fx.explode(at,20. if s.kind==3 else 9.)
+	g.audio.at("ground" if low or s.kind==3 else "burst",at)
 func snapshot_age(v):
 	return age_ticks*DT if room else super.snapshot_age(v)
 func place(j,p,q,u):
@@ -360,6 +366,8 @@ func place(j,p,q,u):
 		j.spool=own[4]
 		j.surfaces=own[5]
 		j.gear_out=own[6]
+		j.heat=own[7]
+		j.cooked=own[8]
 func correct(j,p,u):
 	if not room:
 		super.correct(j,p,u)
@@ -395,6 +403,7 @@ func correct(j,p,u):
 	j.angular_velocity+=spin*SHARE
 	j.spool=lerpf(j.spool,own[4],.05)
 	j.gear_out=lerpf(j.gear_out,own[6],.05)
+	adopt_heat(j,own[7],own[8])
 # Other jets follow measured acceleration and turn rate up to the pilot's own tick.
 func observe(j,p,q,u,age):
 	if not room:
@@ -523,7 +532,7 @@ func move_tracers(dt):
 		var s=tracers[key]
 		var node=s.node
 		s.life+=dt
-		if s.kind==0 or s.kind==3: s.v.y-=dt*(9.81 if s.kind==0 else 28.)
+		if s.kind==0 or s.kind==3: s.v.y-=dt*(a.Shot.FALL if s.kind==0 else 28.)
 		var from=node.position
 		node.position+=s.v*dt
 		if key>=0:
@@ -532,7 +541,7 @@ func move_tracers(dt):
 			a.point(node,s.v)
 			if s.kind in [1,2]: a.smoke_line(from,s.v,s.kind,s.life)
 			continue
-		var done=s.life>2.3 or node.position.y<=g.terrain.ground(node.position.x,node.position.z)
+		var done=s.life>a.Shot.LIFE or node.position.y<=g.terrain.ground(node.position.x,node.position.z)
 		for j in g.actors:
 			if done or j==g.player or not j.visible: continue
 			if from.distance_squared_to(j.position)>40000.: continue

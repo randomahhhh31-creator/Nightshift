@@ -22,7 +22,7 @@ func run():
 	g.solo(false)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var j=g.player
-	g.pilot.steer_frame(g,.01,Vector2.ZERO,Vector2.ZERO)
+	g.pilot.steer_frame(g,.01,Vector3.ZERO,Vector2.ZERO)
 	var rid=g.view.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid,true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

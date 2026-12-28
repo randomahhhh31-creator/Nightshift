@@ -50,6 +50,9 @@ var callsign="RAVEN"
 var kills=0
 var deaths=0
 var boost=false
+var heat=0. # Afterburner heat, 0 cold to 1 overheated
+var cooked=false # Overheated. Dry thrust only until it has cooled to REARM.
+const REARM=.45
 var enabled=true
 var terrain
 var skin
@@ -84,6 +87,19 @@ func clear_impact():
 	grounded=0
 	touchdown=0.
 	gust=Vector3.ZERO
+# The throttle the engine will actually accept.
+func demand(): return minf(throttle,1.) if cooked else throttle
+# Seconds of afterburner left, or until it can be lit again while overheated.
+func burner_left(): return (heat-REARM)*frame.burner_cool if cooked else (1.-heat)*frame.burner_time
+# Heat falls only once the engine has spooled back down, so tapping the throttle gains nothing.
+func warm(dt):
+	boost=demand()>1. and hull.power()>0.
+	if boost:
+		heat=minf(1.,heat+dt/frame.burner_time)
+		if heat>=1.: cooked=true
+	elif spool<1.06:
+		heat=maxf(0.,heat-dt/frame.burner_cool)
+		if heat<=REARM: cooked=false
 func fit(id):
 	frame_id=clampi(id,0,FRAMES.size()-1)
 	frame=FRAMES[frame_id]
@@ -182,8 +198,9 @@ func _integrate_forces(s):
 	cd+=.022*gear_out+(frame.brake if brake else 0.)
 	drag=pressure*cd
 	gs=lift/(mass*9.81)
-	boost=throttle>1. and hull.power()>0.
-	var commanded=minf(throttle,1.)+maxf(0.,throttle-1.)*frame.afterburner
+	warm(dt)
+	var asked=demand()
+	var commanded=minf(asked,1.)+maxf(0.,asked-1.)*frame.afterburner
 	spool=commanded if spool<0. else lerpf(spool,commanded,1.-exp(-dt*(frame.spool_up if commanded>spool else frame.spool_down)))
 	thrust=tune.thrust*spool*pow(rho/1.225,.65)*clampf(1.-speed/1050.+.54*smoothstep(1.,2.,mach),.48,1.05)
 	thrust*=1.+band*(.32+.12*smoothstep(.65,.9,mach))*smoothstep(.85,1.49,spool)
@@ -239,6 +256,10 @@ func command(b,velocity,rho,limit,dt):
 	var rates=raw
 	if instructor:
 		rates=instruct(b,v,minf(max_pitch,clampf(pressure*frame.lift_max*.92/(mass*v),.05,.95)),full)
+		# While the pilot holds pitch or yaw, do not roll or yaw back toward the aim against it.
+		var quiet=smoothstep(0.,1.,minf(assist.x,assist.y))
+		rates.z*=quiet
+		rates.y*=smoothstep(0.,1.,assist.x)
 		if stalled and not grounded: rates.x=-signf(aoa)*.4
 	# Per-axis takeover. Ramp back from the last command so letting go never kicks.
 	for axis in 3:
@@ -251,6 +272,20 @@ func command(b,velocity,rho,limit,dt):
 		rates.x=clampf(rates.x,path-(aoa-low)*4.5,path+(high-aoa)*4.5) if low<high else 0.
 	rates.y+=slip*-1.8 if absf(manual.y)<.04 else 0.
 	return rates
+# The direction to hand the instructor for a wish that may lie far behind, and the side it turns to.
+# Beyond 137 degrees the aircraft keeps turning the way it already goes, so a wish that wanders
+# around the tail cannot make it reverse. Pilots and the AI both pass their aim through this.
+func plan(wish,way):
+	var nose=-basis.z
+	var gap=nose.angle_to(wish)
+	var side=wish.slide(nose)
+	if gap<2.4 or way==Vector3.ZERO:
+		if side.length()>.05: way=side.normalized()
+		elif way==Vector3.ZERO: way=basis.x
+	else:
+		way=way.slide(nose)
+		way=way.normalized() if way.length()>.05 else basis.x
+	return [wish if gap<1.75 else (nose*cos(1.75)+way*sin(1.75)).normalized(),way]
 func instruct(b,v,able,full):
 	var nose=-b.z
 	var goal=aim.normalized()

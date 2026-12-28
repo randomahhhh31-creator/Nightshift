@@ -26,6 +26,8 @@ extends Resource
 @export_group("Engine")
 @export var thrust=80000.
 @export var afterburner=1.65 # Extra thrust per unit of throttle above 100 percent
+@export var burner_time=16. # Seconds of continuous afterburner before it overheats
+@export var burner_cool=24. # Seconds to cool from overheated to cold
 @export var spool_up=2.6
 @export var spool_down=4.
 @export var nozzles:Array[Vector3]=[Vector3(0,0,7.2)]

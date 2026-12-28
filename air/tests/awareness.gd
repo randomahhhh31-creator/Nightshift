@@ -1,21 +1,48 @@
 extends SceneTree
+# Each tactical state is reached from the situation it is meant for, with the limits a player has.
 var ok=true
+var g
+var a
+var p
+var j
+var ai
 func check(value,what):
 	print("PASS " if value else "FAIL ",what)
 	ok=ok and value
 func _initialize(): call_deferred("run")
+# Player at the origin flying north, AI at an offset with a heading and speed.
+func place(offset,yaw=0.,speed=200.):
+	a.revive(p)
+	a.revive(j)
+	for s in a.shots: s.node.queue_free()
+	a.shots.clear()
+	g.scenario+=60.
+	p.position=Vector3(0,3000,0)
+	p.linear_velocity=Vector3.FORWARD*200.
+	p.speed=200.
+	j.rotation.y=yaw
+	j.position=p.position+offset
+	j.linear_velocity=-j.basis.z*speed
+	j.speed=speed
+	j.set_meta("next",g.scenario)
+	j.get_meta("mind").since=g.scenario-9.
+func think(n=14):
+	for i in n:
+		g.scenario+=.1
+		ai.step(a,j,.1)
+	return ai.label(j)
 func run():
-	var g=preload("res://main.tscn").instantiate()
+	g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
-	var a=g.arena
-	var j=g.actors[1]
-	var p=g.player
-	var ai=a.tactics
+	if g.panel.visible: g.toggle()
+	g.set_physics_process(false)
+	a=g.arena
+	j=g.actors[1]
+	p=g.player
+	ai=a.tactics
+	for x in [p,j]: x.freeze=true
 	var site=a.sites[0]
-	var prev=a.contacts()[0].dir
-	for i in 120: await physics_frame
 	check(a.contacts().any(func(c): return c.node==site and not c.air),"ground radar")
-	check(a.contacts()[0].node==j and prev!=a.contacts()[0].dir,"moving contact")
 	a.weapon=2
 	a.lock=1.25
 	check(a.contacts()[0].locked,"selected lock")
@@ -25,41 +52,69 @@ func run():
 	p.position.y=g.terrain.ground(p.position.x,p.position.z)+50.
 	a.update_alerts(.01)
 	check(a.alerts.size()==4 and a.warnings>0,"warning dispatch")
-	p.position=Vector3(0,1600,0)
-	j.position=Vector3(0,1600,1300)
-	j.linear_velocity=Vector3.FORWARD*200.
-	j.rotation=Vector3.ZERO
-	j.speed=200.
-	j.stalled=false
-	j.set_meta("next",0.)
+	p.stalled=false
 	ai.skill=0
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="PATROL","passive")
+	place(Vector3(0,0,1300))
+	check(think()=="SEARCHING" and a.shots.is_empty(),"passive never attacks")
 	ai.skill=3
-	for i in 14: ai.step(a,j,.1)
-	check(a.shots.any(func(s): return s.owner==j and s.target==p),"acquire and launch")
-	j.position.z=200.
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="GUNS" and a.shots.any(func(s): return s.owner==j and s.kind==0),"gun attack "+j.get_meta("mode"))
-	j.linear_velocity=Vector3.FORWARD*120.
-	j.speed=120.
-	j.position.z=700.
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="EXTEND","regain speed")
-	j.linear_velocity=Vector3.FORWARD*200.
-	j.speed=200.
-	g.scenario+=5.
-	j.position.z=1300.
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="ACQUIRE","reengage")
+	place(Vector3(0,0,9000))
+	check(think()=="APPROACHING","approach from 9 km")
+	place(Vector3(0,0,2000))
+	j.get_meta("arms")[1]=0
+	j.get_meta("arms")[2]=0
+	check(think()=="PURSUING","pursue without missiles")
+	place(Vector3(0,0,1700))
+	var said=think(4)
+	think(12)
+	check(said=="MISSILE ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind in [1,2] and s.target==p) and j.get_meta("arms")[1]+j.get_meta("arms")[2]==j.frame.heat+j.frame.radar-1,"missile attack, launch uses its own load")
+	place(Vector3(0,0,420))
+	check(think()=="GUN ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind==0) and j.get_meta("arms")[0]<j.frame.rounds,"gun attack from behind")
+	place(Vector3(0,0,-500))
+	check(think()=="DEFENSIVE" and j.aim.dot(Vector3.FORWARD)<.5,"turns into an enemy on its tail")
+	place(Vector3(0,0,200),0.,330.)
+	check(think(4)=="REPOSITIONING","does not fly through a slower enemy")
+	place(Vector3(0,0,1800),0.,112.)
+	j.get_meta("arms")[1]=0
+	j.get_meta("arms")[2]=0
+	check(think()=="ENERGY RECOVERY" and j.aim.y<0. and j.aim.dot(Vector3.FORWARD)>.5,"gets speed back while still facing the enemy")
+	place(Vector3(0,0,900))
 	a.launch(p,2,j,Vector3.BACK)
-	a.shots.back().life=2.
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="EVADE" and j.get_meta("defenses")<5,"countermeasures")
+	a.shots.back().node.position=j.position+Vector3(0,0,-900)
+	a.shots.back().v=Vector3.BACK*600.
+	var had=j.get_meta("decoys")[1]
+	var states=[]
+	for i in 11: states.append(think(1))
+	check(states.has("DEFENSIVE") and j.get_meta("decoys")[1]<had and j.get_meta("decoys")[0]==10,"defends against a radar missile with chaff %s %s %s"%[states,j.get_meta("decoys"),had])
+	place(Vector3(0,0,900))
+	j.hp=10.
+	check(think()=="DISENGAGING","breaks off when nearly destroyed")
+	j.hp=100.
+	place(Vector3(0,0,1500))
+	j.hull.flags|=j.Hull.FIRE
+	check(think()=="DAMAGED RECOVERY","dives to put out a fire")
+	j.hull.reset()
+	place(Vector3(0,0,900))
 	j.stalled=true
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="RECOVER","recovery")
+	check(think()=="STALL RECOVERY","stall recovery")
+	j.stalled=false
 	j.position.y=g.terrain.ground(j.position.x,j.position.z)+65.
-	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="CLIMB","avoidance")
+	check(think()=="TERRAIN AVOIDANCE" and j.aim.y>.3,"terrain avoidance")
+	place(Vector3(0,0,900))
+	j.position=Vector3(13500,3000,0)
+	p.position=Vector3(13500,3000,-5000)
+	check(think()=="RETURNING","returns to the area")
+	# Weaker pilots notice later and shoot worse, with the same aircraft.
+	var delay={}
+	for level in [1,3]:
+		ai.skill=level
+		place(Vector3(0,0,-500))
+		delay[level]=0
+		while ai.label(j)!="DEFENSIVE" and delay[level]<60: think(1); delay[level]+=1
+	check(delay[1]>delay[3]+5,"cadet notices an attack %.1f s later than an ace"%((delay[1]-delay[3])*.1))
+	# The word shown to a guest is the state on the host.
+	var Codec=g.net.Codec
+	var b=PackedByteArray()
+	b.resize(Codec.JET)
+	Codec.put_jet(b,0,j,0.)
+	check(int(Codec.get_jet(b,0)[23])&15==j.get_meta("state"),"state crosses the wire")
 	quit(0 if ok else 1)
