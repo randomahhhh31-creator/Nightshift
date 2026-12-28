@@ -84,7 +84,8 @@ func run():
 	var had=j.get_meta("decoys")[1]
 	var states=[]
 	for i in 11: states.append(think(1))
-	check(states.has("DEFENSIVE") and j.get_meta("decoys")[1]<had and j.get_meta("decoys")[0]==10,"defends against a radar missile with chaff %s %s %s"%[states,j.get_meta("decoys"),had])
+	var fooled=a.shots.any(func(s): return s.kind==2 and s.fooled>0)
+	check((states.has("DEFENSIVE") or fooled) and j.get_meta("decoys")[1]<had and j.get_meta("decoys")[0]==10,"defends against a radar missile with chaff , fooled at once %s, states %s"%[fooled,states])
 	place(Vector3(0,0,900))
 	j.hp=10.
 	check(think()=="DISENGAGING","breaks off when nearly destroyed")

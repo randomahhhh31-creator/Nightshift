@@ -43,7 +43,7 @@ func pop(j,what):
 			s.target=null
 			s.fooled+=1
 			var nerve=profile(s).nerve
-			s.lure={"what":what,"p":j.position,"v":j.linear_velocity*.55+Vector3.DOWN*18.,"until":s.life+dice.randf_range(nerve[0],nerve[1])}
+			s.lure={"what":what,"p":j.position,"v":j.linear_velocity*.75+Vector3.DOWN*18.,"until":s.life+dice.randf_range(nerve[0],nerve[1])}
 			tell(s,FOOLED)
 # Decides what a missile is looking at this tick and returns the point to fly at, or null.
 func guide(s,dt):

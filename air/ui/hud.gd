@@ -389,8 +389,8 @@ func minds(g):
 	var order=range(m.scores.size()) if known and m else []
 	order=order.filter(func(i): return m.scores[i]>.01)
 	order.sort_custom(func(x,y): return m.scores[x]>m.scores[y])
-	order=order.slice(0,6)
-	var top=86. if not g.debug else 262.
+	order=order.slice(0,4)
+	var top=46. if not g.debug else 262.
 	draw_rect(Rect2(852,top,392,(lines.size()+order.size())*17+14),PLATE)
 	for i in lines.size(): txt(lines[i],862,top+19+i*17,13,AMBER if i==1 else GREEN)
 	for i in order.size():

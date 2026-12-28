@@ -340,7 +340,7 @@ func spill(j,kind):
 		if kind==0:
 			for i in 6:
 				var side=-1. if i%2 else 1.
-				var v=j.linear_velocity*.62+j.basis*Vector3(side*randf_range(12,34),randf_range(-30,-6),randf_range(2,16))
+				var v=j.linear_velocity*1.1+j.basis*Vector3(side*randf_range(12,34),randf_range(-30,-6),randf_range(2,16))
 				var tail=j.to_global(Vector3(side*.8,-.6,3.))
 				fx.puff(3,tail,v,2.6,7.,3.,Color(1.,.86,.62),-15.)
 				fx.puff(1,tail,v,1.5,2.2,.8,Color(1.,.62,.28),-15.)
@@ -348,11 +348,11 @@ func spill(j,kind):
 			fx.puff(3,j.to_global(Vector3(0,-.6,3.)),j.linear_velocity*.9,.18,13.,9.,Color(1.,.9,.7))
 		else:
 			for i in fx.many(8):
-				var v=j.linear_velocity*.22+j.basis*Vector3(randf_range(-16,16),randf_range(-10,8),randf_range(0,14))
+				var v=j.linear_velocity*.85+j.basis*Vector3(randf_range(-16,16),randf_range(-10,8),randf_range(0,14))
 				fx.puff(0,j.to_global(Vector3(0,-.4,4.)),v,3.4,1.2,11.,Color(.78,.82,.86,.34),-2.)
 			for i in fx.many(16):
-				var v=j.linear_velocity*.2+j.basis*Vector3(randf_range(-24,24),randf_range(-18,14),randf_range(-4,20))
-				fx.puff(2,j.to_global(Vector3(0,-.4,4.)),v,randf_range(.8,2.2),.5,.25,Color(.85,.93,1.),-3.)
+				var v=j.linear_velocity*.93+j.basis*Vector3(randf_range(-24,24),randf_range(-18,6),randf_range(-4,20))
+				fx.puff(2,j.to_global(Vector3(0,-.4,4.)),v,randf_range(.8,2.2),.16,.1,Color(.6,.68,.75),-3.)
 	if j==g.player:
 		g.audio.play_fx(["flare","chaff"][kind])
 		g.audio.play_fx("pop",.8 if kind==0 else .5,1. if kind==0 else 1.4)

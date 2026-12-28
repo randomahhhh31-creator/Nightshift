@@ -245,9 +245,10 @@ func event(g,e):
 		elif zone==-3:
 			if pending_drag.has(e.index) and e.position.distance_to(pending_drag[e.index])>5.: pending_drag.erase(e.index)
 			if not pending_drag.has(e.index): aim_motion(e.relative)
+func pads(): return Input.get_connected_joypads()
 func tick(g,dt):
-	var pads=Input.get_connected_joypads()
-	if not pads.has(controls.device): controls.device=pads[0] if pads else -1
+	var found=pads()
+	if not found.has(controls.device): controls.device=found[0] if found else -1
 	controls.dead=dead
 	controls.curve=curve
 	controls.gain=pad_gain

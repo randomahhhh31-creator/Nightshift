@@ -13,6 +13,6 @@ State on 2026-12-28, after 1.9.0:
 - TURN and private signaling containers are in deploy/, not deployed. If joining fails, explain why. Never move gameplay to MQTT silently.
 - air/ is the only public copy of Air. It came from a private Air repository whose history must not be imported here. Its notes about publishing do not override the approval rule above.
 
-Air overhaul on branch gameplay/air-simcade-overhaul, 2026-12-28: new flight model, part damage, world, sound and HUD, not released. Read DEVELOPMENT_PROGRESS.md and docs/AIR_FLIGHT_MODEL.md. Air 1.9.0 cannot join its rooms. Next: owner playtest, then a real phone and a real online match.
+Air overhaul on branch gameplay/air-simcade-overhaul, 2026-12-28: new flight model, part damage, world, sound and HUD, not released. Read DEVELOPMENT_PROGRESS.md and docs/AIR_FLIGHT_MODEL.md. Air 1.9.0 cannot join its rooms. The owner's first playtest is worked in: free mouse aim, new bindings, afterburner endurance, new AI, shell drop, decoy chances, combat sound (room build 21). Next: second playtest, then a real phone, controller and online match.
 
 Owner preference for new content: use existing freely licensed assets and tested open-source code rather than generating art, audio or models. Record source and license in the asset manifest or notices.
