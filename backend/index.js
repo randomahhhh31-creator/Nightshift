@@ -9,14 +9,30 @@ async function serve(request,db){
  if(request.method==="GET" && url.pathname==="/")return reply({service:"Nightshift",version:1})
  if(request.method!=="POST" || url.pathname!=="/v1")return reply({error:"Unknown route"},404)
  if(Number(request.headers.get("Content-Length"))>8192)return reply({error:"Size"},413)
- const raw=await request.text()
- if(raw.length>8192)return reply({error:"Size"},413)
+ if(!request.body)return reply({error:"Missing body"},400)
+ const reader=request.body.getReader()
+ const buffer=new Uint8Array(8192)
+ let length=0
+ try{
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   if(value.byteLength>buffer.length-length){
+    await reader.cancel()
+    return reply({error:"Size"},413)
+   }
+   buffer.set(value,length)
+   length+=value.byteLength
+  }
+ }finally{reader.releaseLock()}
+ const raw=new TextDecoder().decode(buffer.subarray(0,length))
  let device,q
  const now=Math.floor(Date.now()/1000)
  try{
   const {payload,pub,sig}=JSON.parse(raw)
+  if(typeof payload!=="string"||typeof sig!=="string"||typeof pub!=="string")throw Error()
   q=JSON.parse(payload)
-  if(q.scope!=="nightshift-account-v1"||!Number.isInteger(q.ts)||Math.abs(q.ts-now)>300||!/^[a-f0-9]{32}$/.test(q.nonce))throw Error()
+  if(q.scope!=="nightshift-account-v1"||!Number.isInteger(q.ts)||Math.abs(q.ts-now)>300||typeof q.nonce!=="string"||!/^[a-f0-9]{32}$/.test(q.nonce))throw Error()
   const key=await crypto.subtle.importKey("spki",bytes(pub.replace(/-----[^-]+-----|\s/g,"")),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"])
   if(key.algorithm.modulusLength!==2048||!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,bytes(sig),utf.encode(payload)))throw Error()
   device=(await hash(pub)).slice(0,20)

@@ -421,8 +421,8 @@ func sender():
 func _ready():
 	game=get_parent()
 	multiplayer.connected_to_server.connect(connected)
-	multiplayer.connection_failed.connect(failed)
-	multiplayer.server_disconnected.connect(failed)
+	multiplayer.connection_failed.connect(schedule_failure)
+	multiplayer.server_disconnected.connect(schedule_failure)
 	multiplayer.peer_disconnected.connect(departed)
 	multiplayer.peer_connected.connect(arrived)
 
@@ -457,8 +457,14 @@ func shutdown(reason=""):
 	code=""
 	deadline=0.
 func failed(): shutdown("Connection lost. Check the network and host code.")
+# ENet still owns the peer during its disconnect signal. Close it after poll
+# returns, ignoring duplicate signals and callbacks from previous rooms.
+func schedule_failure():
+	if peer: finish_disconnect.call_deferred(peer)
+func finish_disconnect(disconnected_peer):
+	if peer==disconnected_peer: failed()
 func departed(id):
-	if id==opponent: failed()
+	if id==opponent: schedule_failure()
 func arrived(id):
 	if server and not opponent:
 		if not attempts.allow(1,4) or not Guard.local_ip(peer.get_peer(id).get_remote_address()):
@@ -466,6 +472,9 @@ func arrived(id):
 			return
 		deadline=6.
 func _process(dt):
+	if peer and peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
+		schedule_failure()
+		return
 	if server and (relay or peer) and not active and Time.get_ticks_msec()>expires_at:
 		shutdown("Invite expired. Create a fresh room.")
 		return
