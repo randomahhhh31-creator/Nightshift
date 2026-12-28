@@ -149,12 +149,17 @@ func run():
 					if absf(g.sim.player.v-host.sim.cars[g.sim.player.id].v)>4.: return fail("inputs")
 				for g in peers.slice(1):
 					if not host.sim.cars[1].dents or g.sim.cars[1].dents.size()!=host.sim.cars[1].dents.size() or not is_equal_approx(g.sim.cars[1].wear.x,host.sim.cars[1].wear.x): return fail("damage")
-					if g.worst>1.5: return fail("prediction error %.2f m"%g.worst)
+					# A guest moves its clock by whole ticks, 0.7 m each at this speed, when this computer stalls.
+					if g.worst>1.5+g.slips*1.5: return fail("prediction error %.2f m"%g.worst)
 			if "deadline" in args:
 				if not host.sim.cars[1].place: host.sim.cars[1].d=host.road.LENGTH-.01
 				elif host.link.finish_remaining()>1.: host.sim.clock=host.sim.cars[1].finish+89.75
 			else:
-				for car in host.sim.cars: car.d=host.road.LENGTH-.01
+				# The simple autopilot can leave a car parked against another. Roll everyone over the line.
+				for car in host.sim.cars:
+					car.d=host.road.LENGTH-.01
+					car.v=maxf(car.v,20.)
+					if car.motor: car.motor.yaw=0.
 		if peers.all(func(g): return g.mode=="finish"):
 			for g in peers:
 				if g.link.names[g.sim.player.id]!=g.link.username or g.sim.player.model!=g.choice: return fail("seat")
