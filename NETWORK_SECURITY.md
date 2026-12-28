@@ -1,8 +1,8 @@
 # Nightshift network security and performance review
 
-## Direct rooms (branch network/webrtc-p2p, 2026-12-28)
+## Direct rooms (Racing and Air 1.9.0)
 
-Not released. Real homes, phones and browsers are untested. Design and settings are in [p2p/README.md](p2p/README.md). Everything below this section describes 1.8.0, whose relay rooms and custom UDP duel remain only for old codes and for hosts who set `transport=legacy`.
+Two real homes, physical phones and browsers are untested. Design and settings are in [p2p/README.md](p2p/README.md). Everything below this section describes 1.8.0, whose relay rooms and custom UDP duel remain only for old codes and for hosts who set `transport=legacy`.
 
 ### What changed for security
 

@@ -1,13 +1,13 @@
 # Testing direct multiplayer with a friend
 
-You need two computers on different internet connections and the same test build on both. Do not test with both computers on one router. That skips the part that matters.
+You need two computers on different internet connections and version 1.9.0 on both. Do not test with both computers on one router. That skips the part that matters.
 
 ## Before you start
 
-1. Send your friend `Nightshift.exe` and `NightshiftAir.exe` from the test build, or its zip. Both players compare the SHA-256: `Get-FileHash .\Nightshift.exe`.
-2. Keep these files in their own folder. Run them directly, not through the launcher, which would offer the published version. Saves are shared with the installed game.
+1. Both players update Racing and Air to 1.9.0 in the launcher. The garage shows the version.
+2. The Racing file is `%LOCALAPPDATA%\Nightshift\Game\Nightshift.exe`. The Air file is in the `Air` folder beside `Game`.
 3. Windows may warn about an unknown publisher, because the games are not signed. If Windows Firewall asks, allow private and public networks for the test.
-4. In PowerShell, in that folder, each player runs `.\Nightshift.exe -- --net-check` and notes the last line. It contains no address.
+4. In PowerShell each player runs `& "$env:LOCALAPPDATA\Nightshift\Game\Nightshift.exe" -- --net-check` and notes the last line. It contains no address.
 
 ## Racing
 
