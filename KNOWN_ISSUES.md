@@ -1,5 +1,8 @@
 # Known issues
-- Relay play (Host 12) loses about 40% of host updates. The public broker drops messages above about 10 per second per client. Its servers are in Ireland and Oregon, giving 340–580 ms between Indian players. The cause is known and not yet fixed. The 6000 ms report is not reproduced. See [evidence and options](NETWORK_SECURITY.md). The public broker has no private relay authorization or guaranteed region. LAN is unencrypted. Direct rooms disclose peer IPs.
+- Direct online rooms are new and unreleased. Two real homes, mobile networks, Android and browsers are untested. Two routers that both use a new port per destination cannot connect until a [TURN server](deploy/README.md) exists. The HUD says DIRECT even if a configured TURN server carries the traffic. People in a room can see addresses, see [details](NETWORK_SECURITY.md).
+- Direct rooms and 1.8.0 cannot join each other. 1.8.0 shows a timeout for a new code. A new build can still join a 1.8.0 room. The 1.8.0 relay loses about 40% of host updates to the public broker's message cap. LAN is unencrypted.
+- The public signaling server has no service guarantee. Rooms cannot open while it is down.
+- room_ui_test.gd and touch_test.gd fail on an assertion here, and failed the same way before the direct room work.
 - Use matched game builds. Mixed versions, Android gameplay and Android update delivery still require field testing. No connected phone was available for candidate installation, interruption or recovery tests.
 - Old launchers track the last combined release. Upgrade the launcher once and stop using older launchers to avoid an older Windows game download. Windows self-updates require opening the new copy. Android recovery after a successful install needs a newer signed build.
 - No project-wide license has been selected. Keep the separate third-party notices with distributions. APK signing and private build configuration stay outside Git.

@@ -9,6 +9,7 @@ extends "res://network/session.gd"
 # to rewind the world or accept a guest's word for a position, a direction or a hit.
 const Codec=preload("res://network/p2p_codec.gd")
 const Config=preload("res://p2p/config.gd")
+const Bucket=preload("res://p2p/bucket.gd")
 const EVENT=20
 const STATE=21
 const INPUT=22
@@ -36,6 +37,7 @@ var motions={}
 var tracers={}
 var tracer_id=-1
 # Host
+var talk={} # Per guest limit on names and chat, which the host repeats to everyone.
 var underruns=0
 class Feed:
 	var inputs={}
@@ -146,6 +148,9 @@ func network(dt):
 		peak_error=0.
 func take_event(id,b):
 	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33]: return
+	if server:
+		if not talk.has(id): talk[id]=Bucket.new()
+		if not talk[id].allow(6,20): return
 	var v=b.slice(1).to_float32_array()
 	for x in v:
 		if not is_finite(x) or absf(x)>10000000.: return

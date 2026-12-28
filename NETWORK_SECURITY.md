@@ -1,5 +1,54 @@
 # Nightshift network security and performance review
 
+## Direct rooms (branch network/webrtc-p2p, 2026-12-28)
+
+Not released. Real homes, phones and browsers are untested. Design and settings are in [p2p/README.md](p2p/README.md). Everything below this section describes 1.8.0, whose relay rooms and custom UDP duel remain only for old codes and for hosts who set `transport=legacy`.
+
+### What changed for security
+
+- **Addresses.** Everyone in an online room can learn the host's public IP address, and the host learns every guest's. Guests do not connect to each other, and the game does not send them each other's addresses. Setup messages share keys made from the room code, though, so someone in the room with a modified client could read them. The game explains this once before the first online room. This replaces the relay-only grids and the per-duel confirmation, by owner decision. No address is published to the online list or written to reports. The STUN and signaling operators see the addresses that contact them, as before.
+- **Local addresses.** Connection candidates can include private LAN addresses, sent only inside the encrypted setup messages, so players on one network can connect.
+- **Signaling.** Setup messages use AES-CBC with HMAC-SHA256 and separate keys per direction, derived from the room code. They authenticate the DTLS certificate fingerprints, so the public server cannot insert itself. Anyone who has the code can imitate the host or a guest during setup, as in 1.8.0. Room codes hold 80 random bits.
+- **Gameplay.** DTLS encrypts all game traffic. The connection identifies the sender. Guests cannot speak for one another. Reconnecting needs a secret that only that guest and the host hold.
+- **Host authority.** Guests send steering, throttle, target and trigger input. The host runs one input per tick, so faster sending gives nothing, and it applies its own limits for ammunition, locks and cooldowns.
+- **Limits.** Per connection: 500 packets/s, 400 kB/s, 512 queued packets. Reliable messages that the host repeats to everyone: 12/s in Racing, 6/s in Air. New connection attempts: 4/s. Size, count, range and finite-number checks run on every packet. These limits do not stop someone who knows an address from flooding the internet connection behind it.
+- **Library.** Pinned upstream binaries, verified at download and again before loading. The Windows game unpacks the DLL to its profile folder. Another program running as the same user could already change the game itself.
+- **No silent fallback.** If no direct path exists, joining fails after about 20 seconds with an explanation. Gameplay never moves to MQTT.
+
+### Measurements
+
+All runs used the real games in separate processes, with both ends driving themselves for 20 s. *Simulated* means Linux network namespaces with NAT and netem on one computer. *Live* means the public broker from one connection in India, with both players on the same computer. No row involves a second home.
+
+Racing, one guest. "Other cars" compares the two computers' pictures of the same car at the same race time.
+
+| Path | RTT ms p50 | Update gap ms p50 / p95 | Age of host state ms p50 / p95 | Other cars differ m p50 / p95 / p99 |
+|---|---|---|---|---|
+| 1.8.0 relay, live | 567 | 67 / 466 | 351 / 701 | 0.045 / 0.48 / 0.76 |
+| 1.8.0 relay, simulated distance and broker cap | 350 | 67 / 400 | 245 / 546 | 0.058 / 0.47 / 0.81 |
+| Direct, simulated 50 ms | 66 | 17 / 17 | 50 / 50 | 0.014 / 0.08 / 0.12 |
+| Direct, simulated 60 ms, 8 ms jitter, 2% loss | 83 | 17 / 34 | 50 / 67 | 0.021 / 0.10 / 0.17 |
+| Direct, simulated 150 ms, 10 ms jitter, 3% loss | 166 | 17 / 34 | 95 / 112 | 0.045 / 0.22 / 0.41 |
+| Direct, simulated 50 ms, 1% loss, 4 guests | 66 | 33 / 50 | 58 / 75 | 0.019 / 0.17 / 0.63 |
+
+RTT includes waiting for the next frame at both ends, about 17 ms. The guest's own car needed a median correction of 0.00 m and at most 0.05 m on the direct paths with one guest and no TURN.
+
+Air, a cannon chase. "Target error" is how far the jet a guest aims at is from where the host has it when that input runs.
+
+| Path | Target error m p50 / p95 | Own jet error m p50 / p95 | Rounds hit |
+|---|---|---|---|
+| 1.8.0 duel, simulated 50 ms | 29.7 / 56.6 | 42.0 / 71.7 | 31 of 41 |
+| Direct, simulated 50 ms | 0.05 / 0.12 | 0.001 / 0.001 | 44 of 44 |
+| Direct, simulated 60 ms, 8 ms jitter, 2% loss | 0.07 / 0.14 | 0.001 / 0.015 | 43 of 43 |
+| Direct, simulated 150 ms, 10 ms jitter, 3% loss | 0.14 / 0.34 | 0.001 / 0.004 | 44 of 44 |
+
+A test pilot fires only when lined up, so the hit counts compare networking, not players. The 1.8.0 guest also lacked the small cannon assist the host had. Direct rooms give it to both.
+
+Setup, simulated: a guest joins in 0.9–1.4 s on clean paths and 2.3–2.8 s at 150 ms with 3% loss. Live signaling took 2.3 s. Two routers that use a new port per destination fail without TURN and connect with it. Blocked UDP fails with the same message. A 3 s outage continues on the same connection. After a 9 s outage play resumed about 4 s after the network returned.
+
+Traffic: Racing host to one guest 23 kB/s with two AI, about 14 kB/s per guest at 30 Hz with four guests. Each guest sends about 3 kB/s. Physics time stayed near 1–1.4 ms per frame in Air. Late in a long outage the pictures differ by tens to hundreds of metres until play resumes.
+
+## 1.8.0 review
+
 The room privacy changes reviewed here (Racing 5299f24 → cf8ad19, Air 1388231 → 88d3801) shipped in Racing and Air 1.8.0. The backend change is not deployed. No paid services are used. Play with trusted participants. Public matchmaking is not implemented. The global directory is a discovery surface.
 
 ## Root cause: relay latency and apparent loss (measured 2026-12-28)

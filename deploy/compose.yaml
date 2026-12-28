@@ -1,0 +1,52 @@
+# Optional servers for a future host. Players never need Docker, and the games work without
+# these. Nothing starts unless a profile is named:
+#   docker compose --profile signaling up -d
+#   docker compose --profile turn up -d
+# Copy example.env to .env first and set every value. Git ignores .env.
+name: nightshift
+services:
+  signaling:
+    profiles: [signaling]
+    image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    # TLS ends at your reverse proxy, which forwards wss://<domain>/mqtt to this port.
+    ports: ["127.0.0.1:9001:9001"]
+    volumes: ["./signaling/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    mem_limit: 128m
+  turn:
+    profiles: [turn]
+    image: coturn/coturn:4.7.0-r4-alpine
+    restart: unless-stopped
+    network_mode: host # A relay needs its real address and a wide UDP port range.
+    entrypoint: [turnserver] # The image's wrapper adds an empty argument.
+    mem_limit: 256m
+    command:
+      - -n
+      - --log-file=stdout
+      - --simple-log
+      - --realm=${TURN_REALM:?set TURN_REALM in .env}
+      - --external-ip=${TURN_PUBLIC_IP:?set TURN_PUBLIC_IP in .env}
+      - --lt-cred-mech
+      - --user=${TURN_USER:?set TURN_USER in .env}:${TURN_PASSWORD:?set TURN_PASSWORD in .env}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --min-port=49160
+      - --max-port=49200
+      # One player uses about 0.03 MB/s as a guest. This stops a leaked password becoming a free proxy.
+      - --max-bps=600000
+      - --total-quota=60
+      - --user-quota=40
+      # Never relay into private networks, including the server's own.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=224.0.0.0-255.255.255.255

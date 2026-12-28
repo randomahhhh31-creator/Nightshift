@@ -65,15 +65,17 @@ Open **Account** on your main device and press **Create Link Code**. On your sec
 
 Visibility is on by default. Your in-game name, best laps, availability and stable public identifier are shared on public channels. Select **Visible** to disconnect from the list. Going hidden does not erase previously published records. The account service stores friend relationships. Invite codes are encrypted for the recipient. Only accept invites from people you trust.
 
-## Online grids for 2–12 players
+## Online rooms for 2–12 players
 
-Choose your car and tap **Host 12**. Use **Invite Friends** or copy the private room code for **Join Code**. The host chooses the track, laps and optional AI for up to 14 total cars. Everyone should join before the host starts. The host simulates the race and broadcasts updates through the relay. Use a stable connection. The host leaving ends the session.
+Choose your car, tap **Duel** and then **Host Online**, or tap **Host 12**. Both open the same kind of room. Use **Invite Friends** or copy the private room code for **Join Code**. The host chooses the track, laps and optional AI for up to 14 total cars. Everyone should join before the host starts. The host leaving ends the session.
+
+Players connect directly to the host for the lowest delay, so people in a room can see each other's public IP address. The game says this once. Addresses never appear in the online list. Some networks block direct connections. If joining fails, try a phone hotspot on one side or swap who hosts. Run `Nightshift.exe -- --net-check` to test a network. See [testing with a friend](REMOTE_TEST.md).
 
 ![Twelve-driver lobby preview](docs/grid_lobby.jpg)
 
-## Two-player duels
+## Names, chat and results
 
-Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. For peer IP privacy, use **Host 12** even for two drivers. Directory invites now use this relay-only path. For trusted direct play, tap **Duel**, confirm public IP sharing and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
+All players need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. Choose a car before joining. Use **LAN** or U for local hosting without the internet.
 
 ![Multiplayer room](docs/room.jpg)
 
@@ -93,9 +95,9 @@ The host runs the authoritative simulation. The guest predicts nearby car moveme
 
 See the [network audit, diagram, port inventory, measurements and field protocol](NETWORK_SECURITY.md). Use matching builds. The Docker build opens no ports. It does not isolate the game when you run it on Windows.
 
-- **P2P** shares your public IP address with the other driver. Direct play binds an available UDP port on all IPv4 interfaces and, when supported, IPv6. IPv4 discovery uses outbound STUN on UDP 19302. Only share invites with trusted players.
+- **Online rooms** share your public IP address with the people in the room. Gameplay is encrypted UDP on ports chosen by the system. Finding a path uses outbound STUN on UDP 3478 and 19302. No port forwarding is needed. Only share codes with people you trust.
 - **LAN** hosts listen on UDP 31846 on one private IPv4 interface. LAN codes contain the address. LAN traffic is unencrypted. Changing network regenerates the code. New admissions close after ten minutes. Restrict inbound access to trusted local networks. Do not forward this port to the internet.
-- **Relay** uses outbound secure WebSockets on TCP 8084 for setup, chat and control. Host 12 carries grid gameplay over this connection without direct negotiation. Direct duels require UDP for driving. The public broker has no private relay authorization.
+- **Signaling** uses outbound secure WebSockets on TCP 8084 to a public MQTT server, for encrypted setup messages and the online list. No gameplay, chat or results pass through it.
 
 ### Local network tests
 
@@ -104,6 +106,8 @@ Use Godot 4.5 and Node 24 from the Racing root. These tests need no live broker.
 ```powershell
 godot --headless --script security_test.gd
 godot --headless --script grid_test.gd
+godot --headless --script p2p_room_test.gd
+godot --headless --script p2p_grid_test.gd
 godot --headless --max-fps 500 --script network_bench_test.gd
 node backend/test.mjs
 ```
@@ -112,13 +116,13 @@ Check the PASS output and both benchmark rows for 150 replies and 150 updates. F
 
 ### Diagnosing stutters
 
-The HUD shows the route, smoothed round trip in milliseconds and probe timeout percentage. TIMEOUT counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. On relay rooms a high value during races mostly reflects the public broker discarding messages above its rate cap. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest-*.csv` or `network-host-*.csv`. Reports are local only. They omit names, addresses, codes and chat.
+In an online room the HUD shows median delay, packet loss and state updates per second. Use **Room → Copy Network Report** for the last two minutes. The full log is the newest `p2p-guest-*.csv` or `p2p-host-*.csv` in `%APPDATA%/Godot/app_userdata/Nightshift` (or `Nightshift Air`). The last twelve are kept. Reports stay on your computer and omit names, addresses, codes and chat. LAN rooms show probe timeouts instead of loss and write `network-*.csv`.
 
 - High RTT or jitter with normal frame times suggests transport delays.
 - Long update gaps or coalesced packets indicate delayed or bursty delivery. Compare both reports for host stalls.
 - High frame time can indicate local rendering, loading or simulation stalls. Correction distance measures how far the predicted pack diverged from the host.
 
-Online rooms connect to the shared EMQX MQTT broker over secure WebSockets on port 8084. Messages are encrypted and authenticated using the private invite. Keep the code private. The shared service can be unavailable or slow. LAN and single-player modes run without it.
+Opening or joining a room needs the shared EMQX server, which can be unavailable. A race already running continues without it. LAN and single-player modes run without it.
 
 ## Build from source
 
@@ -134,15 +138,15 @@ This writes `build/Nightshift.exe`, `build/NightshiftAir.exe` and `build/Nightsh
 
 ### Native
 
-Open project.godot in Godot 4.5, import assets, then run with F5. Use the matching export templates. For desktop touch testing pass `-- --touch` and inject Godot screen-touch events or use a touch display.
+Run `./p2p/Fetch.ps1` once to download the pinned [WebRTC library](p2p/README.md) into both projects. Then open project.godot in Godot 4.5, import assets and run with F5. Without the library everything except online rooms works. Use the matching export templates. For desktop touch testing pass `-- --touch` and inject Godot screen-touch events or use a touch display.
 
 - **Windows** — export the Windows preset. It embeds the pack in one executable.
 - **Launcher** — run `./launcher/Build.ps1` in PowerShell on Windows. This compiles the WPF launcher and embeds the UI and cover.
-- **Android** — configure the JDK and Android SDK in the Godot editor. Export the Android preset, then run zipalign and apksigner on the unsigned file. Use your own private signing key for a fork. Increment the Android version code on every release.
+- **Android** — configure the JDK and Android SDK in the Godot editor. Run `./p2p/Fetch.ps1` first, or the APK will lack online rooms. Export the Android preset, one game at a time, then run `zipalign -P 16 -f 4` and apksigner on the unsigned file. Check that the APK contains `libwebrtc_native` for arm64-v8a and x86_64. Use your own private signing key for a fork. Increment the Android version code on every release.
 - **Android launcher** — run `./android-launcher/Build.ps1` with JAVA_HOME and ANDROID_HOME set, SDK 35 and build tools 35.0.0. Sign unsigned.apk with the same certificate as the game. Forks must also update the repository in android-launcher/src/Main.java.
 - **Releases** — see [independent updates](release/README.md). Forks must change both launcher repository constants and the manifest generator.
 
-The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. social.gd handles driver profiles, chat and room controls. duel.gd and room_relay.gd handle multiplayer.
+The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. social.gd handles driver profiles, chat and room controls. duel.gd handles rooms, p2p_grid.gd online races and p2p/ the direct connections.
 
 ### Tests
 

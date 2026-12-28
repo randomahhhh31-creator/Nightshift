@@ -112,6 +112,13 @@ func run():
 		await physics_frame
 		if peers.all(func(g): return g.link.active and g.link.names.size()==guests+1): break
 		if i==899: return fail("join")
+	# A guest may not make the host shout. Two hundred renames must not reach everyone.
+	var told=host.link.relay.stats(host.link.grid.ids[-1]).tx_packets
+	for i in 200: peers[1].link.relay.send(0,20,PackedByteArray([44])+PackedFloat32Array([65+i%20,66]).to_byte_array())
+	for i in 60: await physics_frame
+	if host.link.relay.stats(host.link.grid.ids[-1]).tx_packets-told>70: return fail("flood")
+	peers[1].link.rename_driver("Pilot1")
+	await create_timer(1.).timeout
 	peers[1].link.post("hello")
 	host.link.bots=bots
 	host.link.launch()

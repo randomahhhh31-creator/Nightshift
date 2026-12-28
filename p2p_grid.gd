@@ -5,6 +5,7 @@ extends "res://grid_room.gd"
 const Codec=preload("res://p2p_codec.gd")
 const Motion=preload("res://p2p_motion.gd")
 const Config=preload("res://p2p/config.gd")
+const Bucket=preload("res://p2p/bucket.gd")
 const EVENT=20
 const STATE=21
 const INPUT=22
@@ -22,6 +23,7 @@ var ahead=0 # Measured ticks between the guest and the newest host state it has.
 var damage_seen={}
 var updates=0
 var late_inputs=0
+var talk={} # Per guest limit on reliable messages, because the host repeats many of them to everyone.
 var known={} # Speed and side speed of each car in the previous snapshot.
 class Driver:
 	var inputs={}
@@ -116,6 +118,9 @@ func poll(dt):
 		elif game.mode=="count": send(32,[link.round_id])
 func take_event(id,b):
 	if b.size()<1 or (b.size()-1)%4 or b.size()>8193: return
+	if link.server:
+		if not talk.has(id): talk[id]=Bucket.new()
+		if not talk[id].allow(12,30): return
 	var v=b.slice(1).to_float32_array()
 	for x in v:
 		if not is_finite(x) or absf(x)>100000000.: return
