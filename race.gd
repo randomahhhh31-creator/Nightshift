@@ -72,6 +72,7 @@ const DARK=Color("111226")
 const SMOKE=Color("bcc0d1")
 const ICE=Color("6cf1e7")
 func _ready():
+	if preload("res://p2p/check.gd").wanted(): add_child(preload("res://p2p/check.gd").new())
 	Input.joy_connection_changed.connect(pad_changed)
 	touch.restore()
 	if touch.enabled:

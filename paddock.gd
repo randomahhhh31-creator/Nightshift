@@ -123,9 +123,9 @@ func tick():
 		if now-people[id].time>16500: people.erase(id)
 	if offer and (now>offer.until or not available()): offer={}
 	if target:
-		if (g.link.active and not g.link.grid) or not g.link.relay or now>expires or now>g.link.expires_at:
+		if (g.link.active and not g.link.grid) or (not g.link.relay and not is_instance_valid(g.link.warning)) or now>expires or now>g.link.expires_at:
 			target={}
-		elif g.link.ready_online and now>=sent:
+		elif g.link.relay and g.link.ready_online and now>=sent:
 			sent=now+4500
 			var recipient=CryptoKey.new()
 			if recipient.load_from_string(target.key,true)==OK:

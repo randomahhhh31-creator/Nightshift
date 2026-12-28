@@ -33,6 +33,7 @@ var detail=true
 var scale3d=.75
 var smoke="--smoke" in OS.get_cmdline_user_args()
 func _ready():
+	if preload("res://p2p/check.gd").wanted(): add_child(preload("res://p2p/check.gd").new())
 	add_child(terrain)
 	view.world_3d=get_world_3d()
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
