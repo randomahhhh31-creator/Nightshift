@@ -42,3 +42,4 @@ air/logs/*
 *.pfx
 *.pem
 export_credentials.cfg
+LOCAL.md
