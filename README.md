@@ -73,7 +73,7 @@ Choose your car and tap **Host 12**. Use **Invite Friends** or copy the private 
 
 ## Two-player duels
 
-Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. Tap **Duel** and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
+Both drivers need the same version. Select **Username** in the garage, lobby or in-race Room menu to save a name of up to 12 characters on your device. The name updates for both players immediately. Choose a car before joining. For peer IP privacy, use **Host 12** even for two drivers. Directory invites now use this relay-only path. For trusted direct play, tap **Duel**, confirm public IP sharing and share the code privately. The other driver taps **Join Code**, enters or pastes it and taps **Join**. Use **LAN** or U for local hosting.
 
 ![Multiplayer room](docs/room.jpg)
 
@@ -91,15 +91,28 @@ The host runs the authoritative simulation. The guest predicts nearby car moveme
 
 ### Multiplayer IP and port security
 
-The Docker build opens no ports. It does not isolate the game when you run it on Windows.
+See the [network audit, diagram, port inventory, measurements and field protocol](NETWORK_SECURITY.md). These local branch changes require matching builds. The Docker build opens no ports. It does not isolate the game when you run it on Windows.
 
 - **P2P** shares your public IP address with the other driver. Direct play binds an available UDP port on all IPv4 interfaces and, when supported, IPv6. IPv4 discovery uses outbound STUN on UDP 19302. Only share invites with trusted players.
-- **LAN** hosts listen on UDP 31846. Restrict inbound access to trusted local networks. Do not forward this port to the internet.
-- **Relay** uses outbound secure WebSockets on TCP 8084 for setup, chat and control. Direct and relayed updates run at up to 30 Hz and 20 Hz respectively.
+- **LAN** hosts listen on UDP 31846 on one private IPv4 interface. LAN codes contain the address. LAN traffic is unencrypted. Changing network regenerates the code. New admissions close after ten minutes. Restrict inbound access to trusted local networks. Do not forward this port to the internet.
+- **Relay** uses outbound secure WebSockets on TCP 8084 for setup, chat and control. Host 12 carries grid gameplay over this connection without direct negotiation. Direct duels require UDP for driving. The public broker has no private relay authorization.
+
+### Local network tests
+
+Use Godot 4.5 and Node 24 from the Racing root. These tests need no live broker. Use the editor executable for script assertions.
+
+```powershell
+godot --headless --script security_test.gd
+godot --headless --script grid_test.gd
+godot --headless --max-fps 500 --script network_bench_test.gd
+node backend/test.mjs
+```
+
+Check the PASS output and both benchmark rows for 150 replies and 150 updates. For two-process LAN, start `godot --headless --script duel_test.gd -- host` then `godot --headless --script duel_test.gd -- guest` in another terminal with the same disposable APPDATA directory. Headless LAN binds loopback. Do not commit the profile, test invites or raw logs.
 
 ### Diagnosing stutters
 
-The HUD shows the route, smoothed round trip in milliseconds and estimated loss. Loss counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest.csv` or `network-host.csv`. Reports are local only. They omit names, addresses, codes and chat.
+The HUD shows the route, smoothed round trip in milliseconds and probe timeout percentage. TIMEOUT counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest-*.csv` or `network-host-*.csv`. Reports are local only. They omit names, addresses, codes and chat.
 
 - High RTT or jitter with normal frame times suggests transport delays.
 - Long update gaps or coalesced packets indicate delayed or bursty delivery. Compare both reports for host stalls.
