@@ -43,3 +43,6 @@ air/logs/*
 *.pem
 export_credentials.cfg
 LOCAL.md
+# Installed by p2p/Fetch.ps1 from a pinned, verified release.
+/addons/webrtc_native/
+/air/addons/webrtc_native/
