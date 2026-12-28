@@ -8,6 +8,12 @@
       "size": 113353312,
       "digest": "sha256:71205b4242d3bc3045c317ac10af444e84670cd467f650535edda4496ab3ea97",
       "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.10.1/NightshiftAir.exe"
+    },
+    {
+      "name": "NightshiftAir.apk",
+      "size": 69490079,
+      "digest": "sha256:201fbca4171ae43f59d11a99bb8448ef93934cd9f25f10cac362d1bb9b90576c",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.10.1/NightshiftAir.apk"
     }
   ]
 }
