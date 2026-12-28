@@ -27,7 +27,7 @@ func tick(link,dt):
 	stalled=racing and gap>1000
 	if setup_ms<0 and bus.ids(): setup_ms=now-link.connect_ms
 	state_hz=(link.grid.updates if link.server else states)/sec if racing else 0.
-	var worst=journal.sample(bus,[snappedf(state_hz,.1),gap,snappedf(peak,.01),link.grid.lead,link.grid.late_inputs,roundi(frame),cpu,interruptions,setup_ms])
+	var worst=journal.sample(bus,[snappedf(state_hz,.1),gap,snappedf(peak,.01),link.grid.ahead,link.grid.late_inputs,roundi(frame),cpu,interruptions,setup_ms])
 	recent=journal.recent
 	if worst:
 		ping=worst.p50

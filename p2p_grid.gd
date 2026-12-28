@@ -18,6 +18,7 @@ var depths=[]
 var settle=0
 var margin=1
 var lead=0
+var ahead=0 # Measured ticks between the guest and the newest host state it has.
 var damage_seen={}
 var updates=0
 var late_inputs=0
@@ -247,6 +248,7 @@ func apply_snapshot(b):
 	if not Codec.sane(b,Codec.HEADER,own): return
 	for i in count:
 		if not Codec.sane(b,at+i*Codec.CAR,4) or not is_finite(b.decode_float(at+i*Codec.CAR+23)): return
+	ahead=roundi((sim.clock-clock)*TICKS)
 	link.motion.before_snapshot(sim)
 	var elapsed=clock-link.motion.last_stamp
 	for i in count:

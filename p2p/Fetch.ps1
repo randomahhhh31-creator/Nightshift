@@ -1,6 +1,7 @@
 # Installs the official Godot WebRTC extension into both games. Run once after cloning.
-# The Docker build runs the same script on an archive it has already downloaded.
-param([string]$Archive)
+# The Docker build runs the same script on an archive it has already downloaded. It needs only
+# the Windows library, as a file to pack, so nothing native from the archive runs there.
+param([string]$Archive, [switch]$WindowsOnly)
 $ErrorActionPreference = 'Stop'
 $version = '1.2.2-stable'
 $digest = '98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5'
@@ -19,6 +20,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     # Only the platforms these projects build, run or test on.
     $wanted = '^addons/webrtc_native/(LICENSE\.[^/]+|webrtc_native\.gdextension|lib/libwebrtc_native\.(windows|linux|android)\.template_(debug|release)\.(x86_64|arm64)\.(dll|so))$'
+    if ($WindowsOnly) { $wanted = '^addons/webrtc_native/(LICENSE\.[^/]+|lib/libwebrtc_native\.windows\.template_release\.x86_64\.dll)$' }
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Archive).Path)
     try {
         foreach ($entry in $zip.Entries) {

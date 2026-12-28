@@ -123,7 +123,7 @@ func run():
 		result.update_gap_ms=spread(link.gaps)
 		result.own_correction_m=spread(link.own)
 		result.pack_correction_m=spread(link.pack_errors)
-		result.lead=link.grid.get("lead")
+		result.lead=link.grid.get("ahead")
 		for i in 100:
 			if FileAccess.file_exists(opt.share+".truth"): break
 			await create_timer(.1).timeout
