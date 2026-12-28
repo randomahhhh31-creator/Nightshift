@@ -1,3 +1,16 @@
+# Release 1.9.0 evidence
+
+Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f.
+
+- **Tags.** v1.9.0 is the combined release and GitHub Latest, for launchers before 1.3 and the README links. Launcher 1.3.0 rejects the tag v1.9.0 in a feed, so racing-v1.9.0 and air-v1.9.0 hold the same files for the feeds.
+- **Windows builds.** Two sequential uncached Docker builds from fresh clones gave identical hashes for all three EXEs. The launcher matches the published 1.3.0. Packaged host and guest games connected over live signaling in Racing and Air. Saves from 1.8.0 were unchanged after starting 1.9.0.
+- **Windows update.** The offline fixture passed with the real 1.8.0 files installed and the real 1.9.0 files served: fresh install, upgrade, invalid URL, truncated, corrupted and cancelled downloads, rollback and isolation.
+- **Android builds.** Same package names, version code 190, arm64-v8a and x86_64, WebRTC library in both, 16 KB alignment, APK signature v2 and v3. The signing certificate matches 1.8.0.
+- **Android 15 emulator, x86_64, 16 KB pages.** Installing 1.9.0 over 1.8.0 kept every settings and key file unchanged. Both games started, and `--net-check` reported the library, signaling and UDP as OK. An Android guest played a Windows host in both games. When the emulator froze for about 300 ms, Racing corrected the guest's car by up to 9.6 m. Outside those moments corrections were mostly under 0.15 m.
+- **Old rooms.** 1.9.0 joined real 1.8.0 hosts in a Racing grid, a Racing duel and an Air duel.
+- **Regression.** All suites matched 1.8.0. room_ui_test.gd and touch_test.gd fail at the same lines in both versions. The backend test was not run (no Node 24).
+- **Not tested.** Two real homes, mobile networks, physical phones, arm64 at run time and browsers.
+
 # Release 1.8.0 evidence
 
 Published with owner approval on 2026-12-28 as v1.8.0 at 77fe39f. The public assets match the feed digests. The Windows launcher detected all three feeds. The notes below were written before publication.

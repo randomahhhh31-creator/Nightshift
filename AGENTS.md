@@ -5,11 +5,11 @@ Keep Racing and Air separate. Use existing GDScript conventions and Godot 4.5. T
 ## Shared handoff
 If `LOCAL.md` exists (Git-ignored), read it for tool paths on this machine before installing anything. Update this section when project state changes.
 
-State on 2026-12-28:
-- Racing 1.8.0, Air 1.8.0 and launcher 1.3.0 are published with owner approval. Remote main and tag v1.8.0 are 77fe39f. No further release is approved.
-- Editor tests in CONTRIBUTING passed at 77fe39f in a fresh clone. The backend test was not run (no Node 24). Docker was not rebuilt.
+State on 2026-12-28, after 1.9.0:
+- Racing 1.9.0, Air 1.9.0 and launcher 1.3.0 are published with owner approval as v1.9.0 (GitHub Latest), racing-v1.9.0 and air-v1.9.0. Evidence is in release/AUDIT. No further release is approved.
+- Editor tests, two clean Docker builds and Android emulator checks passed for 1.9.0. The backend test was not run (no Node 24).
 - Pending: physical Android install, update and rollback; physical controller; WAN tests from India. The backend request-size limit in backend/ is not deployed.
-- Networking, branch network/webrtc-p2p: the owner chose direct player-to-player rooms over the public relay, with addresses visible to people in a room and one notice. Online rooms in both games now use WebRTC through p2p/ (see p2p/README.md). MQTT carries setup messages only. 1.8.0 rooms remain behind transport=legacy and old codes. Measurements are in NETWORK_SECURITY, simulated and same-computer only. Next: the owner tests with a remote friend using REMOTE_TEST.md. Do not merge, release or deploy servers before that and explicit approval.
+- Networking: the owner chose direct player-to-player rooms over the public relay, with addresses visible to people in a room and one notice. Online rooms in both games now use WebRTC through p2p/ (see p2p/README.md). MQTT carries setup messages only. 1.8.0 rooms remain behind transport=legacy and old codes. Measurements are in NETWORK_SECURITY, simulated and same-computer only. Next: the owner tests with a remote friend using REMOTE_TEST.md. Do not deploy servers without explicit approval.
 - TURN and private signaling containers are in deploy/, not deployed. If joining fails, explain why. Never move gameplay to MQTT silently.
 - air/ is the only public copy of Air. It came from a private Air repository whose history must not be imported here. Its notes about publishing do not override the approval rule above.
 
