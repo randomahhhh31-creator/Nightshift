@@ -1,6 +1,8 @@
 # Release 1.9.0 evidence
 
-Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f.
+Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f. Published 2026-12-28 from 51ff7de. A fresh GitHub checkout of it built the same EXEs.
+
+After publishing, all 22 public files matched the tested files. Against the live feeds, Windows launcher 1.3.0 and the launcher from v1.7.2 both updated Racing and Air from 1.8.0 to 1.9.0 and rolled back. On the emulator, Android launcher 1.3.0 updated both games through the system installer with settings and keys unchanged. Launchers before 1.3 on Android were checked against source only.
 
 - **Tags.** v1.9.0 is the combined release and GitHub Latest, for launchers before 1.3 and the README links. Launcher 1.3.0 rejects the tag v1.9.0 in a feed, so racing-v1.9.0 and air-v1.9.0 hold the same files for the feeds.
 - **Windows builds.** Two sequential uncached Docker builds from fresh clones gave identical hashes for all three EXEs. The launcher matches the published 1.3.0. Packaged host and guest games connected over live signaling in Racing and Air. Saves from 1.8.0 were unchanged after starting 1.9.0.
