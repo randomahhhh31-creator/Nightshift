@@ -238,7 +238,7 @@ func refresh():
 			if g.pilots.friends.invite: rows.add_child(button("DUEL INVITE   /   VIEW PILOTS",func():page("Pilots")))
 		"Multiplayer":
 			flight_label=label(rows,"",19,"ffcc86")
-			copy("Direct duel","Host to choose AI fighters and SAMs before starting, or enter a friend's code. Only signaling uses the shared broker. Both players exchange IP addresses. If probing stalls, try another network. Use Pilots to invite a friend.")
+			copy("Online room","Host to choose AI fighters and SAMs before starting, or enter a friend's code. Up to 12 pilots connect directly to the host for the lowest delay, so players in a room can see each other's IP address. If a connection cannot be made, try another network. Use Pilots to invite a friend.")
 			room()
 		"Pilots": social()
 		"Chat":
@@ -416,7 +416,7 @@ func room():
 	input.custom_minimum_size.y=44
 	rows.add_child(input)
 	input.text_changed.connect(func(v): address=v)
-	group({"HOST 2":func(): g.net.open(g,true,true),"JOIN CODE":func(): g.net.open(g,false,true,address),"HOST LAN":func(): g.net.open(g,true,false),"JOIN LAN":func(): g.net.open(g,false,false,address)})
+	group({"HOST ONLINE":func(): g.net.open(g,true,true),"JOIN CODE":func(): g.net.open(g,false,true,address),"HOST LAN":func(): g.net.open(g,true,false),"JOIN LAN":func(): g.net.open(g,false,false,address)})
 	var msg=Label.new()
 	msg.text="Direct duels share IPs. LAN invites expire in 10 minutes. LAN is unencrypted."
 	rows.add_child(msg)

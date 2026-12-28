@@ -1,2 +1,2 @@
-# Air 1.8.0
-Ground impacts now allow a clean respawn. Tracking shows the mouse aim cursor. Controls supports keyboard and mouse slots, controller buttons, signed axes, throttle and conflict swaps. Includes room admission and packet checks. Use matching builds.
+# Air 1.9.0
+Online rooms now connect pilots directly to the host over encrypted UDP and hold up to 12 pilots. Other jets are shown where the host will have them when your shot is checked. Up to 60 updates a second in small rooms and 30 in larger ones. Rooms recover from short network dropouts. People in a room can see each other's public IP address, and the game says so once. Some networks block direct play, and there is no relay fallback yet. Everyone in a new room needs 1.9.0. LAN play and saves are unchanged.

@@ -110,7 +110,7 @@ func send_invite(id):
 	if n.started and Time.get_ticks_msec()>n.expires:
 		notice="Invite expired. Reopen the room."
 		return
-	if n.started and (not n.server or not n.online or n.joined):
+	if n.started and (not n.server or not n.online or (n.joined and not n.room)):
 		notice="Leave your current match first"
 		return
 	var sent=false
@@ -119,6 +119,9 @@ func send_invite(id):
 		var key=CryptoKey.new()
 		if key.load_from_string(people[device].key,true)!=OK: continue
 		if not n.started: n.open(p.g,true,true)
+		if n.code=="":
+			notice="Read the note about online play, then invite again"
+			return
 		var encrypted=p.identity.crypto.encrypt(key,n.code.to_utf8_buffer())
 		feed.publish(p.identity.seal({"kind":"invite","to":device,"invite":Marshalls.raw_to_base64(encrypted),"ts":Time.get_unix_time_from_system()}))
 		sent=true

@@ -46,6 +46,8 @@ class Game extends Node:
 var peers=[]
 func _initialize(): call_deferred("run")
 func run():
+	# This covers the relay grid. p2p_grid_test.gd covers direct rooms.
+	preload("res://p2p/config.gd").all().transport="legacy"
 	for i in 12:
 		var g=Game.new()
 		root.add_child(g)

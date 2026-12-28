@@ -29,24 +29,25 @@ This uses the main friends list and keeps faster laps from either device.
 Keep at least one linked installation to retain account access.
 
 GRID RACING
-Choose Host 12. Invite friends or copy the room code for Join Code.
+Choose Host 12, or Duel then Host Online. Both open the same room for 2-12.
+Invite friends or copy the room code for Join Code.
 Wait for everyone to join, then start. The host must stay connected.
 Offline lap records remain public even when you hide your live presence.
 
 ONLINE
 Open Global Leaderboard, select a circuit and invite an available player.
 Accept from the garage to skip typing a code. Visible players share names
-and best laps publicly. Tap Visible to hide. Direct P2P shares your
-public IP with the other player. Only accept invites you trust.
+and best laps publicly. Tap Visible to hide. Players in an online
+room can see each other's public IP address. Only accept invites you trust.
 
-The HUD shows route, round trip time and estimated probe loss.
+The HUD shows delay, packet loss and updates per second.
 Use Room > Copy Network Report during a race to copy recent local samples.
 
 HEAD TO HEAD
 Choose your car in the garage. Tap Username to change your display name.
 You can also rename yourself in the lobby or through Room during a race.
 
-1. Host taps Duel (PC shortcut U then H). Wait until a code appears.
+1. Host taps Duel, then Host Online (PC shortcut U then H). Wait until a code appears.
 2. Tap Copy Room Code or press C to copy the invite and send it privately to the other driver.
 3. Guest taps Join Code, enters or pastes the code and taps Join.
 4. Host chooses a circuit, laps and 0–12 AI drivers, then taps Start Race.
@@ -57,10 +58,11 @@ You can also rename yourself in the lobby or through Room during a race.
 During a race use Room or Esc to bring up room options. The host can end
 a race early and return both players to the lobby. Leave closes the room.
 
-Online play needs internet access to the shared public EMQX broker via
-secure WebSockets on port 8084. The game encrypts racing messages with
-keys derived from the private code. Create a fresh room after a disconnect.
-Anyone with the code can join. The broker may be unavailable or slow.
+Players connect directly to the host. A shared public server on port 8084 is
+used only to find each other, and may be unavailable. Everything is encrypted.
+Anyone with the code can join. Short dropouts reconnect by themselves.
+Some networks block direct play. Try a phone hotspot or swap who hosts.
+Run Nightshift.exe -- --net-check to test your network.
 No Tailscale or port forwarding is needed.
 
 On the same local network, the host can press U then L instead.

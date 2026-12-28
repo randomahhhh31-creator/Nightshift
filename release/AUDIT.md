@@ -1,11 +1,26 @@
-# Local candidate evidence
+# Release 1.9.0 evidence
 
-Branch integration/independent-releases descends from public bd73e33. The contributor command was repeated on a fresh clone from GitHub with the unpublished branch fetched locally. Cached outputs matched all three Windows candidate hashes. Game and launcher build source c2b28e1 includes Racing ed11b55 and a curated Air source snapshot from 1b7841d. The separate Air history stays intact locally. No repository history was rewritten. Nothing published. Preserve the previous combined 1.7.2 release.
+Racing and Air 1.9.0, launcher 1.3.0 unchanged. The owner approved merging PR 1, pushing main, tagging and publishing. Game source is 14d474f.
+
+- **Tags.** v1.9.0 is the combined release and GitHub Latest, for launchers before 1.3 and the README links. Launcher 1.3.0 rejects the tag v1.9.0 in a feed, so racing-v1.9.0 and air-v1.9.0 hold the same files for the feeds.
+- **Windows builds.** Two sequential uncached Docker builds from fresh clones gave identical hashes for all three EXEs. The launcher matches the published 1.3.0. Packaged host and guest games connected over live signaling in Racing and Air. Saves from 1.8.0 were unchanged after starting 1.9.0.
+- **Windows update.** The offline fixture passed with the real 1.8.0 files installed and the real 1.9.0 files served: fresh install, upgrade, invalid URL, truncated, corrupted and cancelled downloads, rollback and isolation.
+- **Android builds.** Same package names, version code 190, arm64-v8a and x86_64, WebRTC library in both, 16 KB alignment, APK signature v2 and v3. The signing certificate matches 1.8.0.
+- **Android 15 emulator, x86_64, 16 KB pages.** Installing 1.9.0 over 1.8.0 kept every settings and key file unchanged. Both games started, and `--net-check` reported the library, signaling and UDP as OK. An Android guest played a Windows host in both games. When the emulator froze for about 300 ms, Racing corrected the guest's car by up to 9.6 m. Outside those moments corrections were mostly under 0.15 m.
+- **Old rooms.** 1.9.0 joined real 1.8.0 hosts in a Racing grid, a Racing duel and an Air duel.
+- **Regression.** All suites matched 1.8.0. room_ui_test.gd and touch_test.gd fail at the same lines in both versions. The backend test was not run (no Node 24).
+- **Not tested.** Two real homes, mobile networks, physical phones, arm64 at run time and browsers.
+
+# Release 1.8.0 evidence
+
+Published with owner approval on 2026-12-28 as v1.8.0 at 77fe39f. The public assets match the feed digests. The Windows launcher detected all three feeds. The notes below were written before publication.
+
+Branch integration/independent-releases descends from public bd73e33. The contributor command was repeated on a fresh clone from GitHub with the unpublished branch fetched locally. Cached outputs matched all three Windows candidate hashes. Game and launcher build source c2b28e1 includes Racing ed11b55 and a curated Air source snapshot from 1b7841d. The separate Air history stays intact locally. No repository history was rewritten. Preserve the previous combined 1.7.2 release.
 
 - Clean local clone, uncached Docker BuildKit export with Godot 4.5 passed for three Windows binaries. Nested-project skip warnings during Racing import are expected. Air is imported separately. Windows GPU smoke passed garage, both direct consent gates, grid, race, motor audio, return and Air tracking with visible AIM cursor. WPF launched, both game cards, launcher update and offline mode appeared.
 - Godot editor tests passed for controls, views, two ground impacts, both room security suites including LAN ticket rejection and a 12-seat in-memory grid deadline. Packaged Air recovered at 100 HP after both impacts and passed a local host/guest room test (guest joined on frame 4). Packaged Racing host and guest recorded 90.000000 and 89.999997 simulation seconds with DNF and successful rematch. Matching candidates only. No remote performance claim.
-- Windows offline fixture passed fresh installs, legacy file replacement, per-game isolation, invalid URLs, truncated or corrupted files, cancellation, retry, rollback and side-by-side launcher recovery using staged EXEs and previous release files. WPF self-update handoff was simulated. No public candidate feed exists yet.
-- Android export, alignment, APK signature validation and comparison to the three previous signing certificates passed. Game versions 1.8.0 (180), launcher 1.3.0 (130). No installed emulator or attached device. Live package replacement, rollback, phone input, Android crossplay and public GitHub delivery remain pending. Prior launcher compatibility checked against source.
+- Windows offline fixture passed fresh installs, legacy file replacement, per-game isolation, invalid URLs, truncated or corrupted files, cancellation, retry, rollback and side-by-side launcher recovery using staged EXEs and previous release files. WPF self-update handoff was simulated.
+- Android export, alignment, APK signature validation and comparison to the three previous signing certificates passed. Game versions 1.8.0 (180), launcher 1.3.0 (130). No installed emulator or attached device. Live package replacement, rollback, phone input, Android crossplay and Android delivery from the public feed remain pending. Prior launcher compatibility checked against source.
 - Reviewed tracked file types, configuration, asset credits, history and screenshot previews. Gitleaks 8.30.1 redacted history scans found no matches across 29 Nightshift commits and 49 Air commits at bd939e0. The clean checkout also scanned without matches. No signing material belongs in Git. The app contains public service URLs. The sample grid image contains a synthetic invite. Scans cannot exclude every possible secret or establish ownership.
 - See ../THIRD_PARTY_NOTICES.md, ../music/CREDITS.txt, ../air/ASSET_MANIFEST.md and ../air/THIRD_PARTY_NOTICES.md. Third-party redistribution requires attribution and applicable share-alike terms. Retain the stricter airport archive terms. Project-origin material relies on owner provenance. Project-wide licensing remains an owner decision.
 

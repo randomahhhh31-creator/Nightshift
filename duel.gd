@@ -2,6 +2,7 @@ extends Node
 # Online rooms use outbound WebSockets. Direct ENet remains available for LAN.
 const PORT=31846
 const Guard=preload("res://net_guard.gd")
+const Config=preload("res://p2p/config.gd")
 var attempts=Guard.new()
 var rpc_limit=Guard.new()
 var expires_at=0
@@ -142,8 +143,9 @@ func probe(op,id):
 @rpc("any_peer","call_remote","unreliable",3)
 func measure(op:int,id:int):
 	if rpc_limit.allow(120,64) and active and sender()==opponent and op in [20,21]: handle(op,[id])
+func is_direct(): return relay and "seats" in relay
 func enter_room():
-	stats=preload("res://net_stats.gd").new()
+	stats=preload("res://p2p_stats.gd").new() if is_direct() else preload("res://net_stats.gd").new()
 	if peer or relay: stats.start(server)
 	if relay and not grid: relay.direct.start(test_loopback)
 	old_laps=game.laps
@@ -196,7 +198,44 @@ func return_room():
 	game.social.options=false
 	game.touch.clear()
 func create_bus(): return preload("res://room_relay.gd").new()
+func create_room(): return preload("res://p2p/room.gd").new()
+# Codes name their transport: FD12 direct grid, FA12 relay grid, anything else the 1.8.0 duel.
+func open_direct(as_host):
+	if not Config.notice_seen() and DisplayServer.get_name()!="headless":
+		direct_notice(as_host)
+		return
+	connect_ms=Time.get_ticks_msec()
+	expires_at=connect_ms+600000
+	server=as_host
+	entry=false
+	if server: code="FD12"+Crypto.new().generate_random_bytes(10).hex_encode().to_upper()
+	ready_online=false
+	deadline=0.
+	relay=create_room()
+	relay.open("racing",code,server)
+	grid=preload("res://p2p_grid.gd").new()
+	grid.open(self)
+	message=relay.message
+func direct_notice(as_host):
+	if is_instance_valid(warning): return
+	warning=ConfirmationDialog.new()
+	warning.title="Playing online"
+	warning.dialog_text=Config.NOTICE
+	warning.dialog_autowrap=true
+	warning.min_size=Vector2i(620,300)
+	warning.ok_button_text="OK, got it"
+	add_child(warning)
+	var original=code
+	warning.canceled.connect(warning.queue_free)
+	warning.confirmed.connect(func():
+		warning.queue_free()
+		Config.mark_notice()
+		if not peer and not relay and original==code: open_direct(as_host))
+	warning.popup_centered()
 func connect_room(as_host,large=false,consent=false):
+	if (as_host and not Config.legacy() and not test_loopback) or (not as_host and code.begins_with("FD12")):
+		open_direct(as_host)
+		return
 	var protected_room=large if as_host else code.begins_with("FA12")
 	if not protected_room and not consent and not test_loopback:
 		confirm_direct(as_host)
@@ -436,6 +475,7 @@ func shutdown(reason=""):
 	if relay:
 		relay.close()
 		relay=null
+	motion=preload("res://guest_motion.gd").new()
 	if peer:
 		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
 		peer.close()
@@ -685,6 +725,18 @@ func tick(dt,keys):
 func visual_yaw(c):
 	if not active or server or game.mode!="race": return 0.
 	return motion.yaw_errors[c.id]
+func apply_damage(c,v):
+	c.dents=[]
+	c.strikes=[]
+	for i in range(10,v.size(),7):
+		c.dents.append(Vector3(v[i],v[i+1],v[i+2]))
+		c.strikes.append(Vector4(v[i+3],v[i+4],v[i+5],v[i+6]))
+	c.wear=Vector4(v[2],v[3],v[4],v[5])
+	c.wheel_damage=Vector4(v[6],v[7],v[8],v[9])
+	c.engine_scale=1.-c.wear.x*.21-c.wear.w*.035
+	c.suspension=Vector2(1.-c.wear.y*.105,1.-c.wear.z*.078)
+	c.damage_version=int(v[1])
+	c.crash=minf(20.,c.dents[-1].z*36.) if c.dents else 0.
 func damage(id:int,dents:Array,strikes:Array,wear:Vector4,wheels:Vector4,hit:float):
 	if not active or id<0 or id>1 or dents.size()>12 or strikes.size()!=dents.size(): return
 	var c=game.sim.cars[id]

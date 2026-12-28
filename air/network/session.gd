@@ -44,6 +44,7 @@ func begin_match():
 	if g.panel.visible: g.toggle()
 var lan
 var relay
+var room # Direct room. Used by p2p_session.gd only.
 var code=""
 var status="OFFLINE"
 var slots={}
@@ -123,6 +124,8 @@ func open(game,host,net,address=""):
 			return
 		lan.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
 		lan.peer_disconnected.connect(disconnected)
+	enter(host)
+func enter(host):
 	started=true
 	status="HOSTING" if host else "CONNECTING"
 	g.safe=false
@@ -266,12 +269,15 @@ func receive(id,op,v):
 		d.target=int(v[9])
 		d.fire=d.fire or v[10]>.5
 		for i in 2:
-			if v[11+i]>.5 and d.decoys[i]>0 and d.signal[i]<1.4:
-				d.decoys[i]-=1
-				d.signal[i]=2.
-				j.set_meta("decoy"+str(i),g.scenario+2.)
+			if v[11+i]>.5: drop_decoy(d,i)
 	elif op==7 and v.size()>18 and v[0]>incoming:
 		apply_snapshot(v)
+func guest_aim(j,_target,_kind): return -j.basis.z
+func drop_decoy(d,i):
+	if d.decoys[i]<=0 or d.signal[i]>=1.4: return
+	d.decoys[i]-=1
+	d.signal[i]=2.
+	d.jet.set_meta("decoy"+str(i),g.scenario+2.)
 func tick_guest(d,dt):
 	var j=d.jet
 	var a=g.arena
@@ -286,7 +292,7 @@ func tick_guest(d,dt):
 	var all=g.actors+a.sites
 	var target=all[d.target] if d.target>=0 and d.target<all.size() else null
 	var k=d.weapon
-	var dir=-j.basis.z
+	var dir=guest_aim(j,target,k)
 	var good=target is RigidBody3D and target!=j and target.visible and j.position.distance_to(target.position)<a.REACH[k] and dir.dot(j.position.direction_to(target.position))>.87
 	if k==1: good=good and g.weather.bank(j.position,g.scenario)<.7
 	d.lock=minf(d.lock+dt,a.LOCK[k]) if good else 0.
@@ -321,6 +327,16 @@ func snapshot(id):
 		v.append_array(PackedFloat32Array([p.x,p.y,p.z,s.kind]))
 	if relay: v.append_array(PackedFloat32Array([d.weapon,d.target]))
 	send_to(id,7,v)
+# How far to carry a snapshot forward before it is drawn.
+func snapshot_age(v):
+	var echo=int(v[14])
+	if sent_ms.has(echo):
+		var sample=clampf((Time.get_ticks_msec()-sent_ms[echo])*.001,0.,1.5)
+		rtt=lerpf(rtt,sample,.15) if rtt>0 else sample
+		sent_ms.erase(echo)
+	var lag=clampf((frames-echo)/120.,0.,.35) if online else 0.
+	host_clock_offset=minf(host_clock_offset+.0005,elapsed-v[1])
+	return clampf(elapsed-v[1]-host_clock_offset+minf(lag,rtt*.5),0.,.42)
 func apply_snapshot(v):
 	var count=int(v[4])
 	var seat=int(v[3])
@@ -333,14 +349,7 @@ func apply_snapshot(v):
 		a.bot()
 		replica(g.actors.back())
 	var initial=not joined
-	var echo=int(v[14])
-	if sent_ms.has(echo):
-		var sample=clampf((Time.get_ticks_msec()-sent_ms[echo])*.001,0.,1.5)
-		rtt=lerpf(rtt,sample,.15) if rtt>0 else sample
-		sent_ms.erase(echo)
-	var lag=clampf((frames-echo)/120.,0.,.35) if online else 0.
-	host_clock_offset=minf(host_clock_offset+.0005,elapsed-v[1])
-	var age=clampf(elapsed-v[1]-host_clock_offset+minf(lag,rtt*.5),0.,.42)
+	var age=snapshot_age(v)
 	if initial:
 		var other=g.actors[seat]
 		g.actors[0]=other
@@ -389,24 +398,14 @@ func apply_snapshot(v):
 				a.cooldown[j]=v[offset+15]
 			elif initial or was_waiting or not j.visible or p.distance_to(j.position)>300.:
 				# Initial sync, respawn or recovery after a large outage only.
-				j.position=p
-				j.quaternion=q
-				j.linear_velocity=u
-				j.angular_velocity=Vector3.ZERO
-				j.clear_impact()
-				a.cooldown.erase(j)
-				j.freeze=false
-				j.reset_physics_interpolation()
-				g.pilot.spawn_reset(j)
+				place(j,p,q,u)
 			else:
-				j.sync_error=p-j.position
-				j.sync_velocity=u
-				j.sync_time=.1
+				correct(j,p,u)
 		else:
 			j.throttle=v[offset+14]
 			j.set_meta("ai",v[offset+16]>.5)
 			if not j.visible: j.transform=Transform3D(Basis(q),p)
-			state[j]=[p,q,u]
+			observe(j,p,q,u,age)
 		j.visible=alive
 		if waiting: j.freeze=true
 		offset+=STRIDE
@@ -416,6 +415,21 @@ func apply_snapshot(v):
 		if i<shots:
 			visuals[i].position=Vector3(v[offset],v[offset+1],v[offset+2])
 			offset+=4
+func place(j,p,q,u):
+	j.position=p
+	j.quaternion=q
+	j.linear_velocity=u
+	j.angular_velocity=Vector3.ZERO
+	j.clear_impact()
+	g.arena.cooldown.erase(j)
+	j.freeze=false
+	j.reset_physics_interpolation()
+	g.pilot.spawn_reset(j)
+func correct(j,p,u):
+	j.sync_error=p-j.position
+	j.sync_velocity=u
+	j.sync_time=.1
+func observe(j,p,q,u,_age): state[j]=[p,q,u]
 func request(what):
 	var a=g.arena
 	match what:

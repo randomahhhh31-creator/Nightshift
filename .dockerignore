@@ -9,6 +9,8 @@
 !*.gdshaderinc
 *_test.gd
 ws_check.gd
+!p2p/*.gd
+!p2p/Fetch.ps1
 !effects/
 effects/*
 !effects/*.wav
@@ -61,4 +63,5 @@ air/vendor/*
 !air/ui/*.gd
 !air/network/*.gd
 !air/world/*.gd
+!air/p2p/*.gd
 !air/world/*.gdshader

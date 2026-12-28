@@ -1,2 +1,2 @@
-# Racing 1.8.0
-Live standings after finishing, host-controlled 90-second finish window and DNF handling. Explicit direct connection consent, relay-only grid invites, tighter room validation, packet limits and disconnect fixes. Use matching builds.
+# Racing 1.9.0
+Online rooms now connect players directly to the host over encrypted UDP. Steering is matched to the host tick by tick, with up to 60 updates a second in small rooms and 30 in larger ones. Rooms recover from short network dropouts. People in a room can see each other's public IP address, and the game says so once. Some networks block direct play, and there is no relay fallback yet. Everyone in a new room needs 1.9.0. LAN play and saves are unchanged.
