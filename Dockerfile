@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1.10
 FROM mcr.microsoft.com/dotnet/sdk:8.0.419-bookworm-slim-amd64@sha256:3e7b0cefe1b00a350ffb0e06b4e1271a4e791df6b8ac4239be05f1ae2736fcff AS builder
+# Godot loads Fontconfig even when importing assets headlessly.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libfontconfig1=2.14.1-4 \
+    && rm -rf /var/lib/apt/lists/*
 USER app
 ENV HOME=/home/app DOTNET_ROOT=/usr/share/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1
 WORKDIR /home/app

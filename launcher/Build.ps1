@@ -10,7 +10,7 @@ $common = "System.Xaml", "System.Net.Http", "System.Web.Extensions"
 if ($ReferenceAssemblies) {
     # Cross-compile the same .NET Framework launcher using the SDK's Roslyn.
     $compiler = "dotnet"
-    $options = @("$env:DOTNET_ROOT/sdk/$env:DOTNET_SDK_VERSION/Roslyn/bincore/csc.dll", "/noconfig", "/nostdlib+")
+    $options = @("$env:DOTNET_ROOT/sdk/$env:DOTNET_SDK_VERSION/Roslyn/bincore/csc.dll", "/noconfig", "/nostdlib+", "/deterministic+")
     $options += $wpf + $common + @("mscorlib", "System", "System.Core", "System.Xml") | ForEach-Object { "/reference:$ReferenceAssemblies/$_.dll" }
 } else {
     $compiler = "$framework\csc.exe"

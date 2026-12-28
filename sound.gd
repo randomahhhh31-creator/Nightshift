@@ -1,4 +1,6 @@
 extends Node
+# Skip playback on the headless dummy driver to avoid leaked streams at exit.
+var playback_enabled=DisplayServer.get_name()!="headless" or not Engine.get_write_movie_path().is_empty()
 var motor=AudioStreamPlayer.new()
 var tires=AudioStreamPlayer.new()
 var ping=AudioStreamPlayer.new()
@@ -27,7 +29,7 @@ func make(p,data,rate,loops,db):
 	p.stream=clip
 	p.volume_db=db
 	add_child(p)
-	if loops: p.play()
+	if loops and playback_enabled: p.play()
 const ENGINES=["six","rotor","v8","v12"]
 var intake=AudioStreamPlayer.new()
 var scrape=AudioStreamPlayer.new()
@@ -55,8 +57,9 @@ func _ready():
 	scrape.stream=effect("scrub")
 	impact.stream=effect("hit",false)
 	impact.max_polyphony=3
-	tires.play()
-	scrape.play()
+	if playback_enabled:
+		tires.play()
+		scrape.play()
 	var limiter=AudioEffectLimiter.new()
 	limiter.ceiling_db=-.6
 	limiter.threshold_db=-.6
@@ -134,7 +137,7 @@ func nearby(car,live,dist):
 		speaker.volume_db=-80.
 		speaker.position=Vector3(0,.4,1.6)
 		car.node.add_child(speaker)
-		speaker.play(randf()*speaker.stream.get_length())
+		if playback_enabled: speaker.play(randf()*speaker.stream.get_length())
 		car.node.engine=speaker
 	var voice=car.node.engine
 	if not live or mute or car.place or dist>=38.:
@@ -152,7 +155,7 @@ func crash(strength):
 	var weight=smoothstep(1.,21.,strength)
 	impact.volume_db=lerpf(-18.,-.9,sqrt(weight))
 	impact.pitch_scale=lerpf(1.38,.79,weight)*randf_range(.965,1.035)
-	impact.play()
+	if playback_enabled: impact.play()
 func station(space,force=false):
 	if space==orbit and not force: return
 	orbit=space
@@ -174,7 +177,7 @@ func play_index(id):
 	index=id
 	music.stream=tracks[index]
 	music.volume_db=-80. if mute or not radio else -12.+GAIN[index]
-	music.play(cues[index].x if index in cues else 0.)
+	if playback_enabled: music.play(cues[index].x if index in cues else 0.)
 	banner=3.6
 
 func _process(dt):
@@ -185,7 +188,7 @@ func _process(dt):
 func beep(go):
 	if mute: return
 	ping.pitch_scale=1.65 if go else 1.
-	ping.play()
+	if playback_enabled: ping.play()
 func mix_car(car,gear,active,gas,rpm=1100.):
 	music.volume_db=(-10.5 if active else -12.)+GAIN[index] if radio and not mute else -80.
 	var live=active and not mute
@@ -196,8 +199,9 @@ func mix_car(car,gear,active,gas,rpm=1100.):
 		model=car.model
 		motor.stream=exhausts[model]
 		intake.stream=intakes[model]
-		motor.play()
-		intake.play()
+		if playback_enabled:
+			motor.play()
+			intake.play()
 	if not live:
 		for voice in [motor,intake,tires,scrape,impact]: voice.volume_db=-80.
 		slip=0.
