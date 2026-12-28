@@ -21,6 +21,7 @@ var lead=0
 var damage_seen={}
 var updates=0
 var late_inputs=0
+var known={} # Speed and side speed of each car in the previous snapshot.
 class Driver:
 	var inputs={}
 	var held=Vector3.ZERO
@@ -54,6 +55,7 @@ func start():
 	recent.clear()
 	depths.clear()
 	damage_seen.clear()
+	known.clear()
 	action=0
 	settle=0
 	margin=1
@@ -246,8 +248,14 @@ func apply_snapshot(b):
 	for i in count:
 		if not Codec.sane(b,at+i*Codec.CAR,4) or not is_finite(b.decode_float(at+i*Codec.CAR+23)): return
 	link.motion.before_snapshot(sim)
+	var elapsed=clock-link.motion.last_stamp
 	for i in count:
-		if i!=slot: Codec.unpack_car(b,at+i*Codec.CAR,sim.cars[i])
+		if i==slot: continue
+		var c=sim.cars[i]
+		Codec.unpack_car(b,at+i*Codec.CAR,c)
+		var past=known.get(i,Vector2(c.v,c.lateral))
+		link.motion.observe(c,past.x,past.y,elapsed)
+		known[i]=Vector2(c.v,c.lateral)
 	Codec.unpack_own(b.slice(Codec.HEADER,at),sim.player)
 	if sim.player.motor.gear not in [-1,1,2,3,4,5,6]: sim.player.motor.gear=1
 	link.stats.mark()

@@ -58,6 +58,7 @@ run(){
   local code; code=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n' | tr a-f A-F)
   local opts="--net-broker=ws://$WAN.10:1883/mqtt --net-stun=stun:$WAN.10:3478,stun:$WAN.11:3478"
   [ $turn = 1 ] && opts="$opts --net-turn=turn:$WAN.10:3478 --net-turn_user=lab --net-turn_password=lab"
+  rm -f /tmp/nightshift_race*
   local common="code=$code path=$path hz=$hz bytes=$bytes secs=$secs guests=$guests wait=$wait ${extra//+/ }"
   ns nata iptables -Z; ns natb iptables -Z
   # shellcheck disable=SC2086
