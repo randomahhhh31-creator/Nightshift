@@ -8,6 +8,7 @@ const DEFAULTS={
 	"aim_left":[0,0,"a2-"],"aim_right":[0,0,"a2+"],"aim_up":[0,0,"a3-"],"aim_down":[0,0,"a3+"],
 	"fire":[KEY_SPACE,-1,"b0"],"target":[KEY_T,-2,"b3"],"weapon":[KEY_X,0,"b2"],
 	"flare":[KEY_F,0,"b9"],"chaff":[KEY_C,0,"b10"],
+	"gear":[KEY_G,0,""],"brake":[KEY_B,0,""],
 	"look":[KEY_ALT,0,"b8"],"track":[KEY_L,-3,""],"zoom":[KEY_Z,0,"b6"],
 	"view":[KEY_V,0,"b4"],"closer":[-4,0,"b11"],"farther":[-5,0,"b12"],
 	"mode":[0,0,"b7"],"scores":[KEY_TAB,0,""],"chat":[KEY_ENTER,0,""],

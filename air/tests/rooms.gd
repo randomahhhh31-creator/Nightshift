@@ -30,7 +30,7 @@ func run():
 		if age==100: guest.action("chaff")
 		if age==220:
 			print("ROOM ",guest.net.status," shots ",host.net.remote_fire," ammo ",guest.arena.ammo," chaff ",guest.arena.decoys," peak ",peak)
-			if host.net.remote_fire<2 or guest.arena.decoys[1]!=9 or guest.arena.ammo[0]>=640 or j.aim.x>=-.08: break
+			if host.net.remote_fire<2 or guest.arena.decoys[1]!=9 or guest.arena.ammo[0]>=guest.player.frame.rounds or j.aim.x>=-.08: break
 			host.arena.damage(j,120.,host.player)
 		if age>60 and age<190: peak=maxf(peak,j.position.distance_to(guest.player.position))
 		if age==290 and (guest.player.visible or guest.actors[0].kills!=1): break

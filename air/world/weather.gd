@@ -31,3 +31,12 @@ func bank(p,t):
 	var z=(p.y-1830.-(m-.5)*1100.)/990.
 	var shape=maxf(1.-z*z,1.-absf(p.y-4650.)/470.)
 	return smoothstep(-.025,.145,m*.68+n*.32+shape*.32-.797+(sample_noise(a*10.6+Vector2.ONE*p.y*.00018)-.5)*.17)
+# Rough air inside cloud. Small, smooth and the same on every computer.
+func shove(j,t):
+	var wet=bank(j.position,t)
+	j.set_meta("damp",wet)
+	if wet<.02:
+		j.gust=Vector3.ZERO
+		return
+	var x=j.position.x*.006+j.position.z*.004+t*.9
+	j.gust=Vector3(sin(x*1.7)+.5*sin(x*4.1),1.3*sin(x*2.3+1.)+.6*sin(x*5.3),sin(x*1.9+2.))*wet*1.7

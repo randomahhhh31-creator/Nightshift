@@ -49,7 +49,7 @@ class Feed:
 	var counts=[]
 	var owed=[0,0,0,0,0,0]
 	var owed_until=0
-func create_room(): return preload("res://p2p/room.gd").new()
+func create_room(): return preload("res://network/air_room.gd").new()
 func open(game,host,net,address=""):
 	var direct=net and not Config.legacy() if host else net and address.strip_edges().to_upper().begins_with("FD12")
 	if started: return
@@ -147,7 +147,7 @@ func network(dt):
 		gap=0
 		peak_error=0.
 func take_event(id,b):
-	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33]: return
+	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37]: return
 	if server:
 		if not talk.has(id): talk[id]=Bucket.new()
 		if not talk[id].allow(6,20): return
@@ -239,19 +239,12 @@ func apply_input(d,e):
 	if j.instructor: j.aim=e.aim.normalized()
 	j.manual=e.manual
 	j.throttle=e.throttle
+	j.limiter=e.limiter
+	j.gear=e.gear
+	j.brake=e.brake
 	if e.weapon!=d.weapon or e.target!=d.target: d.lock=0.
 	d.weapon=e.weapon
 	d.target=e.target
-# Guests get the same small cannon assist the host's own cannon has.
-func guest_aim(j,target,kind):
-	var dir=-j.basis.z
-	if not room or kind!=0 or not is_instance_valid(target) or not target.visible: return dir
-	return assist(j,target,dir)
-static func assist(j,target,dir):
-	var lead=target.position
-	if target is RigidBody3D: lead+=target.linear_velocity*lead.distance_to(j.position)/1060.
-	var ideal=j.position.direction_to(lead)
-	return ideal if dir.dot(ideal)>.998 else dir
 func world_state():
 	var body=PackedByteArray()
 	body.resize(Codec.JET*g.actors.size())
@@ -334,19 +327,23 @@ func take_state(b):
 	apply_snapshot(v)
 	if joined and not before: g.pilots.announced=""
 	for j in health:
-		if j.visible and j.hp<health[j]: a.burst(j.position,3,a.orange)
+		if j.visible and j.hp<health[j]-.5:
+			a.fx.hit(j.position+Vector3(randf_range(-2,2),0,randf_range(-3,3)),j.linear_velocity)
+			if j==g.player: g.pilot.kick(clampf((health[j]-j.hp)*.03,.1,.9))
 	at+=count*Codec.JET
 	var seen={}
 	for i in shots:
 		var s=Codec.get_shot(b,at+i*Codec.SHOT)
 		seen[s[0]]=true
 		var pos=s[3]+s[4]*age_ticks*DT
-		if not tracers.has(s[0]): tracers[s[0]]={"node":a.sprite(a,pos,3. if s[1]==0 else 5.,a.white if s[1]==0 else a.orange,a.TRACE if s[1]==0 else a.GLOW),"v":s[4],"kind":s[1],"life":0.}
+		if not tracers.has(s[0]): tracers[s[0]]={"node":a.bolt(pos,s[4],s[1]),"v":s[4],"kind":s[1],"life":0.}
 		tracers[s[0]].v=s[4]
 		tracers[s[0]].goal=pos
 	for key in tracers.keys():
 		if key<0 or seen.has(key): continue
-		if tracers[key].kind!=0: a.burst(tracers[key].node.position,17,a.orange)
+		if tracers[key].kind!=0:
+			a.fx.explode(tracers[key].node.position,9.)
+			g.audio.at("blast",tracers[key].node.position)
 		tracers[key].node.queue_free()
 		tracers.erase(key)
 func snapshot_age(v):
@@ -357,7 +354,10 @@ func place(j,p,q,u):
 	trail.clear()
 	fired.clear()
 	motions.clear()
-	if own: j.spool=own[4]
+	if own:
+		j.spool=own[4]
+		j.surfaces=own[5]
+		j.gear_out=own[6]
 func correct(j,p,u):
 	if not room:
 		super.correct(j,p,u)
@@ -392,6 +392,7 @@ func correct(j,p,u):
 	j.linear_velocity+=drift*SHARE
 	j.angular_velocity+=spin*SHARE
 	j.spool=lerpf(j.spool,own[4],.05)
+	j.gear_out=lerpf(j.gear_out,own[6],.05)
 # Other jets follow measured acceleration and turn rate up to the pilot's own tick.
 func observe(j,p,q,u,age):
 	if not room:
@@ -435,12 +436,15 @@ func request(what):
 	if not p.visible or waiting or a.delay>0. or a.ammo[a.weapon]<=0 or a.lock<a.LOCK[a.weapon] or (a.weapon in [1,2] and a.seeker_reason()!=""): return
 	input[0]=1.
 	a.delay=a.DELAY[a.weapon]
-	g.audio.play_fx("gun" if a.weapon==0 else "launch")
 	if a.weapon in [1,2]: a.lock=0.
-	if a.weapon!=0: return
-	var dir=-p.basis.z
-	if is_instance_valid(a.selected) and a.selected.visible: dir=assist(p,a.selected,dir)
-	tracers[tracer_id]={"node":a.sprite(a,p.position+dir*10.,3.,a.white,a.TRACE),"v":dir*1060.,"kind":0,"life":0.}
+	if a.weapon!=0:
+		g.audio.play_fx("launch")
+		return
+	g.audio.gun(p)
+	var from=a.muzzle(p,-tracer_id)
+	var v=p.linear_velocity+a.Shot.scatter(a.Shot.assist(p,a.selected),-tracer_id)*a.Shot.MUZZLE
+	a.fx.puff(3,from,p.linear_velocity,.05,2.6,1.6,Color(1.,.8,.45))
+	tracers[tracer_id]={"node":a.bolt(from,v,0,true),"v":v,"kind":0,"life":0.,"trail":0.}
 	tracer_id-=1
 func tick(dt):
 	if not room:
@@ -473,6 +477,8 @@ func guest_tick(dt):
 	a.update_alerts(dt)
 	a.delay=maxf(0.,a.delay-dt)
 	a.vis=g.weather.bank(p.position,g.scenario)
+	g.weather.shove(p,g.scenario)
+	a.glow(p)
 	move_tracers(dt)
 	for j in motions:
 		if j==p or not is_instance_valid(j): continue
@@ -484,6 +490,8 @@ func guest_tick(dt):
 		j.position=now[0]+m.off
 		j.quaternion=(m.twist*now[1]).normalized()
 		j.linear_velocity=now[2]
+		j.accel=m.a
+		drift(j,dt)
 	if not joined or not room.connected(): return
 	# The host decides each lock by the same rule on the same tick. Running it here as well
 	# removes a round trip from the tone and the trigger.
@@ -494,7 +502,7 @@ func guest_tick(dt):
 	trail[frames]=[p.position,p.quaternion.normalized(),p.linear_velocity,p.angular_velocity]
 	if trail.size()>90: trail.erase(trail.keys()[0])
 	var target=(g.actors+a.sites).find(a.selected)
-	var entry={"tick":frames,"aim":p.aim if p.instructor else Vector3.ZERO,"manual":p.manual,"throttle":p.throttle,"weapon":a.weapon,"target":target,"fire":input[0]>.5,"flare":input[1]>.5,"chaff":input[2]>.5}
+	var entry={"tick":frames,"aim":p.aim if p.instructor else Vector3.ZERO,"manual":p.manual,"throttle":p.throttle,"weapon":a.weapon,"target":target,"fire":input[0]>.5,"flare":input[1]>.5,"chaff":input[2]>.5,"limiter":p.limiter,"gear":p.gear,"brake":p.brake}
 	input=[0.,0.,0.]
 	if entry.fire:
 		counts[a.weapon]+=1
@@ -507,20 +515,26 @@ func guest_tick(dt):
 	room.send(0,INPUT,Codec.pack_inputs(recent,counts),false)
 	if waiting: p.freeze=true
 func move_tracers(dt):
+	var a=g.arena
 	for key in tracers.keys():
 		var s=tracers[key]
 		var node=s.node
 		s.life+=dt
+		if s.kind==0 or s.kind==3: s.v.y-=dt*(9.81 if s.kind==0 else 28.)
 		var from=node.position
 		node.position+=s.v*dt
 		if key>=0:
 			s.goal+=s.v*dt
 			node.position=node.position.lerp(s.goal,.25)
+			a.point(node,s.v)
+			if s.kind in [1,2]: a.smoke_line(from,s.v,s.kind,s.life)
 			continue
 		var done=s.life>2.3 or node.position.y<=g.terrain.ground(node.position.x,node.position.z)
 		for j in g.actors:
 			if done or j==g.player or not j.visible: continue
-			done=Geometry3D.get_closest_point_to_segment(j.position,from,node.position).distance_to(j.position)<13.
+			if from.distance_squared_to(j.position)>40000.: continue
+			var inv=j.transform.affine_inverse()
+			done=a.Shot.strike(j.frame.boxes,inv*(from+j.linear_velocity*dt),inv*node.position,2.6)>=0
 		if done:
 			node.queue_free()
 			tracers.erase(key)

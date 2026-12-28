@@ -57,13 +57,13 @@ func _ready():
 	sea.material_override=mat
 	add_child(sea)
 	block(Vector3(field.x,149,field.y),Vector3(105,1,2770),Color("3e4240"))
-	for i in range(-12,13): block(Vector3(field.x,150,field.y+i*104.),Vector3(4,1,46),Color("dacdaa"))
+	for i in range(-12,13): block(Vector3(field.x,149.03,field.y+i*104.),Vector3(1.2,1,46),Color("dacdaa"),false)
 	for i in 3:
 		var hangar=preload("res://assets/airport.glb").instantiate()
 		hangar.position=Vector3(field.x-217,149.,field.y-570+i*490.)
 		add_child(hangar)
 		for m in hangar.find_children("*","MeshInstance3D"): m.create_trimesh_collision()
-func block(p,d,c):
+func block(p,d,c,solid=true):
 	var m=MeshInstance3D.new()
 	m.position=p
 	m.mesh=BoxMesh.new()
@@ -72,7 +72,7 @@ func block(p,d,c):
 	mat.albedo_color=c
 	m.material_override=mat
 	add_child(m)
-	m.create_trimesh_collision()
+	if solid: m.create_trimesh_collision()
 	return m
 func indices(step):
 	var ids=PackedInt32Array()
@@ -116,3 +116,5 @@ func chunk(x,z):
 func quality(distance,detail):
 	for m in chunks: m.visibility_range_end=distance+3100.
 	surface.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if detail else BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+func runway_start(): return Vector3(field.x,149.5,field.y+1250.)
+func on_runway(p): return absf(p.x-field.x)<75. and absf(p.z-field.y)<1420. and p.y<160.

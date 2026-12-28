@@ -91,6 +91,12 @@ var size=1.
 var edit=false
 var touch=OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
 var shake=true
+var assist=true # Angle of attack and g limits
+var auto_gear=true
+var brake_hold=false # Touch button and tests
+var gear_hold=false # The pilot chose, so leave the gear alone until next in clear air
+var jolt=0.
+func kick(amount): jolt=minf(1.4,maxf(jolt,amount))
 func aim_motion(delta):
 	if free or manual_mode:
 		orbit+=delta*.006
@@ -120,6 +126,9 @@ func event(g,e):
 		"track": toggle_lock(g)
 		"mode": switch_mode(g,true)
 		"zoom": zoom=not zoom
+		"gear":
+			g.player.gear=not g.player.gear
+			gear_hold=true
 		"view": cycle_view()
 		"telemetry": g.debug=not g.debug
 		"menu": g.toggle()
@@ -225,7 +234,16 @@ func steer_frame(g,dt,left,right):
 	dry=clampf(dry+dt*throttle*.65,0.,1.)
 	j.throttle=dry
 	if controls.strength("boost")>.4 or fingers.values().has(5): j.throttle=1.3
+	undercarriage(g,j,throttle)
 	if controls.strength("fire")>.4 or fingers.values().has(0): g.action("fire")
+# Wheels come down by themselves for a slow, low approach, and up again after takeoff.
+func undercarriage(g,j,throttle):
+	j.limiter=assist
+	j.brake=brake_hold or controls.strength("brake")>.4 or (dry<=.01 and (throttle<-.4 or touch))
+	if j.clearance>260.: gear_hold=false
+	if not auto_gear or gear_hold or j.grounded: return
+	if j.gear: j.gear=not (j.speed>112. and j.clearance>14.)
+	elif j.speed<106. and j.clearance<150. and j.linear_velocity.y<1.5 and throttle<=0. and j.throttle<.95: j.gear=true
 func camera(g,dt):
 	var j=g.player
 	var t=j.get_global_transform_interpolated()
@@ -269,4 +287,10 @@ func camera(g,dt):
 	var elevation=atan2(minf(height_now,distance_now*.38)-.65,distance_now+32.)
 	var optical_pitch=clampf(view_pitch-elevation,-1.54,1.54)
 	g.cam.global_basis=Basis(Vector3.UP,view_yaw)*Basis(Vector3.RIGHT,optical_pitch)
+	# Shake from buffet, guns, hits, cloud and the runway. Never moves the aim.
+	jolt=maxf(0.,jolt-dt*2.2)
+	if shake and j.visible:
+		var rough=jolt*.55+(.10 if j.boost else 0.)+(.34*smoothstep(.78,1.1,absf(j.aoa)/deg_to_rad(j.tune.stall)) if j.speed>40. and not j.grounded else 0.)+j.gust.length()*.05+(minf(.3,j.speed*.004) if j.grounded else 0.)
+		var time=Time.get_ticks_msec()*.001
+		g.cam.global_basis*=Basis.from_euler(Vector3(sin(time*61.)+sin(time*37.+1.),sin(time*53.+2.),sin(time*47.+4.)*1.5)*rough*.0045)
 	g.cam.fov=lerpf(g.cam.fov,fov*.38 if zoom else fov,1.-exp(-dt*14.))

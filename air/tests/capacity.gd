@@ -46,7 +46,7 @@ func run():
 			if peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: continue
 			peer.set_target_peer(1)
 			if i%3==0:
-				peer.put_packet(host.net.ticket+PackedFloat32Array([5,i,0,0,-1,0,0,0,1,0,0,0,0,0]).to_byte_array())
+				peer.put_packet(host.net.ticket+PackedFloat32Array([5,i,0,0,-1,0,0,0,1,0,0,0,0,0,1]).to_byte_array())
 			while peer.get_available_packet_count():
 				var data=peer.get_packet().to_float32_array()
 				if data.size()>6 and data[0]==7 and data[5]==12: seats[int(data[4])]=true

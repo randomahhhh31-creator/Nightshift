@@ -27,7 +27,8 @@ var clouds=1.
 var distance=16000.
 var particles=1.
 var retro=1.
-var alloy=ShaderMaterial.new()
+var airframe=0
+var from_runway=false
 var snap=false
 var detail=true
 var scale3d=.75
@@ -70,6 +71,7 @@ func _ready():
 	layer.add_child(hud)
 	hud.game=self
 	layer.add_child(panel)
+	audio.g=self
 	add_child(audio)
 	add_child(arena)
 	arena.attach(self)
@@ -84,23 +86,26 @@ func spawn(tag,pos):
 	j.callsign=tag
 	j.position=pos
 	j.linear_velocity=Vector3.FORWARD*205.
-	var model=preload("res://assets/f16.glb").instantiate()
-	j.add_child(model)
-	alloy.shader=preload("res://vendor/aircraft.gdshader")
-	for m in model.find_children("*","MeshInstance3D"):
-		for i in m.mesh.get_surface_count():
-			var material=m.mesh.surface_get_material(i)
-			if material is StandardMaterial3D and material.albedo_texture:
-				alloy.set_shader_parameter("albedo_texture",material.albedo_texture)
-				m.set_surface_override_material(i,alloy)
-	if tag!="RAVEN":
-		var far=preload("res://assets/f16_lod.glb").instantiate()
-		j.add_child(far)
-		for m in model.find_children("*","MeshInstance3D"): m.visibility_range_end=620.
-		for m in far.find_children("*","MeshInstance3D"): m.visibility_range_begin=620.
+	j.terrain=terrain
+	if actors.is_empty(): j.fit(airframe)
+	else: j.fit(actors.size()%Jet.FRAMES.size())
+	dress(j)
 	add_child(j)
 	actors.append(j)
 	return j
+func dress(j):
+	if j.skin: j.skin.free()
+	j.skin=preload("res://flight/skin.gd").new()
+	j.add_child(j.skin)
+	j.skin.arena=arena
+	j.skin.dress(j)
+# Change the aircraft type in place. Used on respawn and by replicated state.
+func refit(j,id):
+	j.fit(id)
+	dress(j)
+	if j.has_meta("burn"):
+		j.get_meta("burn").free()
+		arena.decorate(j)
 func toggle():
 	if pilot.edit: pilot.edit=false
 	else: panel.visible=not panel.visible
@@ -200,10 +205,15 @@ func _exit_tree():
 	if net.room: net.room.close()
 	if net.relay: net.relay.close()
 	if net.lan: net.lan.close()
+func choose_airframe(id):
+	airframe=id
+	player.set_meta("frame",id)
+	if net.started and not net.server: pilots.send(1,37,[id])
+	elif not net.started or net.waiting: arena.revive(player)
 func _process(dt):
 	pilot.camera(self,dt)
 	weather.update(self)
-	alloy.set_shader_parameter("snap_enabled",snap)
+	for j in actors: j.skin.mat.set_shader_parameter("snap_enabled",snap)
 	audio.tick(player)
 	view.size=Vector2i(1280*scale3d,720*scale3d)
 	if Engine.get_process_frames()%45==0: terrain.quality(distance,detail)

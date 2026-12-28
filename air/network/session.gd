@@ -28,7 +28,9 @@ func lan_payload(id,raw):
 		return PackedByteArray()
 	return raw.slice(12)
 
-const STRIDE=17
+# Per jet: place, turn, speed, hp, score, visible, throttle, cooldown, ai, then switches (gear,
+# brake, airframe), four bytes of parts, flags with elevator, and aileron.
+const STRIDE=22
 var g
 var server=false
 var online=false
@@ -157,7 +159,7 @@ func disconnected(id):
 	pending.erase(id)
 	buckets.erase(id)
 	if not server:
-		status="HOST LEFT"
+		status="HOST LEFT" if joined else "HOST LEFT / CHECK BOTH BUILDS MATCH"
 		joined=false
 		return
 	if not slots.has(id): return
@@ -188,7 +190,7 @@ func attach(id):
 	g.arena.revive(j)
 	if waiting: j.freeze=true
 	elif not is_instance_valid(g.arena.selected) or not g.arena.selected.visible: g.arena.cycle()
-	slots[id]={"jet":j,"seen":elapsed,"seq":-1,"weapon":0,"target":0,"lock":0.,"ammo":[640,8,6,8],"cool":0.,"decoys":[10,10],"signal":[0.,0.],"input":Vector3.ZERO,"fire":false,"request":[0,0],"deaths":j.deaths}
+	slots[id]={"jet":j,"seen":elapsed,"seq":-1,"weapon":0,"target":0,"lock":0.,"ammo":g.arena.loadout(j),"cool":0.,"decoys":[10,10],"signal":[0.,0.],"input":Vector3.ZERO,"fire":false,"request":[0,0],"deaths":j.deaths}
 	joined=true
 	g.pilots.sync_at=0
 func send_to(id,op,v):
@@ -233,7 +235,7 @@ func network(dt):
 			raw=lan_payload(peer,raw)
 			if raw.size()<8 or raw.size()%4: continue
 			var list=raw.to_float32_array()
-			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.]: continue
+			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.,36.,37.]: continue
 			receive(peer,int(list[0]),list.slice(1))
 func receive(id,op,v):
 	
@@ -243,11 +245,12 @@ func receive(id,op,v):
 		var now=Time.get_ticks_msec()
 		if prev_arrival>0: jitter=lerpf(jitter,minf(100.,absf(now-prev_arrival-33.33)),.08)
 		prev_arrival=now
-	if op in [30,31,32,33]:
+	if op in [30,31,32,33,36,37]:
 		g.pilots.handle(id,op,v)
 		return
 	if server:
-		if op!=5 or v.size()!=13 or v[0]<0 or v[0]!=floor(v[0]): return
+		if op==5 and v.size()==13 and pending.has(id): outdated(id)
+		if op!=5 or v.size()!=14 or v[0]<0 or v[0]!=floor(v[0]): return
 		if not slots.has(id) and Time.get_ticks_msec()>expires: return
 		pending.erase(id)
 		attach(id)
@@ -263,6 +266,10 @@ func receive(id,op,v):
 		if j.instructor: j.aim=aim.normalized()
 		j.manual=Vector3(v[4],v[5],v[6]).clamp(-Vector3.ONE,Vector3.ONE)
 		j.throttle=clampf(v[7],0.,1.3)
+		var bits=int(v[13])
+		j.limiter=bool(bits&1)
+		j.gear=bool(bits&2)
+		j.brake=bool(bits&4)
 		var k=clampi(int(v[8]),0,3)
 		if k!=d.weapon or d.target!=int(v[9]): d.lock=0.
 		d.weapon=k
@@ -272,7 +279,15 @@ func receive(id,op,v):
 			if v[11+i]>.5: drop_decoy(d,i)
 	elif op==7 and v.size()>18 and v[0]>incoming:
 		apply_snapshot(v)
-func guest_aim(j,_target,_kind): return -j.basis.z
+# A 1.9.0 guest on the LAN shows this line in its message area, then sees the host leave.
+func outdated(id):
+	g.pilots.send(id,33,g.pilots.encode_text("Host has a newer Air build. Update to join."))
+	pending[id]=Time.get_ticks_msec()+1200
+func guest_aim(j,target,kind): return g.arena.Shot.assist(j,target) if kind==0 else -j.basis.z
+# Tell one guest that its shot landed. Reliable and only for the shooter.
+func tell_hit(shooter,victim,part,big):
+	for id in slots:
+		if slots[id].jet==shooter: g.pilots.send(id,36,[g.actors.find(victim),part,float(big)])
 func drop_decoy(d,i):
 	if d.decoys[i]<=0 or d.signal[i]>=1.4: return
 	d.decoys[i]-=1
@@ -283,7 +298,7 @@ func tick_guest(d,dt):
 	var a=g.arena
 	if j.deaths!=d.deaths:
 		d.deaths=j.deaths
-		d.ammo=[640,8,6,8]
+		d.ammo=g.arena.loadout(j)
 		d.decoys=[10,10]
 		d.lock=0.
 	if not j.visible: return
@@ -303,6 +318,20 @@ func tick_guest(d,dt):
 		d.lock=0.
 		remote_fire+=1
 	d.fire=false
+func wire(j):
+	var b=j.hull.pack()
+	return PackedFloat32Array([int(j.gear)|(int(j.brake)<<1)|(j.frame_id<<2),b[0]|(b[1]<<8),b[2]|(b[3]<<8),b[4]|((roundi(j.surfaces.x*127.)+128)<<8),roundi(j.surfaces.z*127.)])
+# Condition and airframe as the host sees them. The skin notices missing parts by itself.
+func unwire(j,v,at,own):
+	var bits=int(v[at])
+	var id=mini(bits>>2,g.Jet.FRAMES.size()-1)
+	if id!=j.frame_id: g.refit(j,id)
+	var e=int(v[at+3])
+	j.hull.unpack(PackedByteArray([int(v[at+1])&255,int(v[at+1])>>8,int(v[at+2])&255,int(v[at+2])>>8,e&255]),0)
+	if own: return
+	j.gear=bool(bits&1)
+	j.brake=bool(bits&2)
+	j.surfaces=Vector3(((e>>8)-128)/127.,0.,v[at+4]/127.)
 func snapshot(id):
 	var d=slots[id]
 	var a=g.arena
@@ -320,7 +349,7 @@ func snapshot(id):
 		var p=j.position
 		var q=j.quaternion
 		var u=j.linear_velocity
-		v.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,u.x,u.y,u.z,j.hp,j.kills,j.deaths,float(j.visible),j.throttle,a.cooldown.get(j,0.),float(j.get_meta("ai",false))]))
+		v.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,u.x,u.y,u.z,j.hp,j.kills,j.deaths,float(j.visible),j.throttle,a.cooldown.get(j,0.),float(j.get_meta("ai",false))])+wire(j))
 	for i in shots:
 		var s=a.shots[i]
 		var p=s.node.position
@@ -388,6 +417,8 @@ func apply_snapshot(v):
 		j.set_meta("parked",not alive and v[offset+15]<=0.)
 		if j.visible and not alive and not j.get_meta("parked"): a.breakup(j,p,u)
 		j.hp=v[offset+10]
+		if not alive: j.hull.reset()
+		else: unwire(j,v,offset+17,i==seat)
 		j.kills=int(v[offset+11])
 		j.deaths=int(v[offset+12])
 		j.callsign="VIPER "+str(i+1) if v[offset+16]>.5 else g.pilots.names.get(i,"RAVEN "+str(i+1))
@@ -409,12 +440,26 @@ func apply_snapshot(v):
 		j.visible=alive
 		if waiting: j.freeze=true
 		offset+=STRIDE
-	while visuals.size()<shots: visuals.append(a.sprite(a,Vector3.ZERO,4.,a.orange,a.GLOW))
+	while visuals.size()<shots: visuals.append(a.bolt(Vector3.ZERO,Vector3.FORWARD,0))
 	for i in visuals.size():
 		visuals[i].visible=i<shots
 		if i<shots:
 			visuals[i].position=Vector3(v[offset],v[offset+1],v[offset+2])
 			offset+=4
+# Remote jets do not run physics here. Fill in the few values that sound, effects and the HUD read.
+func drift(j,dt):
+	var v=j.linear_velocity
+	var air=j.basis.transposed()*v
+	j.speed=v.length()
+	j.aoa=atan2(-air.y,maxf(1.,-air.z))
+	j.boost=j.throttle>1. and j.hull.power()>0.
+	j.spool=lerpf(maxf(0.,j.spool),minf(j.throttle,1.)+maxf(0.,j.throttle-1.)*j.frame.afterburner,1.-exp(-dt*3.))
+	j.gear_out=move_toward(j.gear_out,1. if j.gear and not j.hull.gear_broken() else 0.,dt*.8)
+	if not room: j.accel=j.accel.lerp((v-j.previous_velocity)/dt,1.-exp(-dt*4.))
+	j.previous_velocity=v
+	j.gs=(j.accel+Vector3.UP*9.81).dot(j.basis.y)/9.81
+	j.set_meta("damp",g.weather.bank(j.position,g.scenario))
+	g.arena.glow(j)
 func place(j,p,q,u):
 	j.position=p
 	j.quaternion=q
@@ -460,18 +505,22 @@ func tick(dt):
 		a.update_alerts(dt)
 		a.delay=maxf(0.,a.delay-dt)
 		a.vis=g.weather.bank(p.position,g.scenario)
+		g.weather.shove(p,g.scenario)
+		a.glow(p)
 		if frames%2==0 or input.has(1.):
 			var t=(g.actors+a.sites).find(a.selected)
 			sent_ms[frames]=Time.get_ticks_msec()
 			if sent_ms.size()>80: sent_ms.erase(sent_ms.keys()[0])
 			var aim=p.aim if p.instructor else Vector3.ZERO
-			send_to(1,5,PackedFloat32Array([frames,aim.x,aim.y,aim.z,p.manual.x,p.manual.y,p.manual.z,p.throttle,a.weapon,t]+input))
+			send_to(1,5,PackedFloat32Array([frames,aim.x,aim.y,aim.z,p.manual.x,p.manual.y,p.manual.z,p.throttle,a.weapon,t]+input+[float(int(p.limiter)|(int(p.gear)<<1)|(int(p.brake)<<2))]))
 			input=[0.,0.,0.]
 		for j in state:
 			var s=state[j]
 			var dest=s[0]+s[2]*minf(elapsed-last,.14)
 			j.position=j.position.lerp(dest,1.-exp(-dt*lerpf(26.,13.,clampf(jitter*.04,0.,1.))))
 			j.quaternion=j.quaternion.slerp(s[1],1.-exp(-dt*lerpf(26.,13.,clampf(jitter*.04,0.,1.))))
+			j.linear_velocity=s[2]
+			drift(j,dt)
 		if waiting: g.player.freeze=true
 		if elapsed-last>5.: status="NO SNAPSHOTS"
 	if joined and (not relay or relay.direct.ready) and (server or elapsed-last<5.):

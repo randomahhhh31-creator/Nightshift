@@ -1,83 +1,101 @@
 extends Node3D
-# Partition the existing licensed LOD by face centre once, retaining UVs and materials.
-static var pieces=[]
-var debris=[]
+# Loose pieces of one aircraft: a whole breakup, or a single wing or tail that came off. Pieces
+# fall, spin, smoke and lie on the ground for a few seconds. Each computer draws its own.
+const LIMIT=30
+static var alive=0
+var debris=[] # [node, velocity, spin axis, spin rate, flutter]
 var age=0.
 var cloud
 var next=0.
 var arena
-func build():
-	var model=preload("res://assets/f16_lod.glb").instantiate()
-	add_child(model)
-	for m in model.find_children("*","MeshInstance3D"):
-		var tr=global_transform.affine_inverse()*m.global_transform
-		for surface in m.mesh.get_surface_count():
-			var data=MeshDataTool.new()
-			if data.create_from_surface(m.mesh,surface)!=OK: continue
-			var groups={}
-			for face in data.get_face_count():
-				var indices=[data.get_face_vertex(face,0),data.get_face_vertex(face,1),data.get_face_vertex(face,2)]
-				var mid=Vector3.ZERO
-				for i in indices: mid+=tr*data.get_vertex(i)/3.
-				var group=signi(int(mid.x)) if absf(mid.x)>1.65 else (2 if mid.z>2. else (3 if mid.z< -2. else 0))
-				if not groups.has(group):
-					var st=SurfaceTool.new()
-					st.begin(Mesh.PRIMITIVE_TRIANGLES)
-					st.set_material(m.mesh.surface_get_material(surface))
-					groups[group]=st
-				var stream=groups[group]
-				for i in indices:
-					stream.set_normal((tr.basis*data.get_vertex_normal(i)).normalized())
-					stream.set_uv(data.get_vertex_uv(i))
-					stream.add_vertex(tr*data.get_vertex(i))
-			for stream in groups.values(): pieces.append(stream.commit())
-	model.free()
-func begin(a,basis_in,v):
+var life=11.
+func _exit_tree(): alive-=debris.size()
+func begin(a,j,pose,v,only=-1):
 	arena=a
-	if not pieces: build()
-	for mesh in pieces:
+	var skin=j.skin
+	var mat=skin.mat.duplicate()
+	var torn=skin.wear.duplicate()
+	for i in 8: torn[i]=maxf(torn[i],.45 if only<0 else torn[i])
+	if only>0: torn[only]=.55
+	mat.set_shader_parameter("wear",torn)
+	mat.set_shader_parameter("heat",0.)
+	for key in skin.PIECES:
+		var owner_part=skin.OWNER.get(key,0)
+		if only>0 and owner_part!=only: continue
+		if only<0 and owner_part>0 and j.hull.lost(owner_part): continue
+		var pair=skin.node.get(key)
+		if not pair or alive>=LIMIT: continue
+		var source=pair[0] if pair[0] else pair[1]
 		var chunk=MeshInstance3D.new()
-		chunk.mesh=mesh
-		chunk.basis=basis_in
+		chunk.mesh=source.mesh
+		chunk.material_override=mat
+		for sub in source.get_children():
+			if sub is MeshInstance3D:
+				var extra=MeshInstance3D.new()
+				extra.mesh=sub.mesh
+				extra.material_override=mat
+				extra.position=sub.position
+				chunk.add_child(extra)
 		add_child(chunk)
-		var dir=Vector3(randf_range(-1,1),randf_range(-.25,1),randf_range(-1,1)).normalized()
-		debris.append([chunk,v*.52+dir*randf_range(10.,31.),dir])
+		# Parts keep a pivot near their own middle so they tumble instead of orbiting the jet.
+		var middle=source.mesh.get_aabb().get_center()
+		var holder=Node3D.new()
+		add_child(holder)
+		chunk.reparent(holder,false)
+		chunk.position=-middle
+		var out=(source.position+middle)
+		holder.basis=pose
+		holder.position=pose*out
+		var push=(pose*out).normalized() if out.length()>.5 else Vector3.UP
+		push+=Vector3(randf_range(-.5,.5),randf_range(-.2,.7),randf_range(-.5,.5))
+		var body=key=="Body"
+		debris.append([holder,v*(.92 if body or only>0 else .8)+push*(4. if body else randf_range(12.,30.)),Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1)).normalized(),randf_range(.5,1.4) if body else randf_range(2.5,7.),randf()*TAU])
+		alive+=1
+	if only>0:
+		life=9.
+		return
 	cloud=MeshInstance3D.new()
 	cloud.mesh=SphereMesh.new()
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://vendor/bubble.gdshader")
-	mat.set_shader_parameter("color1",Color("ffb646cc"))
-	mat.set_shader_parameter("color2",Color("fc5820"))
-	mat.set_shader_parameter("blur_enabled",false)
-	mat.set_shader_parameter("noise_detail",2)
-	cloud.material_override=mat
+	cloud.mesh.radial_segments=24
+	cloud.mesh.rings=12
+	var ball=ShaderMaterial.new()
+	ball.shader=preload("res://vendor/bubble.gdshader")
+	ball.set_shader_parameter("color1",Color("ffb646cc"))
+	ball.set_shader_parameter("color2",Color("fc5820"))
+	ball.set_shader_parameter("blur_enabled",false)
+	ball.set_shader_parameter("noise_detail",2)
+	cloud.material_override=ball
 	add_child(cloud)
 func _process(dt):
 	age+=dt
-	if age>10.:
+	if age>life:
 		queue_free()
 		return
-	if age<1.65:
-		cloud.scale=Vector3.ONE*lerpf(7.,72.,1.-exp(-age*3.))
-		cloud.material_override.set_shader_parameter("intensity",1.-smoothstep(.15,1.64,age))
-		cloud.material_override.set_shader_parameter("ripple_time",age)
-	else: cloud.hide()
-	for d in debris:
-		var chunk=d[0]
-		d[1]*=exp(-dt*.26)
+	if cloud:
+		if age<1.2:
+			cloud.scale=Vector3.ONE*lerpf(6.,44.,1.-exp(-age*3.6))
+			cloud.material_override.set_shader_parameter("intensity",1.-smoothstep(.1,1.2,age))
+			cloud.material_override.set_shader_parameter("ripple_time",age)
+		else: cloud.hide()
+	var smoke=age>next and age<life-3.
+	if smoke: next=age+.07
+	for i in debris.size():
+		var d=debris[i]
+		if d[1]==Vector3.ZERO: continue
+		# Light plates slow down fast and flutter. The body keeps its speed and falls like a stone.
+		var drag=.0006 if d[3]<1.5 else .0028
+		d[1]-=d[1]*minf(.9,drag*d[1].length()*dt)
 		d[1].y-=dt*9.81
-		chunk.position+=d[1]*dt
-		var p=chunk.global_position
+		if d[3]>=1.5: d[1]+=d[0].basis.x*sin(age*5.+d[4])*dt*9.
+		d[0].position+=d[1]*dt
+		d[0].rotate(d[2],dt*d[3])
+		var p=d[0].global_position
 		var ground=arena.g.terrain.ground(p.x,p.z)
 		if p.y<ground:
-			chunk.global_position.y=ground+.5
+			d[0].global_position.y=ground+.4
+			if d[3]<1.5 and d[1].length()>30.: arena.fx.explode(d[0].global_position,11.)
+			else: arena.fx.dust(d[0].global_position,5.)
 			d[1]=Vector3.ZERO
-		else: chunk.rotate(d[2],dt*2.8)
-	if age>next and age<6. and debris:
-		next=age+.11
-		var p=debris[0][0].global_position
-		var puff=arena.sprite(arena,p,13.,Color("927d68"),arena.SMOKE)
-		var tween=puff.create_tween().set_parallel()
-		tween.tween_property(puff,"scale",Vector3.ONE*3.,2.7)
-		tween.tween_property(puff,"modulate:a",0.,2.7)
-		tween.chain().tween_callback(puff.queue_free)
+		elif smoke and i<3:
+			arena.fx.puff(0,p,d[1]*.4,2.2,2.2,8.,Color(.1,.09,.085,.8),1.5)
+			if age<3.5: arena.fx.puff(1,p,d[1]*.8,.35,3.,1.4,Color(1.,.5,.18))

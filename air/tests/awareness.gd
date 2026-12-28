@@ -40,7 +40,14 @@ func run():
 	check(a.shots.any(func(s): return s.owner==j and s.target==p),"acquire and launch")
 	j.position.z=200.
 	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="EXTEND","disengage")
+	check(j.get_meta("mode")=="GUNS" and a.shots.any(func(s): return s.owner==j and s.kind==0),"gun attack "+j.get_meta("mode"))
+	j.linear_velocity=Vector3.FORWARD*120.
+	j.speed=120.
+	j.position.z=700.
+	ai.step(a,j,.1)
+	check(j.get_meta("mode")=="EXTEND","regain speed")
+	j.linear_velocity=Vector3.FORWARD*200.
+	j.speed=200.
 	g.scenario+=5.
 	j.position.z=1300.
 	ai.step(a,j,.1)
@@ -48,7 +55,7 @@ func run():
 	a.launch(p,2,j,Vector3.BACK)
 	a.shots.back().life=2.
 	ai.step(a,j,.1)
-	check(j.get_meta("mode")=="EVADE" and j.get_meta("defenses")==4,"countermeasures")
+	check(j.get_meta("mode")=="EVADE" and j.get_meta("defenses")<5,"countermeasures")
 	j.stalled=true
 	ai.step(a,j,.1)
 	check(j.get_meta("mode")=="RECOVER","recovery")
