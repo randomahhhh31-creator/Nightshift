@@ -9,7 +9,7 @@ func run():
 	board.prefix="user://"+OS.get_cmdline_user_args()[-1]+"-"+("host" if host else "guest")
 	board.enabled=true
 	g.link.username="Atlas" if host else "Delta"
-	g.link.test_loopback=true
+	preload("res://p2p/peer.gd").allow_loopback=true
 	g.store=ConfigFile.new()
 	g.store.set_value("time","course_0",65. if host else 59.)
 	var sent=false
@@ -30,7 +30,7 @@ func run():
 		if not host and board.offer and not accepted:
 			board.accept()
 			accepted=true
-		if g.link.active and g.link.relay.direct.ready and g.link.stats.ping>=0:
+		if g.link.active and g.link.relay.ids() and g.link.names.size()==2 and g.link.stats.ping>=0:
 			var restored=preload("res://driver_directory.gd").new()
 			assert(restored.start(board.prefix) and restored.uid==board.uid)
 			assert(restored.contacts.values().any(func(c): return c.state=="friend"))

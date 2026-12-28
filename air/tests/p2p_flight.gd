@@ -152,7 +152,7 @@ func run():
 			mine.append(n.log[k][1].distance_to(Vector3(t[3],t[4],t[5])))
 		# Same guest tick on two computers: the target as aimed at against the target as tested.
 		result.target_error_m=spread(aimed)
-		result.own_error_m=spread(mine)
+		if opt.index=="1": result.own_error_m=spread(mine)
 		result.own_correction_m=spread(n.errors)
 		result.update_gap_ms=spread(n.gaps)
 		result.compared=aimed.size()
