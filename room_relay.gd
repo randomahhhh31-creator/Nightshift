@@ -1,7 +1,14 @@
 extends RefCounted
 # MQTT 3.1.1 over TLS. Two ephemeral topics, no retained data. The invite
-# never leaves the players' machines. Each direction has separate keys.
+# is a room capability. Each direction has separate keys.
 const URL="wss://broker.emqx.io:8084/mqtt"
+const Guard=preload("res://net_guard.gd")
+var ingress=Guard.new()
+var volume=Guard.new()
+var events_limit=Guard.new()
+var limits={}
+var rejected=0
+var direct_allowed=false
 var socket=WebSocketPeer.new()
 var crypto=Crypto.new()
 var inbox:PackedByteArray
@@ -29,7 +36,7 @@ var max_payload=0
 var available_us=0
 var budget=18000 if "--low-bandwidth" in OS.get_cmdline_user_args() else 64000
 
-func start(code,host):
+func configure(code,host):
 	for direction in (["host","guest"] if host else ["guest","host"]):
 		var secret="nightshift-4/"+direction+"/"+code
 		enc.append(("cipher/"+secret).sha256_buffer())
@@ -37,6 +44,10 @@ func start(code,host):
 		var topic=field("nightshift/4/"+("path/"+secret).sha256_text().left(32))
 		if enc.size()==1: outbox=topic
 		else: inbox=topic
+func start(code,host):
+	configure(code,host)
+	open_socket()
+func open_socket():
 	socket.supported_protocols=PackedStringArray(["mqtt"])
 	socket.inbound_buffer_size=65536
 	socket.outbound_buffer_size=32768
@@ -85,18 +96,25 @@ func poll(dt):
 				size|=(b&127)<<((pos-1)*7)
 				pos+=1
 				if b<128: break
+			if size>4096:
+				error="Oversized relay frame."
+				return
 			if pos+size>incoming.size(): break
+			if not events_limit.allow(840 if shared else 180,128):
+				rejected+=1
+				incoming=incoming.slice(pos+size)
+				continue
 			parse(incoming[0],incoming.slice(pos,pos+size))
 			incoming=incoming.slice(pos+size)
 func parse(kind,data):
 	if kind==32 and phase==1:
-		if data.size()!=2 or data[1]!=0:
+		if data!=PackedByteArray([0,0]):
 			error="Relay refused connection."
 			return
 		write(130,PackedByteArray([0,1])+inbox+PackedByteArray([0]))
 		phase=2
 	elif kind==144 and phase==2:
-		if data.size()!=3 or data[2]!=0:
+		if data!=PackedByteArray([0,1,0]):
 			error="Room unavailable."
 			return
 		phase=3
@@ -107,11 +125,12 @@ func parse(kind,data):
 func sign_data(key,data):
 	return crypto.hmac_digest(HashingContext.HASH_SHA256,key,data)
 func send(op,values=[],fast=false,probe=false):
+	if (shared or not direct_allowed) and (probe or op in [22,23,24]): return false
 	if not online: return false
 	if fast and op in [5,7] and not direct.ready:
 		dropped+=1
 		return false
-	var via_udp=probe or (fast and direct.ready)
+	var via_udp=direct_allowed and not shared and (probe or (fast and direct.ready))
 	if fast and not via_udp and socket.get_current_outbound_buffered_amount()>3072:
 		dropped+=1
 		return false
@@ -146,7 +165,11 @@ func send(op,values=[],fast=false,probe=false):
 	max_payload=maxi(max_payload,payload.size())
 	return true
 func receive(data,via_udp=false):
+	if via_udp and (shared or not direct_allowed or data.size()>1200): return
 	if data.size()<64 or data.size()>(3072 if shared else 2048) or data.size()%16!=0: return
+	if packets.size()>=128 or not ingress.allow(840 if shared else 150,96) or not volume.allow(196608,98304,data.size()):
+		rejected+=1
+		return
 	var sealed=data.slice(0,data.size()-32)
 	if not crypto.constant_time_compare(sign_data(mac[1],sealed),data.slice(data.size()-32)): return
 	var aes=AESContext.new()
@@ -155,16 +178,23 @@ func receive(data,via_udp=false):
 	aes.finish()
 	var number=body.decode_u32(0)
 	var count=body.decode_u16(6)
+	if number==0 or ((count+23)&~15)!=body.size(): return
 	if (not via_udp and not shared and number<=last) or count>body.size()-8 or count%4: return
 	var values=body.slice(8,count+8).to_float32_array()
 	for x in values:
 		if not is_finite(x) or absf(x)>100000000.: return
 	var op=body.decode_u16(4)
 	if shared:
-		if not values.size(): return
+		if op<29 and op!=10 or op>45 or not values.size() or values[0]<0 or values[0]>16777215 or values[0]!=floor(values[0]): return
 		var id=int(values[0])
 		if number<=sequences.get(id,0) or (not sequences.has(id) and sequences.size()>=128): return
+		if not limits.has(id): limits[id]=Guard.new()
+		if not limits[id].allow(90,48):
+			rejected+=1
+			return
 		sequences[id]=number
+	elif op==22 and not direct_allowed: return
+	elif not via_udp and op in [5,7,23,24]: return
 	rx+=1
 	rx_bytes+=data.size()
 	if via_udp:

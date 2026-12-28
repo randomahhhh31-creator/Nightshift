@@ -84,7 +84,7 @@ func start(test=false):
 	started=true
 	forced="--signal-only" in OS.get_cmdline_user_args()
 	if forced: return
-	if udp.bind(0,"0.0.0.0",262144)!=OK: return
+	if udp.bind(0,"127.0.0.1" if test else "0.0.0.0",262144)!=OK: return
 	loopback=test
 	if test:
 		local=[127,0,0,1,udp.get_local_port()]
@@ -97,7 +97,7 @@ func start(test=false):
 	query=IP.resolve_hostname_queue_item("stun.l.google.com",IP.TYPE_IPV4)
 	binding=PackedByteArray([0,1,0,0,33,18,164,66])+Crypto.new().generate_random_bytes(12)
 func mapped(b):
-	if b.size()<32 or b[0]!=1 or b[1]!=1 or b.slice(4,20)!=binding.slice(4): return
+	if b.size()>1024 or b.size()<32 or b[0]!=1 or b[1]!=1 or b.slice(4,20)!=binding.slice(4): return
 	var i=20
 	while i+4<=b.size():
 		var kind=b[i]*256+b[i+1]
@@ -112,12 +112,15 @@ func mapped(b):
 			return
 		i+=(size+3)&~3
 func candidate(v):
-	if v.size()==9 and local6 and v[0]>=8192 and v[0]<16384 and v[8]>=1024 and v[8]<=65535:
+	if not udp.is_bound() or v.size() not in [5,9]: return
+	for x in v:
+		if not is_finite(x) or x!=floor(x): return
+	if v.size()==9 and not remote6 and local6 and v[0]>=8192 and v[0]<16384 and v[8]>=1024 and v[8]<=65535:
 		for x in v:
 			if x<0 or x>65535 or x!=floor(x): return
 		remote6=Array(v).map(func(x): return int(x))
 		return
-	if v.size()!=5 or (ready and remote!="") or v[4]<1024 or v[4]>65535: return
+	if v.size()!=5 or remote!="" or v[4]<1024 or v[4]>65535: return
 	for i in 4:
 		if v[i]<0 or v[i]>255: return
 	var ip="%d.%d.%d.%d"%[v[0],v[1],v[2],v[3]]
@@ -146,7 +149,7 @@ func poll(dt,bus):
 		attempts+=1
 		udp.set_dest_address(stun,19302)
 		udp.put_packet(binding)
-	if (local or local6) and elapsed>=next_offer and not ready:
+	if (local or local6) and elapsed>=next_offer and (not ready or elapsed<9.):
 		next_offer=elapsed+(2. if elapsed<22. else 8.)
 		if local: bus.send(22,local)
 		if local6: bus.send(22,local6)
@@ -160,7 +163,7 @@ func poll(dt,bus):
 	for i in mini(96,udp.get_available_packet_count()):
 		var data=udp.get_packet()
 		var ip=udp.get_packet_ip()
-		if ip==stun and udp.get_packet_port()==19302: mapped(data)
+		if stun!="" and local.is_empty() and ip==stun and udp.get_packet_port()==19302: mapped(data)
 		elif ip==remote and udp.get_packet_port()==port: bus.receive(data,true)
 	ready=elapsed-last_echo<1.35
 	if (remote!="" or remote6) and elapsed>=next_probe:

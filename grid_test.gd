@@ -1,4 +1,18 @@
 extends SceneTree
+# In-memory MQTT fanout, no public broker or external traffic.
+class TestBus extends "res://room_relay.gd":
+	static var rooms=[]
+	func open_socket():
+		rooms.append(self)
+		online=true
+		phase=3
+	func poll(_dt): pass
+	func write(kind,body):
+		if kind!=48: return
+		for bus in rooms:
+			if bus.inbox==outbox: bus.parse(kind,body)
+class TestLink extends "res://duel.gd":
+	func create_bus(): return TestBus.new()
 class TestUI:
 	var options=false
 	func close(): pass
@@ -6,7 +20,7 @@ class Game extends Node:
 	const Course=preload("res://course.gd")
 	const Drive=preload("res://drive.gd")
 	var road=Course.new()
-	var link=preload("res://duel.gd").new()
+	var link=TestLink.new()
 	var social=TestUI.new()
 	var touch=preload("res://touch.gd").new()
 	var choice=0
@@ -62,6 +76,10 @@ func run():
 		if peers.all(func(g): return g.mode=="finish"):
 			var seats={}
 			for g in peers:
+				var bus=g.link.relay
+				assert(bus.shared and not bus.direct_allowed and not bus.direct.started)
+				assert(not bus.direct.udp.is_bound() and not bus.direct.ipv6.is_bound() and bus.direct.query==-1)
+				assert(not bus.send(22,[127,0,0,1,9999]) and not bus.send(23,[1],false,true))
 				seats[g.sim.player.id]=true
 				if g.link.names[g.sim.player.id]!=g.link.username or g.sim.player.place<=0 or g.sim.player.model!=g.choice:
 					print("WRONG DRIVER")

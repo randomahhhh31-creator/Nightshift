@@ -1,6 +1,26 @@
 extends Node
 # Online rooms use outbound WebSockets. Direct ENet remains available for LAN.
 const PORT=31846
+const Guard=preload("res://net_guard.gd")
+var attempts=Guard.new()
+var rpc_limit=Guard.new()
+var expires_at=0
+var connect_ms=0
+var warning:ConfirmationDialog
+func confirm_direct(host):
+	if is_instance_valid(warning): return
+	warning=ConfirmationDialog.new()
+	warning.title="Trusted duel only"
+	warning.dialog_text="Direct UDP shares your public IP with the other driver.\nOnly continue with someone you trust.\nUse HOST 12 for relay-only play, even with two drivers."
+	warning.ok_button_text="Share IP and connect"
+	add_child(warning)
+	var original=code
+	warning.canceled.connect(warning.queue_free)
+	warning.confirmed.connect(func():
+		warning.queue_free()
+		if panel and not peer and not relay and original==code: connect_room(host,false,true))
+	warning.popup_centered()
+
 var game
 var peer
 var server=false
@@ -83,7 +103,7 @@ func transmit(op,values):
 	elif peer and opponent: control.rpc_id(opponent,op,PackedFloat32Array(values))
 @rpc("any_peer","call_remote","reliable")
 func control(op:int,v:PackedFloat32Array):
-	if v.size()>512: return
+	if not rpc_limit.allow(120,64) or v.size()>512: return
 	if not active:
 		if server or sender()!=1 or op!=13: return
 	elif sender()!=opponent: return
@@ -113,16 +133,15 @@ func advertise():
 	transmit(13,config())
 func probe(op,id):
 	if grid:
-		grid.send(41,[id])
-		return true
+		if grid.ids.size()<2: return false
+		return grid.send(41,[id])
 	if relay: return relay.send(op,[id],true)
 	elif peer and opponent:
-		measure.rpc_id(opponent,op,id)
-		return true
+		return rpc_id(opponent,"measure",op,id)==OK
 	return false
 @rpc("any_peer","call_remote","unreliable",3)
 func measure(op:int,id:int):
-	if active and sender()==opponent and op in [20,21]: handle(op,[id])
+	if rpc_limit.allow(120,64) and active and sender()==opponent and op in [20,21]: handle(op,[id])
 func enter_room():
 	stats=preload("res://net_stats.gd").new()
 	if peer or relay: stats.start(server)
@@ -176,19 +195,27 @@ func return_room():
 	deadline=0.
 	game.social.options=false
 	game.touch.clear()
-func connect_room(as_host,large=false):
+func create_bus(): return preload("res://room_relay.gd").new()
+func connect_room(as_host,large=false,consent=false):
+	var protected_room=large if as_host else code.begins_with("FA12")
+	if not protected_room and not consent and not test_loopback:
+		confirm_direct(as_host)
+		return
+	connect_ms=Time.get_ticks_msec()
+	expires_at=connect_ms+600000
 	server=as_host
 	entry=false
 	if server:
 		code=Crypto.new().generate_random_bytes(12).hex_encode().to_upper()
 		if large: code="FA12"+code.right(20)
 		elif code.begins_with("FA12"): code="B"+code.right(23)
-	relay=preload("res://room_relay.gd").new()
+	relay=create_bus()
 	ready_online=false
 	deadline=20.
 	idle=0.
 	retry=0.
 	message="Connecting to online relay..."
+	relay.direct_allowed=not protected_room
 	relay.start(code,server)
 	if code.begins_with("FA12"):
 		grid=preload("res://grid_room.gd").new()
@@ -264,7 +291,10 @@ func send_state(sim,final):
 const BOT_FIELDS=["d","x","v","lateral","steering","drift","twist","braking","lap","place","finish"]
 @rpc("authority","call_remote","unreliable_ordered",2)
 func state(data:PackedFloat32Array):
-	if active and data.size()<=512: handle(7,data)
+	if not active or data.size()>512 or not rpc_limit.allow(120,64): return
+	for x in data:
+		if not is_finite(x) or absf(x)>100000000.: return
+	handle(7,data)
 func pack_damage(c):
 	var data=[c.id,c.damage_version]
 	for v in [c.wear,c.wheel_damage]:
@@ -430,8 +460,15 @@ func failed(): shutdown("Connection lost. Check the network and host code.")
 func departed(id):
 	if id==opponent: failed()
 func arrived(id):
-	if server and not opponent: deadline=6.
+	if server and not opponent:
+		if not attempts.allow(1,4) or not Guard.local_ip(peer.get_peer(id).get_remote_address()):
+			peer.disconnect_peer(id)
+			return
+		deadline=6.
 func _process(dt):
+	if server and (relay or peer) and not active and Time.get_ticks_msec()>expires_at:
+		shutdown("Invite expired. Create a fresh room.")
+		return
 	var t=Time.get_ticks_usec()
 	if grid: grid.poll(dt)
 	elif relay: poll_room(dt)
@@ -445,27 +482,26 @@ func _process(dt):
 		deadline-=dt
 		if deadline<=0.: failed()
 func list_ips():
-	addresses.clear()
-	for ip in IP.get_local_addresses():
-		if ip.contains(":") or ip.begins_with("127.") or ip.begins_with("169."): continue
-		if ip.begins_with("100."): addresses.push_front(ip)
-		else: addresses.append(ip)
-	if addresses.is_empty(): addresses.append("127.0.0.1")
+	addresses=Guard.interfaces()
 	selected=0
 func invite(ip):
 	var result=""
 	for part in ip.split("."): result+="%02X"%int(part)
 	return result+"%08X"%nonce
-func host():
+func host(index=0):
 	list_ips()
+	selected=index%addresses.size()
+	connect_ms=Time.get_ticks_msec()
+	expires_at=connect_ms+600000
 	server=true
 	peer=ENetMultiplayerPeer.new()
+	peer.set_bind_ip(addresses[selected])
 	if peer.create_server(PORT,1)!=OK:
 		shutdown("UDP 31846 unavailable. Close any other room.")
 		return
 	multiplayer.multiplayer_peer=peer
 	nonce=Crypto.new().generate_random_bytes(4).decode_u32(0)
-	code=invite(addresses[0])
+	code=invite(addresses[selected])
 	message="Waiting for a driver"
 func join():
 	if code.length()==24 and code.is_valid_hex_number():
@@ -476,6 +512,10 @@ func join():
 		return
 	var ip=PackedStringArray()
 	for i in 4: ip.append(str(code.substr(i*2,2).hex_to_int()))
+	if not Guard.local_ip(".".join(ip)):
+		message="LAN requires a private IPv4 address."
+		return
+	connect_ms=Time.get_ticks_msec()
 	nonce=code.right(8).hex_to_int()
 	server=false
 	entry=false
@@ -492,7 +532,8 @@ func connected():
 func hello(key:int,model:int,auto:bool,nick:String):
 	if not server or opponent or not peer and not relay: return
 	var id=sender()
-	if (not relay and key!=nonce) or model<0 or model>3:
+	if Time.get_ticks_msec()>expires_at or nick.length()>64 or (not relay and key!=nonce) or model<0 or model>3:
+		if not peer: return
 		peer.disconnect_peer(id)
 		deadline=0.
 		return
@@ -531,18 +572,19 @@ func begin(count):
 	deadline=25.
 @rpc("any_peer","call_remote","reliable")
 func loaded():
-	if server and sender()==opponent and game.countdown>10.:
+	if server and active and opponent and sender()==opponent and game.mode=="count" and game.countdown>10.:
 		deadline=0.
 		game.countdown=3.
 		if relay: relay.send(4,[3.,round_id])
 		else: go.rpc_id(opponent)
 @rpc("authority","call_remote","reliable")
 func go():
+	if not active or game.mode!="count": return
 	deadline=0.
 	game.countdown=3.
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func drive(race_id:int,seq:int,keys:Vector3):
-	if race_id!=round_id: return
+	if race_id!=round_id or (peer and not rpc_limit.allow(120,64)): return
 	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent or seq<=ack or not keys.is_finite(): return
 	stats.mark()
 	ack=seq
@@ -550,6 +592,7 @@ func drive(race_id:int,seq:int,keys:Vector3):
 	elapsed=0.
 @rpc("any_peer","call_remote","reliable")
 func command(key:int):
+	if peer and not rpc_limit.allow(120,64): return
 	if not server or not active or game.mode not in ["count","race"] or sender()!=opponent: return
 	var c=game.sim.cars[1]
 	if c.place: return
@@ -614,7 +657,6 @@ func tick(dt,keys):
 func visual_yaw(c):
 	if not active or server or game.mode!="race": return 0.
 	return motion.yaw_errors[c.id]
-@rpc("authority","call_remote","reliable")
 func damage(id:int,dents:Array,strikes:Array,wear:Vector4,wheels:Vector4,hit:float):
 	if not active or id<0 or id>1 or dents.size()>12 or strikes.size()!=dents.size(): return
 	var c=game.sim.cars[id]
@@ -650,8 +692,10 @@ func key(e):
 		if ready_online and server and k==KEY_C: DisplayServer.clipboard_set(code)
 	elif peer and server:
 		if k==KEY_TAB:
-			selected=(selected+1)%addresses.size()
-			code=invite(addresses[selected])
+			var index=selected+1
+			shutdown()
+			panel=true
+			host(index)
 		if k==KEY_C: DisplayServer.clipboard_set(code)
 	elif not peer:
 		if k==KEY_H: connect_room(true)

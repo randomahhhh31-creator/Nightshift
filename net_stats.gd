@@ -1,5 +1,6 @@
 extends RefCounted
-const HEADER="ms,path,rtt_ms,jitter_ms,probe_timeout_pct,max_update_gap_ms,max_frame_ms,max_correction_m,coalesced_snapshots,send_skips,assessment,median_ms,p95_ms,age_since_update_ms,role,max_poll_us,interruptions,stale_snapshots,nat,endpoint,region,tx_pps,rx_pps,up_payload_Bps,down_payload_Bps,ws_queue_B,udp_missing_after64,udp_observed_window_total,late,duplicates,stale_datagrams,max_payload_B,pending_probes,wss_unconfirmed,enet_loss_pct,stun_attempts,mapped4,local6,remote4,remote6"
+const HEADER="ms,path,rtt_ms,jitter_ms,probe_timeout_pct,max_update_gap_ms,max_frame_ms,max_correction_m,coalesced_snapshots,send_skips,assessment,median_ms,p95_ms,age_since_update_ms,role,max_poll_us,interruptions,stale_snapshots,nat,endpoint,region,tx_pps,rx_pps,up_payload_Bps,down_payload_Bps,ws_queue_B,udp_missing_after64,udp_observed_window_total,late,duplicates,stale_datagrams,max_payload_B,pending_probes,wss_unconfirmed,enet_loss_pct,stun_attempts,mapped4,local6,remote4,remote6,p99_ms,setup_ms,rejected"
+var setup_ms=-1
 var acked=0
 var frame_at=0
 var cpu=0
@@ -8,7 +9,7 @@ var interruptions=0
 var role=""
 var times=[]
 var prev=[0,0,0,0]
-var stamp=0
+var stamp=Time.get_ticks_msec()
 var extra=""
 var stalled=false
 var ping=-1.
@@ -17,7 +18,7 @@ var loss=0.
 var pending={}
 var samples=[]
 var token=0
-var next=0
+var next=Time.get_ticks_msec()+500
 var report=0
 var gap=0
 var last_state=0
@@ -56,7 +57,9 @@ func tick(link,dt):
 	frame=maxf(frame,now-frame_at if frame_at else dt*1000.)
 	frame_at=now
 	var path="LAN"
-	if link.relay: path="P2P" if link.relay.direct.ready else "WSS"
+	if link.relay: path="P2P" if link.relay.direct.ready else ("WSS" if link.grid else "SIGNAL")
+	if setup_ms<0 and (not link.relay or path=="P2P" or (link.grid and link.grid.ids.size()>1)):
+		setup_ms=now-link.connect_ms
 	if path!=route:
 		if route=="P2P": interruptions+=1
 		route=path
@@ -66,11 +69,14 @@ func tick(link,dt):
 		ping=-1.
 		jitter=0.
 		loss=0.
-		next=0
+		next=now+500
 	for id in pending.keys():
 		if now-pending[id]>1800:
 			pending.erase(id)
 			sample(false)
+	if link.grid and link.grid.ids.size()<2:
+		pending.clear()
+		next=now+500
 	if now>=next:
 		next=now+(3500 if link.grid else 500)
 		token=(token+1)%65536
@@ -115,13 +121,14 @@ func tick(link,dt):
 		for peer in h.get_peers():
 			enet_loss=str(snappedf(peer.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS)*100./ENetPacketPeer.PACKET_LOSS_SCALE,.001))
 		extra="ENet UDP   med/p95 %d/%d   update age %d   max poll %d us"%[median,tail,age,cpu]
-	fields.append_array([pending.size(),str(bus.seq-acked) if bus else "NA",enet_loss])
+	fields.append_array([pending.size(),str(bus.seq-acked) if bus and not link.grid else "NA",enet_loss])
 	if bus:
 		var d=bus.direct
 		fields.append_array([d.attempts,int(not d.local.is_empty()),int(not d.local6.is_empty()),int(d.remote!=""),int(not d.remote6.is_empty())])
 		if not link.grid: bus.send(25,[bus.last])
 	else:
 		fields.append_array(["NA","NA","NA","NA","NA"])
+	fields.append_array([sorted[ceili(sorted.size()*.99)-1] if sorted else -1,setup_ms,bus.rejected if bus else 0])
 	cpu=0
 	if log_file:
 		var row=PackedStringArray([str(now),route,str(roundi(ping)),str(roundi(jitter)),str(roundi(loss)),str(gap),str(roundi(frame)),str(snappedf(peak,.01)),str(skipped),str(link.relay.dropped if link.relay else 0),diagnosis])

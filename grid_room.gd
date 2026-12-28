@@ -33,7 +33,7 @@ func open(l):
 	l.rounds=game.laps
 	l.bots=0
 func send(op,v=[],fast=false):
-	bus.send(op,[me]+Array(v),fast)
+	return bus.send(op,[me]+Array(v),fast)
 func activate():
 	if link.active: return
 	link.enter_room()
@@ -58,12 +58,13 @@ func read_roster(op,v):
 		if pos+4>v.size(): return
 		var length=int(v[pos+3])
 		if length<1 or length>48 or pos+4+length>v.size() or v[pos+1]<0 or v[pos+1]>3: return
+		if v[pos]<0 or v[pos]>16777215 or v[pos]!=floor(v[pos]) or order.has(int(v[pos])) or v[pos+2] not in [0.,1.]: return
 		order.append(int(v[pos]))
 		cars.append(int(v[pos+1]))
 		gear.append(int(v[pos+2]))
 		drivers.append(link.decode_text(v.slice(pos+4,pos+4+length),12))
 		pos+=4+length
-	if not order.has(me) or order[0]!=0: return
+	if pos!=v.size() or not order.has(me) or order[0]!=0: return
 	slot=order.find(me)
 	ids=order
 	models=cars
@@ -102,6 +103,8 @@ func remove(id):
 	if i<1: return
 	for arr in [ids,models,autos,link.names]: arr.remove_at(i)
 	seen.erase(id)
+	keys.erase(id)
+	last_chat.erase(id)
 	link.messages.clear()
 func depart(id):
 	if game.mode=="menu":
@@ -162,11 +165,11 @@ func receive(op,v):
 	var n=v.size()
 	if link.server:
 		if id<=0: return
-		if op==29 and n>=3 and not ids.has(id):
-			if game.mode!="menu" or ids.size()>=LIMIT:
+		if op==29 and n>=3 and n<=50 and not ids.has(id):
+			if Time.get_ticks_msec()>link.expires_at or game.mode!="menu" or ids.size()>=LIMIT:
 				send(40,[id])
 				return
-			if v[0]<0 or v[0]>3: return
+			if v[0]<0 or v[0]>3 or v[0]!=floor(v[0]) or v[1] not in [0.,1.]: return
 			var nick=link.decode_text(v.slice(2),12)
 			if not nick: return
 			ids.append(id)
@@ -204,7 +207,7 @@ func receive(op,v):
 	elif op in [30,31]: read_roster(op,v)
 	elif not link.active: return
 	elif op==33 and n==2 and v[0]==link.round_id and game.mode=="count" and game.countdown>10.: game.countdown=clampf(v[1],0.,3.)
-	elif op in [34,38]: apply_state(v,op==38)
+	elif op in [34,38] and game.mode in ["race","count"]: apply_state(v,op==38)
 	elif op==37 and n>1 and v[0]>=0 and v[0]<ids.size(): link.log_line(int(v[0]),link.decode_text(v.slice(1),100))
 	elif op==42 and n==2 and v[0]==me: link.stats.pong(int(v[1]))
 	elif op==41 and n==1 and slot==1: send(43,[v[0]])

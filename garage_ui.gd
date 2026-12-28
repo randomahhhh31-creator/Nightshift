@@ -117,10 +117,10 @@ func room(g):
 				if l.peer: button(g,Rect2(358,541,564,92),"CHANGE NETWORK   /   "+l.addresses[l.selected],KEY_TAB,BUTTON,21)
 	else:
 		g.label(l.message if l.message else "The host chooses the circuit and lap count.",640,210,22,DIM,false,1)
-		button(g,Rect2(74,254,554,138),"HOST ONLINE",KEY_H,g.Y,32)
+		button(g,Rect2(74,254,554,138),"DIRECT DUEL",KEY_H,g.Y,32)
 		button(g,Rect2(653,254,554,138),"JOIN CODE",KEY_J,g.ICE,32)
 		button(g,Rect2(356,428,568,114),"HOST ON LAN",KEY_L)
-	if not l.entry: g.label("Online via EMQX     ·     Keep your code private",640,684,19,DIM,false,1)
+	if not l.entry: g.label("HOST 12 uses relay only   ·   DUEL shares IPs   ·   LAN is unencrypted",640,684,19,DIM,false,1)
 func draw(g):
 	buttons.clear()
 	if g.credits and g.credits.visible:

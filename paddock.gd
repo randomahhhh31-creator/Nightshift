@@ -15,7 +15,7 @@ class Feed extends "res://room_relay.gd":
 			var offset=2+data[0]*256+data[1]
 			if offset<data.size(): receive(data.slice(offset))
 	func receive(data,_udp=false):
-		if data.size()>2500 or events.size()>=512: return
+		if data.size()>2500 or events.size()>=128 or not ingress.allow(50,100): return
 		var item=JSON.parse_string(data.get_string_from_utf8())
 		if item is Dictionary: events.append(item)
 	func publish(item):
@@ -123,7 +123,7 @@ func tick():
 		if now-people[id].time>16500: people.erase(id)
 	if offer and (now>offer.until or not available()): offer={}
 	if target:
-		if (g.link.active and not g.link.grid) or not g.link.relay or now>expires:
+		if (g.link.active and not g.link.grid) or not g.link.relay or now>expires or now>g.link.expires_at:
 			target={}
 		elif g.link.ready_online and now>=sent:
 			sent=now+4500
@@ -174,6 +174,9 @@ func receive(row,now,envelope={}):
 	people[id]=row
 func invite(row):
 	if not (available() or (g.link.grid and g.link.server and g.mode=="menu")) or not feed or not feed.online: return
+	if g.link.grid and Time.get_ticks_msec()>g.link.expires_at:
+		status="Invite expired. Reopen the room."
+		return
 	target=row.duplicate()
 	target.id=row.get("device",row.id)
 	sent=0
@@ -181,7 +184,7 @@ func invite(row):
 	shown=false
 	if g.link.grid: return
 	g.link.panel=true
-	g.link.connect_room(true)
+	g.link.connect_room(true,true)
 	next=0
 var ignored=""
 func decline():
