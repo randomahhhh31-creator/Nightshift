@@ -5,6 +5,7 @@ extends SceneTree
 #   weave   hard turns in changing directions, no attack
 #   fight   turns after the AI with a human delay and aiming error, fires, drops a decoy when warned
 #   hunt    the real match start and respawns against a good pilot who stays behind the AI and manages speed
+#   idle    the real match start, then straight on without defending
 #   tail    like hunt, but starts 1 km behind the AI
 #   flee    runs flat out and turns only when shot at
 var ok=true
@@ -26,7 +27,7 @@ func run():
 	g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
 	if g.panel.visible: g.toggle()
-	g.sams=false
+	g.sams=o.has("sams")
 	g.duration=100000.
 	a=g.arena
 	a.seekers.dice.seed=7
@@ -121,6 +122,7 @@ func human(style):
 	var start=[p.get_meta("home"),ai.get_meta("home")]
 	var t=blank()
 	var out={"kills":0,"deaths":0,"missiles":0,"rounds":0,"hits":0.,"first":[],"passes":0,"crash":0,"best":[],"decoyed":0}
+	for s in a.sites: s.visible=g.sams
 	for r in range(int(o.get("from","0")),int(o.runs)):
 		g.scenario=20.
 		for s in a.shots: s.node.queue_free()
@@ -131,12 +133,12 @@ func human(style):
 		p.set_meta("home",Vector3(0,2100,3000))
 		ai.set_meta("home",Vector3(0,2100,3000)+side)
 		ai.set_meta("frame",r%3)
-		if style in ["hunt","tail"]:
+		if style in ["hunt","tail","idle"]:
 			p.set_meta("home",start[0])
 			ai.set_meta("home",start[1])
 		a.revive(p)
 		a.revive(ai)
-		if style=="hunt": a.arrive(ai)
+		if style in ["hunt","idle"]: a.arrive(ai)
 		if r%4==0 and style not in ["hunt","tail"]:
 			ai.rotation.y=PI
 			ai.linear_velocity=Vector3.BACK*205.
@@ -165,6 +167,7 @@ func human(style):
 			p.throttle=1.3 if p.heat<.85 and not p.cooked and (style=="flee" or i%900<420) else 1.
 			var safe=p.clearance>420.
 			match style:
+				"idle": goal=Vector3(0,0,-1)
 				"cruise": goal=Vector3(sin(i*.0004),0,-cos(i*.0004)).normalized()
 				"weave":
 					if g.scenario>turn_at:
@@ -191,7 +194,7 @@ func human(style):
 			if not safe: goal=(goal*Vector3(1,.2,1)+Vector3.UP*.5).normalized()
 			elif p.position.y>4500.: goal=(goal+Vector3.DOWN*.4).normalized()
 			wait-=1./60.
-			if a.danger and wait<=0. and style!="cruise":
+			if a.danger and wait<=0. and style not in ["cruise","idle"]:
 				wait=1.3
 				a.handle("flare" if a.missile_type==1 else "chaff")
 			var plan=p.plan(goal,way)

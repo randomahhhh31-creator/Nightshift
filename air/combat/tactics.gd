@@ -39,10 +39,11 @@ func reset(unit):
 	unit.set_meta("decoy_wait",0.)
 	unit.set_meta("trigger",0.)
 	unit.set_meta("gun_wait",0.)
-func nearest(a,owner,limit):
+# Ground launchers are on the AI side. They only look for players.
+func nearest(a,owner,limit,players=false):
 	var best=null
 	for j in a.g.actors:
-		if not j.visible or j==owner: continue
+		if not j.visible or j==owner or (players and j.get_meta("ai",false)): continue
 		var dist=j.position.distance_to(owner.position)
 		if dist<limit:
 			best=j
@@ -129,7 +130,7 @@ func score(a,j,m,s,lv):
 	# Someone sits behind it. It keeps turning at them first. If that does not help, it dives away
 	# once and pulls back up into them. It never just defends.
 	if m.tailed>BEAR[lv] and time-m.broke>14.: v[DEFEND]=.95
-	if m.state==DEFEND and not s.missile and time-m.since<BREAK: v[DEFEND]=.95
+	if m.state==DEFEND and time-m.broke<BREAK: v[DEFEND]=.95
 	if s.missile:
 		if m.noticed<0.: m.noticed=time
 		if time-m.noticed>REACT[lv] and s.tti<[0.,2.6,3.4,3.][lv]: v[DEFEND]=1.5
@@ -184,7 +185,7 @@ func step(a,j,dt):
 	var lv=level(j)
 	var m=j.get_meta("mind")
 	var s=look(a,j,m,lv)
-	var tailed=s.foe and s.off>1.5 and s.dist<1500. and s.aimed<.9
+	var tailed=s.foe and s.off>1.5 and s.dist<1300. and s.aimed<.6
 	m.tailed=m.tailed+dt if tailed else maxf(0.,m.tailed-dt*2.)
 	m.think-=dt
 	if m.think<=0. or (not s.foe and m.state not in [SEARCH,RETURN,STALL,TERRAIN,DAMAGED,DEFEND]) or (s.room<240. and m.state!=TERRAIN) or (j.stalled and m.state!=STALL):
@@ -364,4 +365,4 @@ func arm(a,j,m,s,lv,time,dt):
 	tracking.erase(j)
 func ground(a,dt):
 	for site in a.sites:
-		acquire(a,site,nearest(a,site,5200.) if a.g.sams and site.visible and skill>0 else null,dt)
+		acquire(a,site,nearest(a,site,5200.,true) if a.g.sams and site.visible and skill>0 else null,dt)

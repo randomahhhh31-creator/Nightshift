@@ -108,6 +108,11 @@ func run():
 	j.position=Vector3(13500,3000,0)
 	p.position=Vector3(13500,3000,-5000)
 	check(think()=="RETURNING","returns to the area")
+	# Ground launchers help the AI. They fire at players only.
+	place(Vector3(0,0,900))
+	site.show()
+	site.position=j.position+Vector3(600,-900,0)
+	check(ai.nearest(a,site,5200.,true)==p,"ground launchers ignore the AI")
 	# Weaker pilots notice later and shoot worse, with the same aircraft.
 	var delay={}
 	for level in [1,3]:

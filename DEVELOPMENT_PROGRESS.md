@@ -12,19 +12,21 @@ The owner reported that the AI never chased and was no threat. Causes:
 1. AI jets started and came back about 860 m in front of the player, flying away. Every fight began with the player behind them. The test scenarios used other openings, so they missed it.
 2. The AI held back in turns to save speed and lost every even turning fight. The tests counted kills, not who was behind whom.
 
-Now AI jets arrive 3.3 to 3.9 km ahead, facing the player. They turn hard the whole time. DEFENSIVE is only for a missile, or for one 5.5 s dive when someone has stayed behind for 3 s (Ace), at most every 14 s.
+3. Ground launchers also fired at AI jets, so in a normal match they kept dodging. The test scenarios had the launchers switched off.
 
-Scripted opponent that stays behind the AI and manages its speed, from the real match start (`dogfight.gd -- part=hunt`):
+Launchers now fire at players only. AI jets arrive 3.3 to 3.9 km ahead, facing the player. They turn hard the whole time. DEFENSIVE is only for a missile, or for one 5.5 s dive when someone has stayed behind for 3 s (Ace), at most every 14 s.
+
+Scripted opponent that stays behind the AI and manages its speed, from the real match start (`dogfight.gd -- part=hunt sams=1`; the first playtest build was measured without launchers):
 
 | | Kills / losses | Missiles per min | Gun passes per min | AI chased | AI defensive |
 |---|---|---|---|---|---|
 | Ace, first playtest build | 0 / 1 | 0 | 0 | 67% | 34% |
 | Regular, first playtest build | 0 / 2 | .2 | .2 | 63% | 31% |
-| Ace, now | 9 / 3 | 2.6 | 1.9 | 37% | 12% |
-| Regular, now | 8 / 2 | 1.8 | 1.8 | 43% | 17% |
-| Cadet, now | 7 / 4 | 2.1 | 1.9 | 39% | 10% |
+| Ace, now | 7 / 2 | 1.6 | 1.6 | 42% | 13% |
+| Regular, now | 6 / 1 | 1.3 | 1.3 | 46% | 12% |
+| Cadet, now | 9 / 8 | 3.3 | 2.8 | 29% | 2% |
 
-If the pursuer already starts 1 km behind (`part=tail`), Ace goes 5 / 7. Against an opponent that dodges it goes 8 / 0. The scripted opponent is not a person.
+If the pursuer already starts 1 km behind (`part=tail`), Ace goes 5 / 9. Against one that dodges it goes 12 / 0, and against one that flies straight 14 / 0, without defending. Small changes move these counts by a few kills, so treat them as rough. The scripted opponent is not a person.
 
 ## Done before the playtest
 - **Flight**: component flight model, three aircraft as data files, stall and recovery, energy loss in turns, ground effect, gear, takeoff and landing, optional limiter and automatic gear.
