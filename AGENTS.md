@@ -6,9 +6,10 @@ Keep Racing and Air separate. Use existing GDScript conventions and Godot 4.5. T
 If `LOCAL.md` exists (Git-ignored), read it for tool paths on this machine before installing anything. Update this section when project state changes.
 
 State on 2026-12-28:
-- Racing 1.8.0, Air 1.8.0 and launcher 1.3.0 are published with owner approval. Remote main and tag v1.8.0 are 77fe39f. Where release/AUDIT, release/README, KNOWN_ISSUES or NETWORK_SECURITY say local, unmerged or unpublished, they predate this. No further release is approved.
+- Racing 1.8.0, Air 1.8.0 and launcher 1.3.0 are published with owner approval. Remote main and tag v1.8.0 are 77fe39f. No further release is approved.
 - Editor tests in CONTRIBUTING passed at 77fe39f in a fresh clone. The backend test was not run (no Node 24). Docker was not rebuilt.
 - Pending: physical Android install, update and rollback; physical controller; WAN tests from India. The backend request-size limit in backend/ is not deployed.
+- Networking, branch network/latency-baseline: relay loss is the public broker dropping messages above about 10/s per client, and the latency is its Ireland and Oregon location. Evidence and options are in NETWORK_SECURITY. relay_probe_test.gd repeats the measurement. No transport code changed. Next: owner picks an option. Recommended is pacing to 8 messages/s, then a relay-only TURN prototype against local coturn. Never add a silent direct fallback.
 - air/ is the only public copy of Air. It came from a private Air repository whose history must not be imported here. Its notes about publishing do not override the approval rule above.
 
 Owner preference for new content: use existing freely licensed assets and tested open-source code rather than generating art, audio or models. Record source and license in the asset manifest or notices.

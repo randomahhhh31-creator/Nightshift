@@ -6,7 +6,7 @@ Two Godot 4.5 games. Open `project.godot` for Racing or `air/project.godot` for 
 
 ## Two-game launcher
 
-Install the current launcher once for side-by-side access to Racing and Nightshift Air. Earlier launchers can update Racing only. The two games install independently. Android requires system installer confirmation. Open Air's F2 or SYS menu for pilot name, online list, persistent best scores and account linking. Press Enter in a room for chat. Air binaries and [credits](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Air-Credits.zip) are included in the release. Launcher 1.3 reads separate [Racing](release/racing.json), [Air](release/air.json) and [launcher](release/launcher.json) feeds from main. The links above use the combined bridge release. Older launchers need a one-time launcher upgrade for later independent updates. Candidate feeds become live only after publication. See [release and recovery instructions](release/README.md).
+Install the current launcher once for side-by-side access to Racing and Nightshift Air. Earlier launchers can update Racing only. The two games install independently. Android requires system installer confirmation. Open Air's F2 or SYS menu for pilot name, online list, persistent best scores and account linking. Press Enter in a room for chat. Air binaries and [credits](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Air-Credits.zip) are included in the release. Launcher 1.3 reads separate [Racing](release/racing.json), [Air](release/air.json) and [launcher](release/launcher.json) feeds from main. The links above use the combined bridge release. Older launchers need a one-time launcher upgrade for later independent updates. See [release and recovery instructions](release/README.md).
 
 ![Garage](docs/garage.jpg)
 
@@ -20,7 +20,7 @@ Steer with the left stick. RT accelerates and LT brakes or reverses. A slides, B
 
 ## Windows
 
-Run NightshiftLauncher.exe on 64-bit Windows with .NET Framework 4.8. Click **Install** and then **Play**. Godot is embedded in the game. The launcher uses the latest stable release on this repository. It compares SHA-256 digests and replaces the game only after verifying the download. Use **Roll back** to restore the previous build. Play is available offline once installed.
+Run NightshiftLauncher.exe on 64-bit Windows with .NET Framework 4.8. Click **Install** and then **Play**. Godot is embedded in the game. The launcher reads the separate game and launcher feeds on main. It compares SHA-256 digests and replaces the game only after verifying the download. Use **Roll back** to restore the previous build. Play is available offline once installed.
 
 The launcher manages %LOCALAPPDATA%\Nightshift\Game. A standalone copy elsewhere stays separate. Both use the same Windows profile for saves. Put personal music in a Radio folder beside the game executable. [Driving and radio instructions](PLAY.txt)
 
@@ -91,7 +91,7 @@ The host runs the authoritative simulation. The guest predicts nearby car moveme
 
 ### Multiplayer IP and port security
 
-See the [network audit, diagram, port inventory, measurements and field protocol](NETWORK_SECURITY.md). These local branch changes require matching builds. The Docker build opens no ports. It does not isolate the game when you run it on Windows.
+See the [network audit, diagram, port inventory, measurements and field protocol](NETWORK_SECURITY.md). Use matching builds. The Docker build opens no ports. It does not isolate the game when you run it on Windows.
 
 - **P2P** shares your public IP address with the other driver. Direct play binds an available UDP port on all IPv4 interfaces and, when supported, IPv6. IPv4 discovery uses outbound STUN on UDP 19302. Only share invites with trusted players.
 - **LAN** hosts listen on UDP 31846 on one private IPv4 interface. LAN codes contain the address. LAN traffic is unencrypted. Changing network regenerates the code. New admissions close after ten minutes. Restrict inbound access to trusted local networks. Do not forward this port to the internet.
@@ -112,7 +112,7 @@ Check the PASS output and both benchmark rows for 150 replies and 150 updates. F
 
 ### Diagnosing stutters
 
-The HUD shows the route, smoothed round trip in milliseconds and probe timeout percentage. TIMEOUT counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest-*.csv` or `network-host-*.csv`. Reports are local only. They omit names, addresses, codes and chat.
+The HUD shows the route, smoothed round trip in milliseconds and probe timeout percentage. TIMEOUT counts unanswered game probes after 1.8 seconds over the last 40 completed samples. It does not measure raw wire loss on TCP. On relay rooms a high value during races mostly reflects the public broker discarding messages above its rate cap. In a race use **Room → Copy Network Report** to copy up to 60 seconds of samples. On Windows the latest CSV for each role is in `%APPDATA%/Godot/app_userdata/Nightshift/network-guest-*.csv` or `network-host-*.csv`. Reports are local only. They omit names, addresses, codes and chat.
 
 - High RTT or jitter with normal frame times suggests transport delays.
 - Long update gaps or coalesced packets indicate delayed or bursty delivery. Compare both reports for host stalls.
