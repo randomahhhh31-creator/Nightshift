@@ -1,12 +1,12 @@
 # Nightshift
 
-A Godot 4.5 arcade racer with four cars, seven circuits, up to twelve AI opponents and two-player online races.
+Two Godot 4.5 games. Open `project.godot` for Racing or `air/project.godot` for Air. See [Contributing](CONTRIBUTING.md), [architecture](ARCHITECTURE.md), [known issues](KNOWN_ISSUES.md) and [licenses](THIRD_PARTY_NOTICES.md).
 
 [Windows launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.exe) · [Windows game](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.exe) · [Android launcher](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/NightshiftLauncher.apk) · [Android APK](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Nightshift.apk) · [Releases and checksums](https://github.com/randomahhhh31-creator/Nightshift/releases/latest)
 
 ## Two-game launcher
 
-Install the current launcher once for side-by-side access to Racing and Nightshift Air. Earlier launchers can update Racing only. The two games install independently. Android requires system installer confirmation. Open Air's F2 or SYS menu for pilot name, online list, persistent best scores and account linking. Press Enter in a room for chat. Air binaries and [credits](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Air-Credits.zip) are included in the release. This repository contains Racing, the launchers and directory backend.
+Install the current launcher once for side-by-side access to Racing and Nightshift Air. Earlier launchers can update Racing only. The two games install independently. Android requires system installer confirmation. Open Air's F2 or SYS menu for pilot name, online list, persistent best scores and account linking. Press Enter in a room for chat. Air binaries and [credits](https://github.com/randomahhhh31-creator/Nightshift/releases/latest/download/Air-Credits.zip) are included in the release. Launcher 1.3 reads separate [Racing](release/racing.json), [Air](release/air.json) and [launcher](release/launcher.json) feeds from main. The links above use the combined bridge release. Older launchers need a one-time launcher upgrade for later independent updates. Candidate feeds become live only after publication. See [release and recovery instructions](release/README.md).
 
 ![Garage](docs/garage.jpg)
 
@@ -77,7 +77,7 @@ Both drivers need the same version. Select **Username** in the garage, lobby or 
 
 ![Multiplayer room](docs/room.jpg)
 
-The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **Start Race**. Both players stay connected after the finish. The host can change the settings on the results screen or use **Room → End Race** to return early. Esc or P opens the room menu while driving. Opening menus and typing releases your controls while the race continues.
+The host selects any circuit, 1–5 laps and 0–12 AI drivers, then presses **Start Race**. The first finish starts a 90-second host timer. Finished drivers see live standings while waiting. Remaining drivers receive DNF at expiry. Both players stay connected after the finish. The host can change the settings on the results screen or use **Room → End Race** to return early. Esc or P opens the room menu while driving. Opening menus and typing releases your controls while the race continues.
 
 - Tap **Chat** or press **Y**. Send with Enter or **Send**. The last 40 messages stay in memory until you leave the room.
 - Nameplates identify cars. The live leaderboard follows your position. Yellow marks your car, cyan marks the other player and grey marks AI.
@@ -130,7 +130,7 @@ Run this from the repository root with Docker BuildKit in Linux container mode.
 docker build --platform linux/amd64 --output type=local,dest=build .
 ```
 
-This writes `build/Nightshift.exe` and `build/NightshiftLauncher.exe` to the host. The first build downloads Godot 4.5, its export templates and the launcher toolchain. No signing keys or port mappings are needed. Run the game executable directly to test local changes. The launcher downloads published releases.
+This writes `build/Nightshift.exe`, `build/NightshiftAir.exe` and `build/NightshiftLauncher.exe` to the host. The first build downloads Godot 4.5, its export templates and the launcher toolchain. No signing keys or port mappings are needed. Run the game executable directly to test local changes. The launcher downloads published releases.
 
 ### Native
 
@@ -140,7 +140,7 @@ Open project.godot in Godot 4.5, import assets, then run with F5. Use the matchi
 - **Launcher** — run `./launcher/Build.ps1` in PowerShell on Windows. This compiles the WPF launcher and embeds the UI and cover.
 - **Android** — configure the JDK and Android SDK in the Godot editor. Export the Android preset, then run zipalign and apksigner on the unsigned file. Use your own private signing key for a fork. Increment the Android version code on every release.
 - **Android launcher** — run `./android-launcher/Build.ps1` with JAVA_HOME and ANDROID_HOME set, SDK 35 and build tools 35.0.0. Sign unsigned.apk with the same certificate as the game. Forks must also update the repository in android-launcher/src/Main.java.
-- **Releases** — publish Nightshift.exe, NightshiftLauncher.exe, NightshiftLauncher.apk and Nightshift.apk as assets of a stable GitHub release. Keep the Windows game filename unchanged. Forks should change the repository constant in launcher/Launcher.cs.
+- **Releases** — see [independent updates](release/README.md). Forks must change both launcher repository constants and the manifest generator.
 
 The main scene is built at runtime. race.gd handles presentation, touch.gd handles the mobile interface, drive.gd and chassis.gd simulate the cars, and course.gd and world.gd construct tracks. social.gd handles driver profiles, chat and room controls. duel.gd and room_relay.gd handle multiplayer.
 

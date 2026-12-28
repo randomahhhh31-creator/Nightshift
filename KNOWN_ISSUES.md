@@ -1,0 +1,5 @@
+# Known issues
+- India internet reports of 350–6000 ms and 50–99% apparent loss remain unresolved. Local results cannot establish WAN health. See [measurement caveats and test plan](NETWORK_SECURITY.md). The public broker has no private relay authorization or guaranteed region. LAN is unencrypted. Direct rooms disclose peer IPs.
+- Use matched game builds. Mixed versions, Android gameplay and live GitHub update delivery still require field testing. No connected phone was available for candidate installation, interruption or recovery tests.
+- Old launchers track the last combined release. Upgrade the launcher once and stop using older launchers to avoid an older Windows game download. New feeds require the files on main and public release assets. Windows self-updates require opening the new copy. Android recovery after a successful install needs a newer signed build.
+- No project-wide license has been selected. Keep the separate third-party notices with distributions. APK signing and private build configuration stay outside Git.

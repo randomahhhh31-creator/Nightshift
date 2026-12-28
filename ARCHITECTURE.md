@@ -1,0 +1,6 @@
+# Nightshift architecture
+- Racing starts in main.tscn at the root. The host runs the simulation and owns finish order, the deadline and results. duel.gd coordinates two-player and grid rooms. room_relay.gd handles invite-protected messages. See [network transports and trust boundaries](NETWORK_SECURITY.md).
+- Air is an independent Godot project under air/ with its own main scene, imports, user profile and export presets. The root scanner skips this directory via .gdignore. flight handles aircraft and bindings, combat handles weapons and damage, ui handles HUD and menus, world supplies terrain and weather, and network handles sessions. Assets and adapted helpers live under assets and vendor.
+- backend contains directory code and SQL migrations. Both games consume existing services. The Docker build has no running backend, ports or deployment step.
+- Windows WPF and Android Java launchers read three independent JSON feeds. A card downloads only its own platform artifact on request. Local play survives feed outages. [Update paths and trust model](release/README.md).
+- The Linux Docker builder imports each project separately and uses the existing PowerShell launcher build. The final stage exports only the three Windows files. Android signing stays outside the source tree and image.

@@ -1,0 +1,19 @@
+{
+  "version": "1.3.0",
+  "tag_name": "v1.8.0",
+  "changelog": "release/launcher.md",
+  "assets": [
+    {
+      "name": "NightshiftLauncher.exe",
+      "size": 395264,
+      "digest": "sha256:fbfdd46221f07578e86dbb44b333e9605c4ef12058322a3fc99eacb814fa8e09",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/v1.8.0/NightshiftLauncher.exe"
+    },
+    {
+      "name": "NightshiftLauncher.apk",
+      "size": 385625,
+      "digest": "sha256:f12470e5f5a9085defe8080422e5058ed4b0a1da3a3a29d948720ede59112a35",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/v1.8.0/NightshiftLauncher.apk"
+    }
+  ]
+}

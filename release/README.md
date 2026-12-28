@@ -1,0 +1,27 @@
+# Independent releases
+
+Each launcher card reads https://raw.githubusercontent.com/randomahhhh31-creator/Nightshift/main/release/ followed by racing.json, air.json or launcher.json. The JSON stores the product version, release tag, changelog path, each artifact name, exact HTTPS URL, length and SHA-256 digest. GitHub repository access and TLS are trusted. A hash from the same channel cannot protect against a compromised publisher. Android also checks the existing signing identity. Windows executables have no Authenticode signature.
+
+## Maintainers
+
+1. Prepare releases on an integration branch. Update only the affected project version and export presets or launcher assembly, display version and Android manifest. Increment that package's Android versionCode. Build cleanly, sign Android outside Git, verify package identity and compare signer to the previous release. Include the appropriate credits archives and SHA256SUMS.txt alongside downloads.
+2. From the repository root run e.g. `./release/Prepare.ps1 -Component air -Version 1.8.1 -Directory build/candidate` on the final EXE and APK. Update air.md and review the diff. Future tags are air-v1.8.1, racing-v1.8.1 or launcher-v1.3.1, independently. Never overwrite released files.
+3. Only after explicit owner approval publish the correct assets and verify final public downloads before switching the corresponding feed on main. Keep v1.8.0 as GitHub Latest for old launchers. Mark individual releases with make_latest=false. For the one combined bridge only, use -Bridge for each product and include all six binaries. Both game versions must match 1.8.0 for legacy Android checks. Launcher version is 1.3.0. Old installations must download the new launcher once for later independent channels. Keep previous tags and builds.
+4. Test a clean profile and an existing install on each platform. Update one product, check the others' hashes and profile data, launch, reconnect with matching peers and check rollback. Test interruptions, insufficient space and rejected signatures. Document evidence and limitations before promoting.
+
+## Recovery
+
+Windows uses %LOCALAPPDATA%/Nightshift/Game, Air and Launcher/vX.Y.Z. The updater verifies a temporary file before replacement. Use the game's rollback button to swap with .previous. For a launcher update open the verified version folder, close the old launcher and run the new file. Reopen the older copy to revert. Keep Radio and user profiles in place.
+
+Android uses separate package sandboxes for com.randomahhhh31creator.nightshift, com.randomahhhh31creator.nightshiftair.play and com.randomahhhh31creator.nightshift.launcher. The OS prompts before replacing a package. Cancel a pending install to retain the current version. Recover an already installed bad update by releasing the known-good code with a higher version and versionCode, signed with the original key. Do not uninstall or clear data. Recheck profile compatibility before recovery.
+
+## Offline bridge test on Windows
+
+From the repository root, set $candidate to the folder of final bridge binaries and $old to the previous combined release folder. Use a disposable environment. The fixture uses a temporary profile and synthetic HTTP responses with real files. It never executes downloaded content.
+
+```powershell
+Copy-Item "$candidate/NightshiftLauncher.exe" build/ -Force
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:exe /platform:x64 /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:build/UpdateTest.exe /reference:build/NightshiftLauncher.exe launcher/UpdateTest.cs
+./build/UpdateTest.exe $candidate $old
+```
+

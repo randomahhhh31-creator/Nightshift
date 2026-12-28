@@ -1,0 +1,6 @@
+# Contributing
+Clone this branch, create a topic branch and follow [the build instructions](README.md#docker). Docker exports both Windows games and the WPF launcher. Run the game binaries directly for local changes. Native editing and Android exports are described in the README. Use Godot 4.5 with matching templates and import each project before running scripts.
+
+Use a fresh test OS profile or disposable APPDATA directory. From the root run `godot --headless --script security_test.gd` and `godot --headless --script grid_test.gd -- deadline`. From air run `godot --headless --script tests/security.gd`, then repeat with tests/bindings.gd, tests/views.gd and tests/ground_respawn.gd. Use the editor binary so assertions run. See [update tests](release/README.md). No production backend deployment is needed.
+
+Submit small PRs with steps to reproduce, platforms tested, compatibility impact and any missed tests. Redact IDs, invitations, network captures and local paths. Report security issues privately to the maintainer. Document the origin, license, edits and redistribution terms of every new asset. Leave signing and release metadata to maintainers. Original code has no general license yet. Ask the owner before reusing or distributing it.

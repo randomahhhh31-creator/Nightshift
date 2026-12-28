@@ -1,0 +1,19 @@
+{
+  "version": "1.8.0",
+  "tag_name": "v1.8.0",
+  "changelog": "release/racing.md",
+  "assets": [
+    {
+      "name": "Nightshift.exe",
+      "size": 154679136,
+      "digest": "sha256:783239a6a2eb0889c54b82be7515be2702e51cd82bfebd2120e2afb0db9047f1",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/v1.8.0/Nightshift.exe"
+    },
+    {
+      "name": "Nightshift.apk",
+      "size": 105655798,
+      "digest": "sha256:f97d5385d950a5f0a52211507ad5a836966af9ee7e81d43139c6efdc610f3076",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/v1.8.0/Nightshift.apk"
+    }
+  ]
+}
