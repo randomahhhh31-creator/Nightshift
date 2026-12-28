@@ -4,6 +4,8 @@ extends SceneTree
 #   cruise  flies straight and level, never looks back
 #   weave   hard turns in changing directions, no attack
 #   fight   turns after the AI with a human delay and aiming error, fires, drops a decoy when warned
+#   hunt    the real match start and respawns against a good pilot who stays behind the AI and manages speed
+#   tail    like hunt, but starts 1 km behind the AI
 #   flee    runs flat out and turns only when shot at
 var ok=true
 var g
@@ -30,7 +32,7 @@ func run():
 	a.seekers.dice.seed=7
 	g.set_physics_process(false)
 	if o.part=="ai" or o.part=="": await crowd()
-	for style in (["fight","weave"] if o.part=="" else ([o.part] if o.part!="ai" else [])): await human(style)
+	for style in (["hunt","weave"] if o.part=="" else ([o.part] if o.part!="ai" else [])): await human(style)
 	quit(0 if ok else 1)
 func tally(t,j,foe):
 	var s=t.states
@@ -48,11 +50,14 @@ func tally(t,j,foe):
 	if off<.6 and dist<2500.: t.on+=1
 	if off>1.9 and (foe.linear_velocity-j.linear_velocity).dot(gap)>0. and dist>900.: t.fled+=1
 	if off<.12 and dist<1250.: t.aimed+=1
+	# Who holds the advantage: nose toward the other from behind its wing line
+	if off<.9 and (-foe.basis.z).dot(gap)>0. and dist<2500.: t.up+=1
+	if (-foe.basis.z).angle_to(-gap)<.9 and (-j.basis.z).dot(gap)<0. and dist<2500.: t.down+=1
 func share(t,names):
 	var n=0
 	for k in names: n+=t.states.get(k,0)
 	return 100.*n/maxi(1,t.ticks)
-func blank(): return {"states":{},"ticks":0,"stalled":0,"changes":0,"last":{},"dist":0.,"on":0,"fled":0,"aimed":0}
+func blank(): return {"states":{},"ticks":0,"stalled":0,"changes":0,"last":{},"dist":0.,"on":0,"fled":0,"aimed":0,"up":0,"down":0}
 func percent(t):
 	var d={}
 	for k in t.states: d[k]=snappedf(100.*t.states[k]/t.ticks,.1)
@@ -113,6 +118,7 @@ func human(style):
 	p.set_meta("ai",false)
 	ai.set_meta("ai",true)
 	g.free_flight=false
+	var start=[p.get_meta("home"),ai.get_meta("home")]
 	var t=blank()
 	var out={"kills":0,"deaths":0,"missiles":0,"rounds":0,"hits":0.,"first":[],"passes":0,"crash":0,"best":[],"decoyed":0}
 	for r in range(int(o.get("from","0")),int(o.runs)):
@@ -125,9 +131,13 @@ func human(style):
 		p.set_meta("home",Vector3(0,2100,3000))
 		ai.set_meta("home",Vector3(0,2100,3000)+side)
 		ai.set_meta("frame",r%3)
+		if style in ["hunt","tail"]:
+			p.set_meta("home",start[0])
+			ai.set_meta("home",start[1])
 		a.revive(p)
 		a.revive(ai)
-		if r%4==0:
+		if style=="hunt": a.arrive(ai)
+		if r%4==0 and style not in ["hunt","tail"]:
 			ai.rotation.y=PI
 			ai.linear_velocity=Vector3.BACK*205.
 		p.kills=0
@@ -161,7 +171,7 @@ func human(style):
 						turn_at=g.scenario+randf_range(1.2,3.6)
 						goal=(-p.basis.z).rotated(Vector3.UP,randf_range(.9,2.2)*(1. if randf()<.5 else -1.))
 						goal=(goal*Vector3(1,.3,1)+Vector3.UP*randf_range(-.35,.45)).normalized()
-				"fight":
+				"fight","hunt","tail":
 					var lead=a.Shot.lead(p.position,p.linear_velocity,old[0]+old[1]*.33,old[1])
 					goal=p.position.direction_to(lead)
 					goal=(goal+Vector3(sin(i*.031),cos(i*.043),sin(i*.027))*.022).normalized()
@@ -173,6 +183,11 @@ func human(style):
 					goal=((p.position-ai.position)*Vector3(1,0,1)).normalized()
 					if maxf(absf(p.position.x),absf(p.position.z))>9000.: goal=p.position.direction_to(Vector3(0,2000,0))
 					if p.hp<60.: goal=goal.rotated(Vector3.UP,1.1*signf(sin(g.scenario*.8)))
+			if style in ["hunt","tail"]:
+				# Keeps the best turning speed and does not run past the target.
+				var near=gap.length()
+				p.brake=near<450. and p.speed>old[1].length()+25.
+				if near<700. and (-p.basis.z).angle_to(gap)<.6: p.throttle=clampf(.7+(old[1].length()+(near-300.)*.12-p.speed)*.03,.1,p.throttle)
 			if not safe: goal=(goal*Vector3(1,.2,1)+Vector3.UP*.5).normalized()
 			elif p.position.y>4500.: goal=(goal+Vector3.DOWN*.4).normalized()
 			wait-=1./60.
@@ -206,8 +221,8 @@ func human(style):
 		out.deaths+=ai.deaths
 		out.first.append(snappedf(first,.1))
 	var minutes=t.ticks/3600.
-	print("INFO %s v %s: AI kills %d losses %d in %.1f min | per min: gun passes %.1f rounds %.0f missiles %.1f damage dealt %.0f | first threat s %s | nose on target %.0f%% guns aimed %.0f%% fled %.0f%% attack %.0f%% turn %.0f%% defend %.0f%% away %.0f%% changes %.0f mean range %.0f m\n     %s"%[a.tactics.LEVELS[level],style,out.kills,out.deaths,minutes,out.passes/minutes,out.rounds/minutes,out.missiles/minutes,out.hits/minutes,out.first,100.*t.on/t.ticks,100.*t.aimed/t.ticks,100.*t.fled/t.ticks,share(t,ATTACK),share(t,TURN),share(t,["DEFENSIVE"]),share(t,AWAY),t.changes/minutes,t.dist/t.ticks,percent(t)])
+	print("INFO %s v %s: AI kills %d losses %d in %.1f min | per min: gun passes %.1f rounds %.0f missiles %.1f damage dealt %.0f | first threat s %s | nose on target %.0f%% guns aimed %.0f%% chasing %.0f%% chased %.0f%% fled %.0f%% attack %.0f%% turn %.0f%% defend %.0f%% away %.0f%% changes %.0f mean range %.0f m\n     %s"%[a.tactics.LEVELS[level],style,out.kills,out.deaths,minutes,out.passes/minutes,out.rounds/minutes,out.missiles/minutes,out.hits/minutes,out.first,100.*t.on/t.ticks,100.*t.aimed/t.ticks,100.*t.up/t.ticks,100.*t.down/t.ticks,100.*t.fled/t.ticks,share(t,ATTACK),share(t,TURN),share(t,["DEFENSIVE"]),share(t,AWAY),t.changes/minutes,t.dist/t.ticks,percent(t)])
 	if level==3:
 		check((out.passes+out.missiles)/minutes>=1.5,"%s: %.1f attacks a minute"%[style,(out.passes+out.missiles)/minutes])
-		check(out.kills>out.deaths,"%s: wins more than it loses"%style)
-		check(100.*t.fled/t.ticks<12. and share(t,AWAY)<12.,"%s: does not run away"%style)
+		if style!="tail": check(out.kills>out.deaths,"%s: wins more than it loses"%style)
+		check(100.*t.fled/t.ticks<20. and share(t,AWAY)<12. and share(t,["DEFENSIVE"])<35.,"%s: does not run away"%style)

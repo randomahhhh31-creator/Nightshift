@@ -70,13 +70,17 @@ func run():
 	place(Vector3(0,0,420))
 	check(think()=="GUN ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind==0) and j.get_meta("arms")[0]<j.frame.rounds,"gun attack from behind")
 	place(Vector3(0,0,-500))
-	check(think()=="DEFENSIVE" and j.aim.dot(Vector3.FORWARD)<.5,"turns into an enemy on its tail")
+	check(think()=="REPOSITIONING" and j.aim.dot(Vector3.FORWARD)<.5,"turns at an enemy on its tail instead of defending")
+	check(think(26)=="DEFENSIVE" and j.aim.y<-.3,"dives away when the turn does not shake them off")
+	think(60)
+	check(think(1)!="DEFENSIVE","and goes back to the attack")
 	place(Vector3(0,0,200),0.,330.)
-	check(think(4)=="REPOSITIONING","does not fly through a slower enemy")
-	place(Vector3(0,0,1800),0.,112.)
+	think(4)
+	check(j.brake and j.throttle<.5,"slows down behind a slower enemy instead of flying past")
+	place(Vector3(0,0,1800),0.,88.)
 	j.get_meta("arms")[1]=0
 	j.get_meta("arms")[2]=0
-	check(think()=="ENERGY RECOVERY" and j.aim.y<0. and j.aim.dot(Vector3.FORWARD)>.5,"gets speed back while still facing the enemy")
+	check(think()=="ENERGY RECOVERY" and j.aim.y<0. and j.aim.dot(Vector3.FORWARD)>.5,"very slow, gets speed back while still facing the enemy")
 	place(Vector3(0,0,900))
 	a.launch(p,2,j,Vector3.BACK)
 	a.shots.back().node.position=j.position+Vector3(0,0,-900)
@@ -110,8 +114,14 @@ func run():
 		ai.skill=level
 		place(Vector3(0,0,-500))
 		delay[level]=0
-		while ai.label(j)!="DEFENSIVE" and delay[level]<60: think(1); delay[level]+=1
-	check(delay[1]>delay[3]+5,"cadet notices an attack %.1f s later than an ace"%((delay[1]-delay[3])*.1))
+		while ai.label(j)!="DEFENSIVE" and delay[level]<120: think(1); delay[level]+=1
+	check(delay[1]>delay[3]+5,"cadet reacts to a pursuer %.1f s later than an ace"%((delay[1]-delay[3])*.1))
+	# After a kill it comes back in front of the player, at a distance and facing them.
+	for i in 12:
+		a.revive(j)
+		a.arrive(j)
+		var gap=j.position-p.position
+		if gap.length()<2800. or (-j.basis.z).angle_to(-gap)>.05 or j.position.y<g.terrain.ground(j.position.x,j.position.z)+700.: ok=false; print("FAIL arrival ",gap)
 	# The word shown to a guest is the state on the host.
 	var Codec=g.net.Codec
 	var b=PackedByteArray()

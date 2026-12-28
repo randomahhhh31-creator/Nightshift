@@ -199,8 +199,9 @@ func restart():
 		if t in actors:
 			t.kills=0
 			t.deaths=0
-		t.set_meta("next",10.)
+		t.set_meta("next",3.)
 	apply_rules()
+	for t in actors: arena.arrive(t)
 func action(what):
 	if panel.visible or pilot.edit or net.waiting: return
 	if net.started and not net.server: net.request(what)

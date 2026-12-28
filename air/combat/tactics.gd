@@ -5,6 +5,8 @@ extends RefCounted
 # ammunition and missile rules of a player. Levels differ in how well it thinks and aims.
 enum {SEARCH,APPROACH,PURSUE,GUNS,MISSILE,DEFEND,REPOSITION,ENERGY,DISENGAGE,RETURN,STALL,DAMAGED,TERRAIN}
 const LABEL=["SEARCHING","APPROACHING","PURSUING","GUN ATTACK","MISSILE ATTACK","DEFENSIVE","REPOSITIONING","ENERGY RECOVERY","DISENGAGING","RETURNING","STALL RECOVERY","DAMAGED RECOVERY","TERRAIN AVOIDANCE"]
+const BEAR=[99.,6.,4.,3.] # Seconds with an enemy behind before it tries to shake them off
+const BREAK=5.5 # Seconds that takes
 const URGENT=[DEFEND,STALL,TERRAIN]
 var skill=2
 const LEVELS=["PASSIVE","CADET","REGULAR","ACE"]
@@ -30,7 +32,7 @@ func label(j): return LABEL[clampi(j.get_meta("state",0),0,LABEL.size()-1)]
 func reset(unit):
 	tracking.erase(unit)
 	if not unit is RigidBody3D: return
-	unit.set_meta("mind",{"state":SEARCH,"since":0.,"think":0.,"why":"","scores":[],"way":Vector3.ZERO,"lit":false,"carry":Vector3.ZERO,"noticed":-1.,"chased":-1.,"quit":0.,"launch":0.,"foe":null,"side":0.})
+	unit.set_meta("mind",{"state":SEARCH,"since":0.,"think":0.,"why":"","scores":[],"way":Vector3.ZERO,"lit":false,"noticed":-1.,"quit":0.,"launch":0.,"foe":null,"side":0.,"tailed":0.,"broke":-99.})
 	unit.set_meta("state",SEARCH)
 	unit.set_meta("arms",[unit.frame.rounds,unit.frame.heat,unit.frame.radar])
 	unit.set_meta("decoys",[10,10])
@@ -84,7 +86,7 @@ func level(j): return j.get_meta("skill",skill)
 # Everything the decision needs, measured once.
 func look(a,j,m,lv):
 	var g=a.g
-	var s={"nose":-j.basis.z,"corner":corner(j),"room":ahead(g,j,lv),"foe":choose(a,j,m,SIGHT[lv]) if lv>0 else null,"dist":INF,"off":PI,"tail":0.,"closing":0.,"threat":0.,"missile":null,"tti":INF}
+	var s={"nose":-j.basis.z,"corner":corner(j),"room":ahead(g,j,lv),"foe":choose(a,j,m,SIGHT[lv]) if lv>0 else null,"dist":INF,"off":PI,"tail":0.,"closing":0.,"missile":null,"tti":INF}
 	var foe=s.foe
 	if foe:
 		var gap=foe.position-j.position
@@ -94,7 +96,6 @@ func look(a,j,m,lv):
 		s.tail=(-foe.basis.z).dot(s.to) # 1 when we sit behind it
 		s.closing=(j.linear_velocity-foe.linear_velocity).dot(s.to)
 		s.aimed=(-foe.basis.z).angle_to(-s.to) # How far its nose is from us
-		if s.aimed<.28 and s.dist<1100. and s.off>1.4: s.threat=(1.-s.dist/1100.*.5)*(1.-s.aimed/.28*.5)
 	for shot in a.shots:
 		if shot.target!=j or shot.kind not in [1,2]: continue
 		var away=j.position-shot.node.position
@@ -122,15 +123,13 @@ func score(a,j,m,s,lv):
 		if s.dist<1500. and s.off<1.1 and arms[0]>0:
 			v[GUNS]=(.5+.4*(1.-s.off/1.1)*(1.-s.dist/2200.)+(.1 if s.tail>.3 else 0.))*bite
 		if weapon(a,j,s,time,m)>0: v[MISSILE]=(.74 if s.dist>900. else .52)*bite
-		if s.dist<260. and s.closing>45.+s.dist*.16 and s.off<1.2: v[REPOSITION]=1.3
-		elif s.off>1.75 and s.dist>450. and s.threat<.35: v[REPOSITION]=.58*bite
-		var least=.64+.2*maxf(0.,s.nose.y)
-		if s.dist>420. and pace<least: v[ENERGY]=(.56+(least-pace)*2.2)*(.8 if s.off<.5 and s.dist<1200. else 1.)
-		if m.state==ENERGY and pace<.82 and s.dist>420. and time-m.since<3.: v[ENERGY]=maxf(v[ENERGY],.62)
-	# Someone behind with guns on us, or a missile close enough to matter. Each is noticed late by weaker pilots.
-	m.chased=(time if m.chased<0. else m.chased) if s.threat>0. else -1.
-	if s.threat>0. and time-m.chased>REACT[lv]: v[DEFEND]=.62+.42*s.threat
-	if m.state==DEFEND and s.foe and time-m.since<2.2 and s.off>.9: v[DEFEND]=maxf(v[DEFEND],.8)
+		if s.off>1.75: v[REPOSITION]=.58*bite
+		if pace<.5 and s.dist>420.: v[ENERGY]=.9
+		if m.state==ENERGY and pace<.7 and time-m.since<3.: v[ENERGY]=maxf(v[ENERGY],.8)
+	# Someone sits behind it. It keeps turning at them first. If that does not help, it dives away
+	# once and pulls back up into them. It never just defends.
+	if m.tailed>BEAR[lv] and time-m.broke>14.: v[DEFEND]=.95
+	if m.state==DEFEND and not s.missile and time-m.since<BREAK: v[DEFEND]=.95
 	if s.missile:
 		if m.noticed<0.: m.noticed=time
 		if time-m.noticed>REACT[lv] and s.tti<[0.,2.6,3.4,3.][lv]: v[DEFEND]=1.5
@@ -163,8 +162,8 @@ func reason(s,j,state):
 		PURSUE: return "closing, %d deg off"%int(rad_to_deg(s.off))
 		GUNS: return "in gun range, %d deg off"%int(rad_to_deg(s.off))
 		MISSILE: return "missile ready, %.1f km"%(s.dist*.001)
-		DEFEND: return "missile %.1f s out"%s.tti if s.missile else "enemy guns behind"
-		REPOSITION: return "overshooting" if s.closing>0. and s.dist<400. else "enemy behind the wing"
+		DEFEND: return "missile %.1f s out"%s.tti if s.missile else "shaking off a pursuer"
+		REPOSITION: return "turning at the enemy"
 		ENERGY: return "slow, %d%% of turning speed"%int(100.*j.speed/s.corner)
 		DISENGAGE: return "hull %d"%int(j.hp)
 		RETURN: return "far from the area"
@@ -185,6 +184,8 @@ func step(a,j,dt):
 	var lv=level(j)
 	var m=j.get_meta("mind")
 	var s=look(a,j,m,lv)
+	var tailed=s.foe and s.off>1.5 and s.dist<1500. and s.aimed<.9
+	m.tailed=m.tailed+dt if tailed else maxf(0.,m.tailed-dt*2.)
 	m.think-=dt
 	if m.think<=0. or (not s.foe and m.state not in [SEARCH,RETURN,STALL,TERRAIN,DAMAGED,DEFEND]) or (s.room<240. and m.state!=TERRAIN) or (j.stalled and m.state!=STALL):
 		m.think=THINK[lv]
@@ -195,6 +196,7 @@ func step(a,j,dt):
 			if v[i]>v[best]: best=i
 		# Hold a new plan for a moment unless something urgent comes up.
 		if best!=m.state and (not s.foe or time-m.since>.7 or best in URGENT or v[m.state]<.1):
+			if best==DEFEND and not s.missile: m.broke=time
 			m.state=best
 			m.since=time
 			m.side=0.
@@ -206,19 +208,6 @@ func step(a,j,dt):
 	if lv==1 and m.state not in [STALL,TERRAIN,DEFEND]:
 		var angle=s.nose.angle_to(o.aim)
 		if angle>.36: o.aim=s.nose.slerp(o.aim,.36/angle)
-	# Better pilots do not follow an enemy up into a climb they cannot afford. Slow, they turn nose
-	# low and let gravity bring the speed back. Two seconds of a sure gun or missile shot are worth it.
-	if lv>1 and s.room>450. and m.state in [PURSUE,REPOSITION,DEFEND,APPROACH,GUNS] and not (m.state==GUNS and s.off<.3):
-		var most=lerpf(-.42,1.,smoothstep([0.,0.,.6,.68][lv],[0.,0.,.95,1.06][lv],j.speed/s.corner))
-		if o.aim.y>most:
-			var level_part=o.aim*Vector3(1,0,1)
-			if level_part.length()<.05: level_part=s.nose*Vector3(1,0,1)
-			o.aim=level_part.normalized()*sqrt(maxf(0.,1.-most*most))+Vector3.UP*most
-	# Better pilots ease the pull when they get slow, and keep turning without falling out of the sky.
-	if lv>1 and m.state in [PURSUE,REPOSITION,DEFEND,APPROACH]:
-		var ease=lerpf(.16,PI,smoothstep(.62,.88,j.speed/s.corner))
-		var angle=s.nose.angle_to(o.aim)
-		if angle>ease: o.aim=s.nose.slerp(o.aim,ease/angle) if angle<3. else o.aim
 	var plan=j.plan(o.aim,m.way)
 	m.way=plan[1]
 	j.aim=plan[0]
@@ -252,32 +241,10 @@ func fly(a,j,m,s,lv,o,time,dt):
 			o.throttle=1.
 			o.burn=lv>1 and (s.dist>4200. or pace<1.05)
 		PURSUE,MISSILE:
-			var early=clampf(s.dist/900.,0.,2.5)
-			# Nose to nose: start the turn before passing, toward where it will be behind us.
-			if lv>1 and s.tail<-.6 and s.closing>220. and s.dist<900.: early=1.7
-			var point=foe.position+foe.linear_velocity*early
-			if s.dist<1300. and s.tail>.1 and s.off>.4:
-				# Behind it but outside its turn: fly to where it was, then come back inside.
-				point=foe.position-foe.linear_velocity*.35
-			if m.state==MISSILE: point=foe.position
-			o.aim=pos.direction_to(point)
-			if m.state==PURSUE and lv>1: vertical(j,s,o,pace,lv)
-			o.throttle=clampf(.9+(foe.linear_velocity.length()+40.-j.speed)*.01,.55,1.)
-			o.burn=pace<1.12 or s.dist>1500.
-			o.brake=j.speed>s.corner*1.55 and s.off>.9
-		GUNS: gunfight(a,j,m,s,lv,o,time,dt)
+			chase(a,j,s,lv,o,time)
+		REPOSITION: chase(a,j,s,lv,o,time)
+		GUNS: chase(a,j,s,lv,o,time)
 		DEFEND: evade(j,m,s,lv,o,time)
-		REPOSITION:
-			if s.off<1.3 and s.dist<520.:
-				# About to fly past: go high and wide, keep it in sight, drop back in behind.
-				o.aim=(s.to+(-foe.basis.z).cross(s.to).cross(s.to).normalized()*.15+Vector3.UP*.95).normalized()
-				o.throttle=.55
-				o.brake=s.closing>70.
-			else:
-				o.aim=s.to
-				if lv>1: vertical(j,s,o,pace,lv)
-				o.burn=pace<1.15
-				o.throttle=1. if pace<1.3 else .7
 		ENERGY:
 			# Unload and run downhill, bending toward the enemy instead of away from it.
 			var across=(s.to if foe else flat)*Vector3(1,0,1)
@@ -315,28 +282,23 @@ func fly(a,j,m,s,lv,o,time,dt):
 			o.aim=(over+Vector3.UP*lerpf(1.2,.35,clampf(s.room/300.,0.,1.))).normalized()
 			o.burn=j.speed<230.
 			o.shoot=false
-# Trade speed for height in a hard turn, or height for speed.
-func vertical(j,s,o,pace,lv):
-	if s.off<.55 or s.dist>2500.: return
-	if pace>1.2: o.aim=(o.aim+Vector3.UP*(.22+.10*lv)*clampf((pace-1.2)*3.,0.,1.)).normalized()
-	elif pace<.86 and s.room>650.: o.aim=(o.aim+Vector3.DOWN*.32*clampf((.86-pace)*6.,0.,1.)).normalized()
+# Turn hard at the enemy and lead it, all the time. Easing off here loses the turning fight.
+func chase(a,j,s,lv,o,time):
+	var foe=s.foe
+	o.aim=j.position.direction_to(Shot.aim_point(j,foe) if s.dist<2000. else foe.position)
+	if s.off<.7: o.aim=(o.aim+wobble(a,j,lv,time)).normalized()
+	o.throttle=1.
+	o.burn=true
+	# Close behind it: match its speed instead of flying past.
+	if s.dist<700. and s.off<.6 and s.tail>0.:
+		var goal=foe.linear_velocity.length()+(s.dist-300.)*.12
+		o.throttle=clampf(.7+(goal-j.speed)*.03,.1,1.)
+		o.burn=goal>j.speed+5.
+		o.brake=s.dist<450. and j.speed>foe.linear_velocity.length()+25.
 func wobble(a,j,lv,time):
 	var id=a.g.actors.find(j)
 	return (j.basis.x*sin(time*1.7+id)+j.basis.y*cos(time*2.3+id*2.))*WOBBLE[lv]*(1.+j.speed*.0015)
-func gunfight(a,j,m,s,lv,o,time,dt):
-	var foe=s.foe
-	var ideal=j.position.direction_to(Shot.aim_point(j,foe))
-	# Hold extra lead while the nose lags behind a turning target.
-	if s.off<.35: m.carry=(m.carry+(ideal-s.nose)*dt*[0.,.6,1.3,2.][lv]).limit_length(.1)
-	else: m.carry=Vector3.ZERO
-	if s.off<.7: o.aim=(ideal+wobble(a,j,lv,time)+m.carry).normalized()
-	else: o.aim=j.position.direction_to(foe.position-foe.linear_velocity*(.3 if s.tail>.1 else 0.))
-	# Match its speed a few hundred metres behind, but stay fast enough to turn.
-	var goal=clampf(foe.linear_velocity.length()+(s.dist-330.)*.13,s.corner*.86,330.)
-	o.throttle=clampf(.75+(goal-j.speed)*.03,.15,1.)
-	o.burn=goal-j.speed>12.
-	o.brake=j.speed-goal>30. and s.closing>35.
-# Turn hard into a gun attack. Fly across the path of a missile.
+# Fly across the path of a missile. Dive away from a pursuer, then pull up into it.
 func evade(j,m,s,lv,o,time):
 	var nose=s.nose
 	var room=s.room>800.
@@ -352,16 +314,12 @@ func evade(j,m,s,lv,o,time):
 		o.burn=not cool
 		o.throttle=.6 if cool else 1.
 		return
-	var to=s.to if s.foe else nose.cross(Vector3.UP)
-	if m.side==0.: m.side=1. if to.dot(j.basis.x.slide(Vector3.UP))>=0. else -1.
-	# The turn is into the attacker, so it ends nose to nose or behind it, never running away.
-	var turn=nose.slide(Vector3.UP).normalized().rotated(Vector3.UP,-m.side*1.5)
-	o.aim=(turn+Vector3.UP*((-.34 if room else -.02) if j.speed<s.corner*.95 else .12)).normalized()
-	o.burn=j.speed<s.corner*1.15
-	if lv>2 and s.dist<550. and j.speed>s.corner and s.closing<0. and time-m.since>.5:
-		o.brake=true
-		o.burn=false
-		o.throttle=.5
+	var age=time-m.since
+	var level_nose=(nose*Vector3(1,0,1)).normalized() if absf(nose.y)<.98 else Vector3.FORWARD
+	if age<3. or not s.foe: o.aim=(level_nose+Vector3.DOWN*(.8 if s.room>900. else 0.)).normalized()
+	else: o.aim=(s.to+Vector3.UP*1.4).normalized()
+	o.throttle=1.
+	o.burn=true
 # Decoys, one at a time and only once the missile is close enough for them to work.
 func defend(a,j,m,s,lv,time):
 	if not s.missile or m.noticed<0. or time-m.noticed<REACT[lv] or time<j.get_meta("decoy_wait",0.): return

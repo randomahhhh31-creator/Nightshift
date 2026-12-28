@@ -421,6 +421,25 @@ func confirm(part,big):
 	if marks.size()>8: marks.pop_front()
 	g.audio.play_fx("tick_big" if big else "tick")
 	if big and part>0: say(Hull.NAMES[part]+"   /   GONE" if part<6 else Hull.NAMES[part]+"   /   HIT")
+# An AI pilot enters the fight ahead of a player and facing them, never right in front of their guns.
+func arrive(j):
+	if not j is RigidBody3D or not j.get_meta("ai",false) or not j.visible: return
+	var foe=null
+	for x in g.actors:
+		if x!=j and x.visible and not x.get_meta("ai",false) and (not foe or x.position.distance_squared_to(j.position)<foe.position.distance_squared_to(j.position)): foe=x
+	if not foe: return
+	var way=(-foe.basis.z*Vector3(1,0,1)).normalized() if absf(foe.basis.z.y)<.95 else Vector3.FORWARD
+	way=way.rotated(Vector3.UP,randf_range(-.6,.6))
+	var at=foe.position+way*randf_range(3300.,3900.)
+	# Near the edge of the area it comes from the middle instead.
+	if maxf(absf(at.x),absf(at.z))>10500.: at=foe.position+(-foe.position*Vector3(1,0,1)).normalized()*3600.
+	at.y=clampf(foe.position.y+randf_range(100.,500.),g.terrain.ground(at.x,at.z)+800.,5000.)
+	j.position=at
+	j.basis=Basis.looking_at(at.direction_to(foe.position))
+	j.linear_velocity=-j.basis.z*215.
+	j.aim=-j.basis.z
+	j.speed=215.
+	j.reset_physics_interpolation()
 func revive(t):
 	t.show()
 	tactics.reset(t)
@@ -581,7 +600,9 @@ func tick(dt):
 	notice_left-=dt
 	for t in cooldown.keys():
 		cooldown[t]-=dt
-		if cooldown[t]<=0.: revive(t)
+		if cooldown[t]<=0.:
+			revive(t)
+			arrive(t)
 	if not is_instance_valid(selected) or not selected.visible: cycle()
 	vis=g.weather.bank(p.position,g.scenario)
 	if weapon in [1,2] and p.visible and seeker_reason()=="":

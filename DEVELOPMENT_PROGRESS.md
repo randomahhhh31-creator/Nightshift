@@ -7,20 +7,24 @@ Read [the flight model](docs/AIR_FLIGHT_MODEL.md) first. Pictures: [before and a
 ## After the first playtest
 The owner liked the flight feel, clouds and visuals, so those are unchanged. Changed: mouse aim and camera, bindings, afterburner endurance, AI, shell drop and HUD marks, decoys and missiles, combat sound. [The flight model document](docs/AIR_FLIGHT_MODEL.md) explains each.
 
-AI against a scripted opponent, same aircraft, openings and lengths. "Old" is the build the owner played (f0ba549). The scripted opponent is not a person.
+### Second playtest: the AI only defended
+The owner reported that the AI never chased and was no threat. Causes:
+1. AI jets started and came back about 860 m in front of the player, flying away. Every fight began with the player behind them. The test scenarios used other openings, so they missed it.
+2. The AI held back in turns to save speed and lost every even turning fight. The tests counted kills, not who was behind whom.
 
-| Skill, opponent | Kills / losses, old | New | Missiles per min, old / new | Gun passes per min, old / new | Flying away, old / new |
+Now AI jets arrive 3.3 to 3.9 km ahead, facing the player. They turn hard the whole time. DEFENSIVE is only for a missile, or for one 5.5 s dive when someone has stayed behind for 3 s (Ace), at most every 14 s.
+
+Scripted opponent that stays behind the AI and manages its speed, from the real match start (`dogfight.gd -- part=hunt`):
+
+| | Kills / losses | Missiles per min | Gun passes per min | AI chased | AI defensive |
 |---|---|---|---|---|---|
-| Ace, fights back hard | 9 / 13 | 8 / 2 | 1.3 / 1.3 | 2.4 / .7 | 13% / 8% |
-| Regular, fights back hard | 2 / 12 | 7 / 2 | .7 / 1.3 | 2.1 / .7 | 12% / 9% |
-| Cadet, fights back hard | 0 / 8 | 6 / 6 | .2 / 1.2 | 2.9 / 1.4 | 23% / 7% |
-| Ace, dodges | 8 / 0 | 10 / 0 | 2.6 / 3.6 | 3.5 / 3.6 | 16% / 4% |
-| Ace, flies straight | 9 / 0 | 10 / 0 | 2.7 / 3.6 | 1.2 / .9 | 6% / 5% |
-| Ace, runs away | 3 / 0 | 8 / 0 | 3.5 / 3.2 | .8 / 1.4 | 0% / 4% |
+| Ace, first playtest build | 0 / 1 | 0 | 0 | 67% | 34% |
+| Regular, first playtest build | 0 / 2 | .2 | .2 | 63% | 31% |
+| Ace, now | 9 / 3 | 2.6 | 1.9 | 37% | 12% |
+| Regular, now | 8 / 2 | 1.8 | 1.8 | 43% | 17% |
+| Cadet, now | 7 / 4 | 2.1 | 1.9 | 39% | 10% |
 
-"Flying away" counts time with the enemy behind and the distance growing beyond 900 m. The old AI broke off the fight 11% to 24% of the time against the hard opponent. The new one does so 0% to 3%. Six AI jets at Ace: attacking 70% of the time, stalled 1%.
-
-**Limit:** against an opponent that turns as hard as it can, the AI now wins by position and missiles and fires the cannon less often than before. The old AI fired more there by pointing its nose at the enemy at any cost, and mostly lost. Three ways to raise gun use were tried. None gave clearly more gun use, and they did worse in other ways.
+If the pursuer already starts 1 km behind (`part=tail`), Ace goes 5 / 7. Against an opponent that dodges it goes 8 / 0. The scripted opponent is not a person.
 
 ## Done before the playtest
 - **Flight**: component flight model, three aircraft as data files, stall and recovery, energy loss in turns, ground effect, gear, takeoff and landing, optional limiter and automatic gear.
@@ -70,7 +74,7 @@ So Medium costs about the same as 1.9.0, and High up to twice as much near the g
 - Old Air flight tuning and cloud settings are not carried over, because their scales changed. Bindings and pilot data are kept.
 
 ## Next
-1. Second playtest: mouse aim, controller, AI at each skill, decoys, sound levels. Tune feel in `air/flight/airframes/*.tres`, AI in the tables at the top of `air/combat/tactics.gd`, decoys in `air/combat/seekers.gd`.
+1. Third playtest: mouse aim, controller, AI at each skill, decoys, sound levels. Tune feel in `air/flight/airframes/*.tres`, AI in the tables at the top of `air/combat/tactics.gd`, decoys in `air/combat/seekers.gd`.
 2. Start time and frame rate on a real Android phone.
 3. A real online match between two homes.
 4. Touch gear and brake buttons, lighter terrain for Low, browser export trial.
