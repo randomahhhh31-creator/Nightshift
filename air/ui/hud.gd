@@ -1,159 +1,328 @@
 extends Control
+# Flight instruments in one drawing pass. Phosphor green for flight, amber for the target and
+# weapons, red for trouble. Everything is laid out on a 1280 by 720 grid.
 var game
-const GREEN=Color("cbffd5")
+const GREEN=Color("b9f5c4")
+const DIM=Color(.70,.92,.75,.68)
 const AMBER=Color("ffb058")
+const RED=Color("ff5f45")
+const PLATE=Color(.02,.045,.05,.62)
+const FONT=preload("res://assets/hud.ttf")
+const OFF=Vector2(-500,-500)
+const PARTS=[
+	[[0,-46],[5,-34],[6,-6],[7,30],[-7,30],[-6,-6],[-5,-34]],
+	[[-7,-10],[-44,14],[-44,22],[-7,18]],[[7,-10],[44,14],[44,22],[7,18]],
+	[[-7,28],[-24,38],[-24,44],[-7,40]],[[7,28],[24,38],[24,44],[7,40]],
+	[[-1.6,16],[1.6,16],[1.6,44],[-1.6,44]],[[-5,30],[5,30],[4,42],[-4,42]],[[-4,-4],[4,-4],[4,10],[-4,10]]]
 func txt(s,x,y,n=17,c=GREEN):
-	var f=ThemeDB.fallback_font
-	draw_string_outline(f,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,4,Color("182326cc"))
-	draw_string(f,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)
+	draw_string_outline(FONT,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,4,Color("0a1416c8"))
+	draw_string(FONT,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)
+func mid(s,x,y,n=17,c=GREEN): txt(s,x-FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x*.5,y,n,c)
+func right(s,x,y,n=17,c=GREEN): txt(s,x-FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x,y,n,c)
 func cue(v):
-	if game.cam.is_position_behind(v): return Vector2(-500,-500)
+	if game.cam.is_position_behind(v): return OFF
 	return game.cam.unproject_position(v)*Vector2(1280,720)/Vector2(game.view.size)
+func corners(at,r,c,w=2.):
+	for s in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+		var p=at+s*r
+		draw_polyline(PackedVector2Array([p-Vector2(s.x*r*.55,0),p,p-Vector2(0,s.y*r*.55)]),c,w)
 func _draw():
 	var g=game
 	if not g or not g.player or g.panel.visible: return
 	var j=g.player
 	var p=g.pilot
-	txt("≡   SYS" if p.touch else "Esc   /   SYS",22,41)
-	txt("N S    /    A I R",155,41)
-	if p.edit: txt("DRAG BUTTONS    /    TAP SYS TO FLY",435,91,18,AMBER)
-	txt("%04d   KPH"%int(j.speed*3.6),62,328,24)
-	txt("THR    %03d%%"%int(j.throttle*100.),62,357,18,AMBER if j.boost else GREEN)
-	txt("%05d   M"%int(j.position.y),1072,282,24)
-	txt("%+.1f   G"%j.gs,1072,311)
+	txt("≡ SYS" if p.touch else "ESC  SYS",22,38,15,DIM)
+	if p.edit: mid("DRAG BUTTONS   /   TAP SYS TO FLY",640,91,18,AMBER)
+	if j.visible:
+		tapes(g,j)
+		sights(g,j,p)
+	combat(g,j)
+	if p.locked and is_instance_valid(p.tracked): mid("TRACKING  "+g.arena.tag(p.tracked),640,98,15,AMBER)
+	if p.view_notice>0.: mid("VIEW  "+p.view_name(),640,540,16)
+	if g.debug: telemetry(g,j)
+	if p.touch: touch_pad(j,p)
+	elif p.using_pad:
+		mid("%s Mode   %s Track   %s Look   %s Camera   %s Target   %s Weapon   %s Fire"%["mode","track","look","view","target","weapon","fire"].map(p.controls.pad_hint),640,706,14,DIM)
+	elif g.scenario<14.: mid("Mouse aim    %s/%s thrust    %s boost    %s look    %s track    %s gear    %s brake    Esc menu"%["throttle_up","throttle_down","boost","look","track","gear","brake"].map(p.controls.hint),640,706,14,DIM)
+	elif g.scenario<28.: mid("%s fire    %s target    %s weapon    %s flare    %s chaff    %s zoom    %s scores"%["fire","target","weapon","flare","chaff","zoom","scores"].map(p.controls.hint),640,706,14,DIM)
+# Speed on the left, height on the right, heading along the top.
+func tapes(g,j):
+	var kph=j.speed*3.6
+	var slow=j.tune.stall and j.stalled
+	tape(150,kph,50,2.2,true,RED if slow else (AMBER if j.buffet else GREEN))
+	tape(1130,j.position.y,100,1.1,false,GREEN)
+	txt("%04d"%int(kph),84,367,26,RED if slow else GREEN)
+	txt("KPH",84,385,12,DIM)
+	right("%05d"%int(j.position.y),1200,367,26)
+	right("M",1200,385,12,DIM)
+	txt("MACH %.2f"%j.mach,64,262,14)
+	txt("G %+.1f"%j.gs,64,470,14,AMBER if absf(j.gs)>j.tune.max_g*.92 else GREEN)
+	txt("AOA %4.1f"%rad_to_deg(j.aoa),64,487,14,AMBER if j.buffet else GREEN)
+	right("V/S %+.0f"%j.linear_velocity.y,1216,262,14,RED if g.arena.alerts.has("PULL UP") else GREEN)
+	if j.clearance<900.: right("GND %d"%int(j.clearance),1216,470,14,AMBER if j.clearance<150. and not j.gear else GREEN)
+	# Throttle with its afterburner range and the real spool speed behind it
+	var x=176.
+	draw_rect(Rect2(x,262,9,196),PLATE)
+	draw_line(Vector2(x-3,262+196*(1.-1./1.3)),Vector2(x+12,262+196*(1.-1./1.3)),DIM,1.)
+	var demand=clampf(j.throttle/1.3,0.,1.)
+	draw_rect(Rect2(x+1,458-196*demand,7,196*demand),Color(AMBER if j.boost else GREEN,.75))
+	txt("%d%%"%int(j.throttle*100),x-4,476,13,AMBER if j.boost else GREEN)
+	if j.boost: txt("AB",x-3,255,13,AMBER)
+	var states=[]
+	if j.gear or j.gear_out>.02: states.append(["GEAR" if j.gear_out>.98 else "GEAR ···",GREEN if j.gear_out>.98 else AMBER])
+	if j.hull.gear_broken(): states.append(["GEAR LOST",RED])
+	if j.brake: states.append(["BRAKE",AMBER])
+	if not j.limiter: states.append(["LIMITER OFF",AMBER])
+	if j.get_meta("serviced",false) and (j.hp<100. or g.arena.ammo!=g.arena.loadout(j)): states.append(["GROUND CREW WORKING",GREEN])
+	for i in states.size(): txt(states[i][0],64,508+i*18,14,states[i][1])
+	var heading=fposmod(rad_to_deg(atan2(-j.basis.z.x,j.basis.z.z)),360.)
+	for i in range(-6,7):
+		var mark=roundf(heading/10.)*10.+i*10.
+		var px=640.+(mark-heading)*5.2
+		if absf(px-640.)>170.: continue
+		var whole=int(fposmod(mark,360.))
+		draw_line(Vector2(px,50),Vector2(px,57 if whole%30 else 61),DIM,1.)
+		if whole%30==0: mid({0:"N",90:"E",180:"S",270:"W"}.get(whole,"%02d"%(whole/10)),px,46,13,DIM)
+	draw_colored_polygon(PackedVector2Array([Vector2(640,63),Vector2(635,70),Vector2(645,70)]),GREEN)
+func tape(x,value,step,scale,left,color):
+	var side=-1. if left else 1.
+	draw_line(Vector2(x,272),Vector2(x,448),DIM,1.)
+	var base=floorf(value/step)*step
+	for i in range(-5,6):
+		var mark=base+i*step
+		var y=360.-(mark-value)*88./(step*2.*scale)
+		if y<274. or y>446. or mark<0.: continue
+		var big=int(mark/step)%2==0
+		draw_line(Vector2(x,y),Vector2(x+side*(9. if big else 5.),y),DIM,1.)
+		if big and absf(y-360.)>24.:
+			if left: right(str(int(mark)),x-13,y+4,11,DIM)
+			else: txt(str(int(mark)),x+13,y+4,11,DIM)
+	draw_colored_polygon(PackedVector2Array([Vector2(x,360),Vector2(x-side*8.,355),Vector2(x-side*8.,365)]),color)
+func sights(g,j,p):
+	# Steering ring: where the pilot is asking to go
 	var target=cue(j.position+j.aim*2000.)
 	if not p.manual_mode and not p.free:
-		if target==Vector2(-500,-500):
+		if target==OFF:
 			var relative=g.cam.global_basis.transposed()*j.aim
 			var bearing=Vector2(relative.x,-relative.y)
 			target=Vector2(640,360)+(bearing.normalized() if bearing.length_squared()>.00001 else Vector2.DOWN)*900.
 		var ring=target.clamp(Vector2(24,24),Vector2(1256,696))
-		draw_circle(ring,17,Color("10222ab0"),false,4.,true)
-		draw_circle(ring,17,GREEN,false,2.,true)
-		draw_circle(ring,2.3,GREEN)
-		if p.locked:
-			if target!=ring:
-				var arrow=(target-ring).normalized()
-				draw_polyline(PackedVector2Array([ring+arrow.rotated(-.55)*10.,ring+arrow*21.,ring+arrow.rotated(.55)*10.]),AMBER,3.,true)
-			txt("AIM",clampf(ring.x+23,10,1225),clampf(ring.y-12,20,698),14,GREEN)
-	if p.locked and is_instance_valid(p.tracked): txt("TRACKING    /    "+g.arena.tag(p.tracked),535,76,18,AMBER)
-	if p.view_notice>0.: txt("VIEW    /    "+p.view_name(),566,550,17)
-	if p.using_pad: txt("PAD    /    "+("MANUAL" if p.pad_manual else "CURSOR"),34,84,16)
+		draw_circle(ring,16,Color("10222a90"),false,4.,true)
+		draw_circle(ring,16,GREEN,false,1.6,true)
+		draw_circle(ring,2.,GREEN)
+		if p.locked and target!=ring:
+			var arrow=(target-ring).normalized()
+			draw_polyline(PackedVector2Array([ring+arrow.rotated(-.55)*10.,ring+arrow*21.,ring+arrow.rotated(.55)*10.]),AMBER,3.,true)
+	# Nose: where the guns point
 	var gun=cue(j.position-j.basis.z*1100.)
-	draw_line(gun-Vector2(9,0),gun+Vector2(9,0),GREEN,2)
-	draw_line(gun-Vector2(0,9),gun+Vector2(0,9),GREEN,2)
-	combat(g,j)
-	txt("M %.2f     TURN %.1f°/s"%[j.mach,j.turn_rate],62,302,15)
-	txt("AOA  %.1f°"%rad_to_deg(j.aoa),1072,254,16,AMBER if j.buffet else GREEN)
-	if g.debug:
-		txt("V/S %+.1f    AOA %.1f    L %.0f   D %.0f"%[j.linear_velocity.y,rad_to_deg(j.aoa),j.lift,j.drag],24,108)
-		txt("RATE "+str(j.angular_velocity.snapped(Vector3.ONE*.01))+"   CMD "+str(j.controls.snapped(Vector3.ONE*.01)),24,133)
-		txt("BODY %d us     PHYS %.2f ms     FPS %d"%[j.elapsed_us,Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.,Engine.get_frames_per_second()],24,157)
-	if p.touch:
-		for r in [p.MODE_RECT,p.LOCK_RECT,p.VIEW_RECT,p.ZOOM_RECT]:
-			draw_rect(r,Color("0b212ccc"))
-			draw_rect(r,Color(GREEN,.65),false,1.)
-		txt("STICK   /   "+("MANUAL" if p.touch_manual else "CURSOR"),57,401,18)
-		txt("1×" if p.zoom else "ZOOM",1182,103,17)
-		txt("VIEW    /    "+p.view_name(),951,103,17)
-		txt("RELEASE CAM" if p.locked else "TRACK TARGET",951,165,17,AMBER if p.locked else GREEN)
-		txt("◀   YAW                 YAW   ▶",47,699,18)
-		draw_circle(Vector2(165,550),105,GREEN,false,2)
-		draw_circle(Vector2(165,550)+p.stick*105.,30,Color(GREEN,.4))
-		draw_line(Vector2(365,653),Vector2(365,390),GREEN,6)
-		draw_circle(Vector2(365,653-j.throttle*205.),14,AMBER)
-		for i in p.spots.size():
-			var a=p.spots[i]
-			draw_circle(a,44*p.size,Color("13202780"))
-			draw_circle(a,44*p.size,GREEN,false,1.5)
-			txt(p.actions[i].to_upper(),a.x-28,a.y+5,14)
-	elif p.using_pad:
-		txt("%s  Mode     %s  Track     %s  Look     %s  Camera     %s  Target     %s  Weapon     %s  Fire"%["mode","track","look","view","target","weapon","fire"].map(p.controls.pad_hint),260,681,16)
-	elif g.scenario<12.: txt("Mouse  Aim     %s / %s  Thrust     %s  Boost     %s  Look     %s  Track     %s  View     Esc  Menu"%["throttle_up","throttle_down","boost","look","track","view"].map(p.controls.hint),247,681)
-
-
+	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]: draw_line(gun+d*4.,gun+d*11.,GREEN,2.)
+	# Flight path: where the aircraft is really going
+	if j.speed>30.:
+		var path=cue(j.position+j.linear_velocity.normalized()*1100.)
+		draw_circle(path,5.5,DIM,false,1.4,true)
+		for d in [Vector2(-1,0),Vector2(1,0),Vector2(0,-1)]: draw_line(path+d*5.5,path+d*12.,DIM,1.4)
+	# Hit marks around the nose
+	for m in g.arena.marks:
+		var big=m[2]
+		var r=8. if not big else 13.
+		var c=Color(RED if big else Color.WHITE,clampf(m[0]*5.,0.,1.))
+		for d in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]: draw_line(gun+d*r,gun+d*(r+(9. if big else 6.)),c,3. if big else 2.)
+	# Attitude ball
+	var at=Vector2(224,642) if not p.touch else Vector2(255,177)
+	draw_circle(at,34,PLATE)
+	var roll=atan2(j.basis.x.y,j.basis.y.y)
+	var pitch=asin(clampf(-j.basis.z.y,-1.,1.))
+	var along=Vector2.RIGHT.rotated(roll)
+	var off=Vector2.DOWN.rotated(roll)*clampf(pitch*34.,-30.,30.)
+	var half=sqrt(maxf(0.,33.*33.-off.length_squared()))
+	draw_line(at+off-along*half,at+off+along*half,AMBER,2.)
+	for i in 3: draw_line(at+off+Vector2.DOWN.rotated(roll)*(7.+i*7.)-along*half*(.5-i*.12),at+off+Vector2.DOWN.rotated(roll)*(7.+i*7.)+along*half*(.5-i*.12),Color(AMBER,.35),1.)
+	draw_circle(at,34,DIM,false,1.4)
+	draw_line(at-Vector2(14,0),at-Vector2(5,0),GREEN,2.)
+	draw_line(at+Vector2(5,0),at+Vector2(14,0),GREEN,2.)
+	draw_circle(at,1.6,GREEN)
+	# Slip
+	draw_circle(at+Vector2(clampf(j.slip*120.,-20.,20.),41),3,AMBER if absf(j.slip)>.08 else GREEN)
+func silhouette(g,j):
+	var at=Vector2(1112,628) if not g.pilot.touch else Vector2(352,177)
+	var h=j.hull
+	draw_rect(Rect2(at-Vector2(58,56),Vector2(116,112)),PLATE)
+	draw_rect(Rect2(at-Vector2(58,56),Vector2(116,112)),Color(DIM,.25),false,1.)
+	var blink=Time.get_ticks_msec()%500<250
+	for i in 8:
+		var state=clampf(j.hp*.01,0.,1.) if i==0 else (0. if h.lost(i) else h.part[i])
+		var shape=PackedVector2Array()
+		for q in PARTS[i]: shape.append(at+Vector2(q[0],q[1]))
+		shape.append(shape[0])
+		if h.lost(i):
+			draw_polyline(shape,Color(RED,.8 if blink else .25),1.)
+			continue
+		var c=GREEN.lerp(AMBER,smoothstep(1.,.6,state)).lerp(RED,smoothstep(.6,.2,state))
+		if i<6 or state<.75: draw_colored_polygon(shape.slice(0,-1),Color(c,.16 if state>.98 else .5))
+		if i<6 or state<.75: draw_polyline(shape,c,1.3)
+	txt("%d"%maxi(0,ceili(j.hp)),at.x-53,at.y-41,14,GREEN if j.hp>60. else (AMBER if j.hp>30. else RED))
+	if h.fire(): right("FIRE",at.x+53,at.y-41,14,RED if blink else AMBER)
+	elif h.leaking(): right("LEAK %d%%"%int(h.fuel*100.),at.x+53,at.y-41,13,AMBER)
 func combat(g,j):
 	var a=g.arena
 	var s=a.selected
 	if g.net.started:
-		txt(g.net.status,345,42,16,AMBER)
-		txt(g.net.metrics(),345,66,16)
-		if g.net.joined: txt("SYS   /   CHAT",755,41,14)
+		txt(g.net.status,112,38,13,DIM)
+		txt(g.net.metrics(),112,55,12,DIM)
 		if Time.get_ticks_msec()<g.pilots.visible_until and g.pilots.history:
-			txt(g.pilots.history.back().left(62),345,658,16,AMBER)
+			mid(g.pilots.history.back().left(70),640,672,15,AMBER)
 	var sec=maxi(0,int(g.duration-g.scenario))
-	txt("FREE FLIGHT" if g.free_flight else ("WAITING FOR START" if g.net.waiting else "FFA     %02d:%02d     %02d K   %02d D"%[sec/60,sec%60,j.kills,j.deaths]),913,41)
-	if a.weapon in [1,2]:
-		var fraction=clampf(a.lock/a.LOCK[a.weapon],0.,1.)
-		var reason=a.seeker_reason()
-		var ready=fraction>=.9999 and reason==""
-		var color=GREEN if ready else AMBER
-		var info=reason if reason else ("READY   /   FIRE" if ready else "ACQUIRING   %d%%"%int(100*fraction))
-		draw_rect(Rect2(472,517,336,50),Color("081624e6"))
-		txt(a.LABEL[a.weapon]+"   "+info,484,545,16,color)
-		draw_rect(Rect2(482,553,316,5),Color("475563"))
-		draw_rect(Rect2(482,553,316*fraction,5),color)
-		if s and fraction>0.:
-			draw_arc(cue(s.position),25,-PI*.5,TAU*fraction-PI*.5,48,color,3.,true)
-	txt(a.LABEL[a.weapon]+"    "+str(a.ammo[a.weapon]),560,593,21)
-	txt("FLR  %02d    CHF  %02d    HULL  %03d"%[a.decoys[0],a.decoys[1],maxi(0,j.hp)],500,621,15)
+	right("TEST FLIGHT" if g.free_flight else ("WAITING FOR START" if g.net.waiting else "%02d:%02d   %02d K  %02d D"%[sec/60,sec%60,j.kills,j.deaths]),1258,38,16)
+	for i in a.feed.size(): right(a.feed[-1-i][1],1258,60+i*17,13,Color(AMBER,clampf(a.feed[-1-i][0],0.,1.)))
+	if j.visible:
+		silhouette(g,j)
+		stations(g,j,a,s)
 	for i in mini(4,a.alerts.size()):
-		var color=Color("ff775a") if i==0 else AMBER
-		var y=116+i*28
-		draw_rect(Rect2(465,y,350,26),Color("160f16bc"))
-		txt(a.alerts[i],485,y+20,18,color)
-	if a.notice_left>0: txt(a.notice,536,102,19,AMBER)
-	if not j.visible: txt("REDEPLOY    %.1f"%a.cooldown.get(j,0.),521,410,23,AMBER)
-	if maxf(absf(j.position.x),absf(j.position.z))>14200.: txt("TURN BACK   /   RANGE LIMIT",498,277,19,AMBER)
-	var center=Vector2(120,177 if g.pilot.touch else 555)
-	draw_circle(center,85,Color("071a22cd"))
-	draw_circle(center,85,GREEN,false,1.5)
-	draw_circle(center,42,Color(GREEN,.42),false,1.)
-	draw_line(center-Vector2(83,0),center+Vector2(83,0),Color(GREEN,.4))
-	draw_line(center-Vector2(0,83),center+Vector2(0,83),Color(GREEN,.4))
-	draw_colored_polygon(PackedVector2Array([center+Vector2(0,-7),center+Vector2(-4,5),center+Vector2(4,5)]),GREEN)
-	txt("RADAR    /    9 KM",center.x-55,center.y+104,14)
-	for c in a.contacts():
-		var dot=center+c.dir*79.
-		var tint=AMBER if c.node==s else (Color("ff9c91") if c.air else GREEN)
-		if c.air:
-			draw_colored_polygon(PackedVector2Array([dot+Vector2(0,-5),dot+Vector2(-5,4),dot+Vector2(5,4)]),tint)
-		else: draw_rect(Rect2(dot-Vector2.ONE*3.5,Vector2.ONE*7.),tint)
-		if c.node==s:
-			draw_circle(dot,10,tint,false,2.)
-			draw_line(center,dot,Color(tint,.65),1.)
-			txt(("LOCK  " if c.locked else "")+"%.1f km"%(c.distance/1000.),center.x+94,center.y,15,tint)
+		var top=i==0
+		var urgent=top and (a.danger or a.alerts[0]=="PULL UP" or j.stalled or j.hull.crippled())
+		if urgent and Time.get_ticks_msec()%360<110: continue
+		var size=21 if urgent else 15
+		var width=FONT.get_string_size(a.alerts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		draw_rect(Rect2(640-width*.5-10,112+i*25+(0 if top else 6),width+20,size+7),Color("1c0a08c0") if urgent else PLATE)
+		mid(a.alerts[i],640,112+i*25+size+(0 if top else 6),size,RED if urgent else AMBER)
+	if a.notice_left>0: mid(a.notice,640,512,17,AMBER)
+	if not j.visible:
+		draw_rect(Rect2(470,300,340,118),PLATE)
+		mid("AIRCRAFT LOST",640,338,24,RED)
+		mid("NEXT  "+g.Jet.FRAMES[g.airframe].title+"  IN  %.1f"%maxf(0.,a.cooldown.get(j,0.)),640,370,18,AMBER)
+		mid("ESC  HANGAR  to change aircraft",640,398,13,DIM)
+	if maxf(absf(j.position.x),absf(j.position.z))>14200.: mid("TURN BACK   /   RANGE LIMIT",640,277,19,AMBER)
+	scope(g,j,a,s)
 	for t in a.targets():
 		var u=j.basis.transposed()*(t.position-j.position)
-		var color=AMBER if t==s else (Color("ff9c91") if t is RigidBody3D else GREEN)
+		var air=t is RigidBody3D
+		var color=AMBER if t==s else (Color("ff9c91") if air else DIM)
 		var pos=cue(t.position)
+		var far=u.length()
 		if t==s and not Rect2(20,20,1240,680).has_point(pos):
 			var dir=Vector2(u.x,-u.y).normalized()
 			if u.z>0: dir=Vector2(signf(u.x),.6).normalized()
-			pos=Vector2(640,360)+dir*298.
-			txt("◆",pos.x,pos.y,21,AMBER)
-		elif a.vis<.74 or a.weapon==2:
-			draw_rect(Rect2(pos-Vector2.ONE*14,Vector2.ONE*28),color,false,2.)
-			if t==s and a.weapon==0: draw_circle(cue(a.lead_point()),6,AMBER,false,2.)
+			pos=Vector2(640,360)+dir*290.
+			draw_colored_polygon(PackedVector2Array([pos+dir*12.,pos+dir.rotated(2.4)*9.,pos+dir.rotated(-2.4)*9.]),AMBER)
+		elif pos!=OFF and (a.vis<.74 or a.weapon==2) and (t==s or far<(9000. if air or t in a.sites else 2600.)):
+			corners(pos,clampf(9000./maxf(far,1.),9.,30.),color,2. if t==s else 1.2)
+			if t==s and a.weapon==0 and air and far<a.REACH[0]:
+				# Where to put the nose. The arc shows range and turns solid inside 900 m.
+				var mark=cue(a.lead_point())
+				var close=far<900.
+				draw_circle(mark,8,Color(AMBER,1. if close else .6),false,2.,true)
+				draw_circle(mark,2,AMBER)
+				draw_arc(mark,13,-PI*.5,-PI*.5+TAU*clampf(1.-far/a.REACH[0],.02,1.),32,Color(AMBER,.8),2.)
+				if far<1500.: draw_line(pos,mark,Color(AMBER,.25),1.)
 		if t==s:
-			var msg=a.tag(t)+"   %04d m"%u.length()
-			if a.weapon in [1,2]: msg+=("    LOCK" if a.lock>=a.LOCK[a.weapon] else "    %02d%%"%int(a.lock*100./a.LOCK[a.weapon]))
-			txt(msg,clampf(pos.x-54,15,1040),clampf(pos.y+39,55,675),16,AMBER)
-		elif pos.x>0 and (a.vis<.74 or a.weapon==2 or (t is RigidBody3D and not t.get_meta("ai",false))): txt(a.tag(t),pos.x+18,pos.y+5,17,color)
-	if a.weapon==3:
+			var msg="%s  %.1f km"%[a.tag(t),far/1000.]
+			if air:
+				msg+="  "+t.frame.title
+				if t.hp<100.: msg+="  %d%%"%maxi(1,ceili(t.hp))
+			txt(msg,clampf(pos.x-54,15,1040),clampf(pos.y+44,55,675),14,AMBER)
+		elif pos!=OFF and (a.vis<.74 or a.weapon==2) and (air and far<9000. or far<(9000. if t in a.sites else 2600.)): txt(a.tag(t),pos.x+18,pos.y+4,12,color)
+	if a.weapon==3 and j.visible:
 		var t=0.
 		var pos=j.position
 		while t<23 and pos.y>g.terrain.ground(pos.x,pos.z):
 			t+=.12
 			pos=j.position+j.linear_velocity*t-Vector3.UP*(15.*t+14.*t*t)
-		draw_circle(cue(pos),21,AMBER,false,2.)
-	if not g.pilot.touch and not g.pilot.using_pad and g.scenario>=12.: txt("%s   Fire     %s   Target     %s   Weapon     %s   Flare     %s   Chaff     %s   Scores"%["fire","target","weapon","flare","chaff","scores"].map(g.pilot.controls.hint),305,683,16)
-	if a.ended or g.pilot.controls.strength("scores")>.4:
-		draw_rect(Rect2(385,154,510,405),Color("101e26ee"))
-		txt("RANGE FFA      /      K     D     PTS",426,202,21)
-		var sorted=g.actors.filter(func(t):return not t.get_meta("parked",false))
-		sorted.sort_custom(func(l,r):return l.kills>r.kills)
-		for i in mini(12,sorted.size()):
-			var t=sorted[i]
-			txt("%-15s %02d    %02d     %04d"%[t.callsign,t.kills,t.deaths,t.kills*100],428,231+i*24)
-		if a.ended: txt("MATCH OVER      /      %s   RESTART"%g.pilot.controls.hint("reset"),430,539,20,AMBER)
+		var fall=cue(pos)
+		draw_circle(fall,21,AMBER,false,2.)
+		draw_line(fall-Vector2(7,0),fall+Vector2(7,0),AMBER,1.5)
+		draw_line(cue(j.position-j.basis.z*1100.),fall,Color(AMBER,.3),1.)
+	if a.ended or g.pilot.controls.strength("scores")>.4: scores(g,a)
+# Four weapon stations with the seeker state on the one in use
+func stations(g,j,a,s):
+	var full=a.loadout(j)
+	var x=420.
+	var y=640.
+	if g.pilot.touch: y=606.
+	if g.pilot.touch: x=420.
+	for i in 4:
+		var box=Rect2(x+i*84,y,80,30)
+		if g.pilot.touch: box=Rect2(x+i*78,y-190,74,30)
+		var on=i==a.weapon
+		draw_rect(box,PLATE if not on else Color("3a2208c8"))
+		draw_rect(box,AMBER if on else Color(DIM,.25),false,1.3)
+		var c=AMBER if on else DIM
+		if full[i]==0: c=Color(DIM,.25)
+		elif a.ammo[i]<=0: c=RED
+		txt(["GUN","HEAT","RDR","BOMB"][i],box.position.x+6,box.position.y+20,13,c)
+		right(str(a.ammo[i]) if full[i] else "—",box.end.x-6,box.position.y+20,15,c)
+	var foot=Vector2(x+344,y+13) if not g.pilot.touch else Vector2(420,y-168)
+	if g.pilot.touch: foot.y+=22
+	txt("FLR %02d  CHF %02d"%[a.decoys[0],a.decoys[1]],foot.x,foot.y,13,GREEN if a.decoys[0]>2 and a.decoys[1]>2 else AMBER)
+	if a.weapon in [1,2]:
+		var fraction=clampf(a.lock/a.LOCK[a.weapon],0.,1.)
+		var reason=a.seeker_reason()
+		var ready=fraction>=.9999 and reason==""
+		var color=GREEN if ready else AMBER
+		mid(reason if reason else ("LOCKED   /   FIRE" if ready else "ACQUIRING"),640,588,15,color)
+		draw_rect(Rect2(540,595,200,3),Color(DIM,.25))
+		draw_rect(Rect2(540,595,200*fraction,3),color)
+		if s and fraction>0.: draw_arc(cue(s.position),27,-PI*.5,TAU*fraction-PI*.5,48,color,2.4,true)
+func scope(g,j,a,s):
+	var center=Vector2(104,177) if g.pilot.touch else Vector2(104,622)
+	var r=72.
+	draw_circle(center,r,Color("04140dd8"))
+	var sweep=fmod(Time.get_ticks_msec()*.0011,TAU)
+	for i in 12: draw_line(center,center+Vector2.UP.rotated(sweep-i*.045)*r,Color(.5,1.,.62,.20*(1.-i/12.)),2.)
+	for q in [.34,.68]: draw_circle(center,r*q,Color(DIM,.22),false,1.)
+	draw_line(center-Vector2(r,0),center+Vector2(r,0),Color(DIM,.2))
+	draw_line(center-Vector2(0,r),center+Vector2(0,r),Color(DIM,.2))
+	draw_circle(center,r,DIM,false,1.4)
+	draw_colored_polygon(PackedVector2Array([center+Vector2(0,-6),center+Vector2(-4,4),center+Vector2(4,4)]),GREEN)
+	txt("9 KM",center.x+44,center.y+r+4,11,DIM)
+	for c in a.contacts():
+		var dot=center+c.dir*(r-5.)
+		var tint=AMBER if c.node==s else (Color("ff9c91") if c.air else DIM)
+		if c.air: draw_colored_polygon(PackedVector2Array([dot+Vector2(0,-4),dot+Vector2(-4,3),dot+Vector2(4,3)]),tint)
+		else: draw_rect(Rect2(dot-Vector2.ONE*2.5,Vector2.ONE*5.),tint)
+		if c.node==s: draw_circle(dot,8,tint,false,1.6)
+func scores(g,a):
+	draw_rect(Rect2(385,154,510,405),Color("071012ee"))
+	draw_rect(Rect2(385,154,510,405),DIM,false,1.)
+	txt("RANGE FFA",410,188,21,AMBER)
+	right("K     D     PTS",870,188,15,DIM)
+	var sorted=g.actors.filter(func(t):return not t.get_meta("parked",false))
+	sorted.sort_custom(func(l,r):return l.kills>r.kills)
+	for i in mini(12,sorted.size()):
+		var t=sorted[i]
+		var c=GREEN if t!=g.player else AMBER
+		txt(t.callsign,410,222+i*25,17,c)
+		txt(t.frame.title,570,222+i*25,13,DIM)
+		right("%02d    %02d    %04d"%[t.kills,t.deaths,t.kills*100],870,222+i*25,17,c)
+	if a.ended: mid("MATCH OVER   /   %s  RESTART"%g.pilot.controls.hint("reset"),640,540,18,AMBER)
+func telemetry(g,j):
+	var f=j.frame
+	var weight=j.mass*9.81
+	var lines=["%s  %.0f kg  hull %.0f"%[f.title,j.mass,j.hp],
+		"LIFT %6.0f kN   %4.1f g"%[j.lift*.001,j.gs],
+		"DRAG %6.0f kN   THRUST %4.0f kN   T-D/W %+.2f"%[j.drag*.001,j.thrust*.001,(j.thrust-j.drag)/weight],
+		"Ps %+5.0f m/s    TURN %4.1f deg/s"%[(j.thrust-j.drag)*j.speed/weight,j.turn_rate],
+		"AOA %4.1f / %.0f   SLIP %+4.1f"%[rad_to_deg(j.aoa),j.tune.stall,rad_to_deg(j.slip)],
+		"ELEV %+.2f  RUD %+.2f  AIL %+.2f   SPOOL %.2f"%[j.surfaces.x,j.surfaces.y,j.surfaces.z,j.spool],
+		"RATE %s"%str((j.basis.transposed()*j.angular_velocity).snapped(Vector3.ONE*.01)),
+		"CLOUD %.2f   %s"%[g.arena.vis,g.weather.SKIES[g.weather.sky].title],
+		"JET %d us   PHYS %.2f ms   FPS %d   DRAWS %d"%[j.elapsed_us,Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.,Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]]
+	draw_rect(Rect2(852,86,392,lines.size()*17+12),PLATE)
+	for i in lines.size(): txt(lines[i],862,105+i*17,13)
+func touch_pad(j,p):
+	for r in [p.MODE_RECT,p.LOCK_RECT,p.VIEW_RECT,p.ZOOM_RECT]:
+		draw_rect(r,PLATE)
+		draw_rect(r,Color(GREEN,.4),false,1.)
+	txt("STICK / "+("MANUAL" if p.touch_manual else "CURSOR"),57,400,16)
+	txt("1×" if p.zoom else "ZOOM",1186,102,16)
+	txt("VIEW / "+p.view_name(),951,102,16)
+	txt("RELEASE CAM" if p.locked else "TRACK TARGET",951,164,16,AMBER if p.locked else GREEN)
+	txt("◀  YAW            YAW  ▶",47,699,16)
+	draw_circle(Vector2(165,550),105,Color(GREEN,.5),false,2)
+	draw_circle(Vector2(165,550)+p.stick*105.,30,Color(GREEN,.35))
+	draw_line(Vector2(365,653),Vector2(365,390),Color(GREEN,.5),6)
+	draw_circle(Vector2(365,653-j.throttle*205.),14,AMBER)
+	for i in p.spots.size():
+		var a=p.spots[i]
+		draw_circle(a,44*p.size,PLATE)
+		draw_circle(a,44*p.size,RED if i==0 else Color(GREEN,.6),false,1.8)
+		mid(p.actions[i].to_upper(),a.x,a.y+5,14)

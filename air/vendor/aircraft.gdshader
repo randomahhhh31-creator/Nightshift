@@ -65,5 +65,8 @@ void fragment(){
 	ROUGHNESS=mix(rough,.3,wet);
 	METALLIC=metal;
 	SPECULAR=.4;
-	EMISSION=vec3(1.,.24,.05)*hot*heat*smoothstep(.0,1.,n+.2)*1.4+vec3(1.,.3,.06)*torn*smoothstep(.62,.7,m)*.5*hurt;
+	// Sky light catching the edges keeps the shape readable against a dark or bright sky.
+	float edge=pow(1.-abs(dot(NORMAL,VIEW)),2.6);
+	vec3 rim=(skin*.20+vec3(.035,.042,.05)*edge*2.2)*(1.-burnt*.6);
+	EMISSION=rim+vec3(1.,.24,.05)*hot*heat*smoothstep(.0,1.,n+.2)*1.4+vec3(1.,.3,.06)*torn*smoothstep(.62,.7,m)*.5*hurt;
 }

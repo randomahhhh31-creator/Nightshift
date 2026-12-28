@@ -275,7 +275,9 @@ func camera(g,dt):
 	var response=1.-exp(-dt*maxf(smoothing,16.)) if locked else (blend if manual_mode or free else 1.-exp(-dt*smoothing*2.25))
 	view_yaw+=clampf(wrapf(yaw-view_yaw,-PI,PI)*response,-dt*6.,dt*6.)
 	view_pitch=lerpf(view_pitch,pitch,response)
-	distance_now=lerpf(distance_now,chase_distance,blend)
+	# Bigger aircraft sit further away, and full boost pulls the jet ahead a little.
+	var body=clampf((j.frame.boxes[6].end.z-j.frame.boxes[0].position.z)/14.6,.86,1.3)
+	distance_now=lerpf(distance_now,chase_distance*body+(1.6 if j.boost else 0.),blend if absf(distance_now-chase_distance)>3. else 1.-exp(-dt*3.))
 	height_now=lerpf(height_now,camera_height,blend)
 	view_notice=maxf(0.,view_notice-dt)
 	# Fixed world horizon, even when inverted. No airframe up vector or G bob.
@@ -293,4 +295,4 @@ func camera(g,dt):
 		var rough=jolt*.55+(.10 if j.boost else 0.)+(.34*smoothstep(.78,1.1,absf(j.aoa)/deg_to_rad(j.tune.stall)) if j.speed>40. and not j.grounded else 0.)+j.gust.length()*.05+(minf(.3,j.speed*.004) if j.grounded else 0.)
 		var time=Time.get_ticks_msec()*.001
 		g.cam.global_basis*=Basis.from_euler(Vector3(sin(time*61.)+sin(time*37.+1.),sin(time*53.+2.),sin(time*47.+4.)*1.5)*rough*.0045)
-	g.cam.fov=lerpf(g.cam.fov,fov*.38 if zoom else fov,1.-exp(-dt*14.))
+	g.cam.fov=lerpf(g.cam.fov,fov*.38 if zoom else fov+7.*smoothstep(130.,330.,j.speed)+(3. if j.boost else 0.),1.-exp(-dt*(14. if zoom else 4.)))

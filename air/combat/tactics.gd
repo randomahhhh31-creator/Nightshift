@@ -6,7 +6,9 @@ const LEVELS=["PASSIVE","CADET","REGULAR","ACE"]
 const Shot=preload("res://combat/ballistics.gd")
 # Per level: aiming error in radians, how close to on-target before firing, burst and pause times.
 const WOBBLE=[0.,.030,.013,.0055]
-const TRIGGER=[0.,.034,.024,.017]
+const TRIGGER=[0.,.034,.040,.046]
+# How much of the remaining error the gunner takes out, like the player's own cannon assist.
+const STEADY=[0.,.2,.42,.8]
 const BURST=[0.,.4,.65,1.]
 const PAUSE=[9.,2.2,1.2,.6]
 const SIGHT=[0.,4600.,6600.,8600.]
@@ -90,7 +92,7 @@ func step(a,j,dt):
 		var off=nose.angle_to(to)
 		var tail=(-enemy.basis.z).dot(to) # 1 when we sit behind the enemy
 		var threat=(-enemy.basis.z).dot(-to)>.955 and dist<1300. and off>1.3
-		var speed_goal=clampf(enemy.linear_velocity.length()+(dist-420.)*.09,135.,330.)
+		var speed_goal=clampf(enemy.linear_velocity.length()+(dist-380.)*.10,175.,330.)
 		if threat and skill>1:
 			# Someone is behind and pointing at us. Turn hard across their nose, trading height for speed.
 			mode="BREAK"
@@ -108,7 +110,7 @@ func step(a,j,dt):
 			mode="EXTEND"
 			direction=(nose*Vector3(1,0,1)+Vector3.DOWN*.2).normalized()
 			throttle=1.3
-		elif dist<260. and closing>40. and off<1.:
+		elif dist<240. and closing>55. and off<1.:
 			# About to overshoot or collide: pull up and over (high yo-yo).
 			mode="YOYO"
 			direction=(to+Vector3.UP*1.1).normalized()
@@ -122,9 +124,14 @@ func step(a,j,dt):
 			var wobble=WOBBLE[skill]*(1.+j.speed*.0015)
 			var aim=(ideal+j.basis.x*sin(time*1.7+id)*wobble+j.basis.y*cos(time*2.3+id*2.)*wobble).normalized()
 			# Far off the nose, chase the turn circle instead of the lead point to save speed.
-			direction=aim if off<.6 else pos.direction_to(enemy.position-enemy.linear_velocity*.5)
-			throttle=clampf(.55+(speed_goal-j.speed)*.02,.15,1.3)
-			brake=j.speed-speed_goal>45.
+			# Hold extra lead while the nose lags behind a turning target.
+			var carry=j.get_meta("carry",Vector3.ZERO)
+			if off<.3: carry=(carry+(ideal-nose)*dt*[0.,.5,1.1,1.8][skill]).limit_length(.09)
+			else: carry=Vector3.ZERO
+			j.set_meta("carry",carry)
+			direction=(aim+carry).normalized() if off<.6 else pos.direction_to(enemy.position-enemy.linear_velocity*.5)
+			throttle=1.3 if j.speed<200. or off>.35 else clampf(.75+(speed_goal-j.speed)*.02,.3,1.3)
+			brake=j.speed-speed_goal>45. and closing>60.
 			shoot=dist<1250. and nose.angle_to(aim)<TRIGGER[skill]*(1.+400./dist)
 			if off<.4 and dist>650. and tail>.2:
 				target=enemy
@@ -193,7 +200,10 @@ func trigger(a,j,enemy,dt):
 	var wait=j.get_meta("gun_wait",0.)-dt
 	if enemy and wait<=0. and j.get_meta("rounds",900)>0:
 		held+=dt
-		a.launch(j,0,enemy,-j.basis.z)
+		var id=a.g.actors.find(j)
+		var time=a.g.scenario
+		var mark=j.position.direction_to(Shot.aim_point(j,enemy))+(j.basis.x*sin(time*1.7+id)+j.basis.y*cos(time*2.3+id*2.))*WOBBLE[skill]
+		a.launch(j,0,enemy,(-j.basis.z).lerp(mark,STEADY[skill]).normalized())
 		j.set_meta("rounds",j.get_meta("rounds",900)-1)
 		wait=a.DELAY[0]
 		if held>BURST[skill]:

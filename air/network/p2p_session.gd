@@ -25,6 +25,7 @@ var recent=[]
 var counts=[0,0,0,0,0,0]
 var fired=[] # [tick, weapon] not yet confirmed by the host
 var ack=0
+var stamp_at=0. # Host match clock when it had flown input number ack
 var age_ticks=0.
 var own=[]
 var own_error=0.
@@ -147,7 +148,7 @@ func network(dt):
 		gap=0
 		peak_error=0.
 func take_event(id,b):
-	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37]: return
+	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37,38]: return
 	if server:
 		if not talk.has(id): talk[id]=Bucket.new()
 		if not talk[id].allow(6,20): return
@@ -313,6 +314,7 @@ func take_state(b):
 	arrival=now
 	snapshots+=1
 	ack=b.decode_u32(4)
+	stamp_at=maxf(0.,b.decode_float(8))
 	age_ticks=clampf(frames-ack,0.,24.) if ack>0 else 0.
 	while fired and fired[0][0]<=ack: fired.pop_front()
 	var a=g.arena
@@ -477,7 +479,8 @@ func guest_tick(dt):
 	a.update_alerts(dt)
 	a.delay=maxf(0.,a.delay-dt)
 	a.vis=g.weather.bank(p.position,g.scenario)
-	g.weather.shove(p,g.scenario)
+	# Turbulence depends on time. Use the host time at which this very input will be flown.
+	g.weather.shove(p,stamp_at+(frames-ack)*DT)
 	a.glow(p)
 	move_tracers(dt)
 	for j in motions:

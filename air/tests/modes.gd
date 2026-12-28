@@ -13,7 +13,7 @@ func run():
 	h.solo(true)
 	h.scenario=305.
 	for i in 35: await physics_frame
-	ok=ok and not h.arena.ended and h.arena.targets().is_empty() and h.actors[1].freeze and h.actors[1].collision_layer==0
+	ok=ok and not h.arena.ended and h.arena.targets().all(func(t): return t in h.arena.props) and h.actors[1].freeze and h.actors[1].collision_layer==0
 	print("Empty flight ",ok)
 	h.toggle()
 	g.toggle()

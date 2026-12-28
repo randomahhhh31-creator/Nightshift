@@ -273,8 +273,8 @@ func airbase():
 	# Yard clutter
 	for i in 16:
 		kit("shipping-container-a",Vector3(-430.-(i%4)*13.,(i/8)*6.2,-250.+(i%8)*8.),PI*.5*(0 if i%5 else 1),9.,TIN,[Color(.5,.3,.2),Color(.3,.36,.36),Color(.45,.42,.3),Color(.26,.3,.24)][i%4],.5)
-	for i in 5: kit("truck-green-cargo",Vector3(-300.,.05,350.+i*13.),PI*.5,3.6,PLATE,Color(.62,.64,.5),.45)
-	for i in 3: kit("truck-flat",Vector3(-200.+i*4.,.05,-440.+i*24.),.4*i,3.6,PLATE,Color(.6,.6,.52),.45)
+	for i in 5: truck(Vector3(-300.,.05,350.+i*13.),PI*.5,Color(.25,.27,.18),true)
+	for i in 3: truck(Vector3(-200.+i*4.,.05,-440.+i*24.),.4*i,Color(.45,.40,.28),false)
 	for i in 26: kit("detail-barrier-strong-type-a",Vector3(-349.,.05,-440.+i*36.),PI*.5,4.4,CONCRETE,Color(.8,.78,.7),.6,false)
 	for i in 6: kit("scaffolding-structure",Vector3(-350.,0,205.+i*4.4),0.,4.4,RUST,Color(.7,.6,.5),.6,false)
 	for i in 9: pole(Vector3(-346.,0,-440.+i*110.),24.,7.,AMBER if i%3 else COLD,PI*.5)
@@ -445,6 +445,29 @@ func array_wall():
 	for i in 5: beam(Vector3((i-2)*88.,96,0),Vector3((i-2)*88.,0,-70),.6,RUST,Color(.4,.34,.3))
 	kit("building-l",Vector3(0,0,-60),0.,20.,WALL,Color(.5,.48,.44))
 	save("array")
+func truck(at,yaw,col,covered):
+	var bs=Basis(Vector3.UP,yaw)
+	var p=func(x,y,z): return at+bs*Vector3(x,y,z)
+	box(p.call(0,1.05,0),Vector3(2.1,.35,7.4),PLATE,DARK,bs,false,true)
+	box(p.call(0,2.05,-2.5),Vector3(2.3,1.7,1.7),PLATE,col,bs)
+	box(p.call(0,1.6,-3.7),Vector3(1.8,.9,1.1),PLATE,col*.9,bs)
+	box(p.call(0,2.45,-3.37),Vector3(1.9,.6,.06),PLAIN,Color(.03,.04,.05),bs)
+	for s in [-1.,1.]:
+		box(p.call(s*.7,1.55,-4.27),Vector3(.3,.3,.06),GLOW,AMBER*.5,bs)
+		for z in [-3.,1.1,2.6]: box(p.call(s*1.,.55,z),Vector3(.45,1.1,1.1),PLAIN,Color(.025,.025,.025),bs)
+	if covered: box(p.call(0,2.5,1.3),Vector3(2.4,2.5,4.9),RUST,col*1.15,bs)
+	else: box(p.call(0,1.6,1.3),Vector3(2.4,.7,4.9),RUST,col*.8,bs)
+	solids.append([p.call(0,1.8,-.3),Vector3(2.4,3.6,8.),yaw])
+func practice():
+	truck(Vector3.ZERO,0.,Color(.42,.38,.26),true)
+	solids.clear()
+	save("truck")
+	for i in 2: beam(Vector3(-5.+i*10.,0,0),Vector3(-5.+i*10.,12,0),.5,RUST,Color(.5,.4,.3))
+	for r in 6:
+		for c in 6:
+			var edge=maxf(absf(c-2.5),absf(r-2.5))
+			box(Vector3((c-2.5)*2.,2.+r*2.,0),Vector3(1.96,1.96,.3),TIN,Color(.62,.16,.10) if int(edge)%2==0 else PAINT*.8,Basis.IDENTITY,false,true)
+	save("board")
 func grove():
 	# One clump of dark conifers. Placed many times over the hills.
 	for i in 14:
@@ -465,4 +488,5 @@ func _initialize():
 	plant()
 	array_wall()
 	grove()
+	practice()
 	quit()

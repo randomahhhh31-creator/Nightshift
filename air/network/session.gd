@@ -235,7 +235,7 @@ func network(dt):
 			raw=lan_payload(peer,raw)
 			if raw.size()<8 or raw.size()%4: continue
 			var list=raw.to_float32_array()
-			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.,36.,37.]: continue
+			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.,36.,37.,38.]: continue
 			receive(peer,int(list[0]),list.slice(1))
 func receive(id,op,v):
 	
@@ -245,7 +245,7 @@ func receive(id,op,v):
 		var now=Time.get_ticks_msec()
 		if prev_arrival>0: jitter=lerpf(jitter,minf(100.,absf(now-prev_arrival-33.33)),.08)
 		prev_arrival=now
-	if op in [30,31,32,33,36,37]:
+	if op in [30,31,32,33,36,37,38]:
 		g.pilots.handle(id,op,v)
 		return
 	if server:

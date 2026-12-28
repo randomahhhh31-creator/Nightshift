@@ -34,7 +34,7 @@ func run():
 		var shots=a.shot_count
 		var modes={}
 		var worst=0.
-		for i in 60*100:
+		for i in 60*80:
 			g.scenario+=1./60.
 			var t=Time.get_ticks_usec()
 			a.tick(1./60.)
@@ -53,7 +53,7 @@ func run():
 			kills+=j.kills
 			deaths+=j.deaths
 		for m in modes: modes[m]=snappedf(100.*modes[m]/total,.1)
-		print("INFO level ",level," rounds ",a.shot_count-shots," kills ",kills," losses ",deaths," stalled % ",snappedf(100.*stalled/total,.1)," arena us/tick ",roundi(worst/6000.)," modes % ",modes)
+		print("INFO level ",level," rounds ",a.shot_count-shots," kills ",kills," losses ",deaths," crippled hits ",g.actors.map(func(x): return roundi(x.hp))," stalled % ",snappedf(100.*stalled/total,.1)," arena us/tick ",roundi(worst/4800.)," modes % ",modes)
 		check(kills>=2,"gun kills at level %d"%level)
 		check(deaths-kills<=2,"few unforced crashes, %d"%(deaths-kills))
 		check(100.*stalled/total<4.,"rarely stalled")

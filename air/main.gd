@@ -9,6 +9,7 @@ var player
 var pilots=preload("res://network/pilots.gd").new()
 var pilot=preload("res://flight/pilot.gd").new()
 var view=SubViewport.new()
+var screen
 var cam=Camera3D.new()
 var hud=preload("res://ui/hud.gd").new()
 var panel=preload("res://ui/panel.gd").new()
@@ -25,6 +26,7 @@ var evasive=false
 var density=1.
 var clouds=2 # Weather LEVELS index
 var level=2
+var crt=.35
 var shadows=true
 var bloom=true
 var sun=DirectionalLight3D.new()
@@ -51,6 +53,9 @@ func _ready():
 	display.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	display.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	display.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	display.material=ShaderMaterial.new()
+	display.material.shader=preload("res://ui/tube.gdshader")
+	screen=display
 	add_child(display)
 	cam.far=48000.
 	cam.near=.65
@@ -168,6 +173,9 @@ func apply_rules():
 			arena.cooldown.erase(site)
 			site.hide()
 			site.set_meta("hp",0.)
+	for t in arena.props:
+		t.visible=not net.started
+		arena.cooldown.erase(t)
 	arena.selected=null
 	arena.cycle()
 	arena.danger=false
@@ -180,7 +188,7 @@ func restart():
 	arena.ended=false
 	for s in arena.shots: s.node.queue_free()
 	arena.shots.clear()
-	for t in actors+arena.sites:
+	for t in actors+arena.sites+arena.props:
 		arena.revive(t)
 		if t in actors:
 			t.kills=0
@@ -231,6 +239,7 @@ func _process(dt):
 	terrain.ambient(arena.fx,cam.global_position,dt)
 	for j in actors: j.skin.mat.set_shader_parameter("snap_enabled",snap)
 	audio.tick(player)
+	screen.material.set_shader_parameter("strength",crt)
 	view.size=Vector2i(1280*scale3d,720*scale3d)
 	if Engine.get_process_frames()%45==0: terrain.quality(distance,detail)
 	hud.queue_redraw()

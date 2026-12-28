@@ -41,7 +41,6 @@ func _initialize(): call_deferred("run")
 func fail(what):
 	print("AIR P2P FAILED ",what," ",games.map(func(g): return [g.net.status,g.net.joined,g.net.waiting,g.actors.size()]))
 	quit(1)
-	OS.kill(OS.get_process_id())
 func until(test,ticks):
 	for i in ticks:
 		await physics_frame
@@ -68,6 +67,7 @@ func run():
 		games.append(g)
 	var host=games[0]
 	host.toggle() if not host.panel.visible else null
+	host.sams=false # Without an open menu the match starts at once with these rules
 	host.net.open(host,true,true)
 	host.host_ai=false
 	host.host_sams=false

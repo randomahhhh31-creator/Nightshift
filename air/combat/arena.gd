@@ -180,8 +180,29 @@ func attach(game):
 		var model=preload("res://assets/sam.glb").instantiate()
 		model.position.y=-6.
 		site.add_child(model)
+	range_targets()
 	for j in g.actors: decorate(j)
 	cycle()
+# Trucks and boards beside the runway. Solo only: they never appear in a match with others.
+func range_targets():
+	for i in 8:
+		var node=Node3D.new()
+		add_child(node)
+		var x=g.terrain.field.x+(430. if i<5 else 520.)+(i%2)*26.
+		var z=g.terrain.field.y-560.+i*(58. if i<5 else 95.)
+		node.position=Vector3(x,g.terrain.ground(x,z)+2.,z)
+		node.rotation.y=.3*i if i<5 else 0.
+		var m=MeshInstance3D.new()
+		m.mesh=preload("res://assets/world/truck.res") if i<5 else preload("res://assets/world/board.res")
+		m.material_override=g.terrain.concrete
+		m.position.y=-2.
+		m.visibility_range_end=7000.
+		node.add_child(m)
+		node.set_meta("full",40. if i<5 else 70.)
+		node.set_meta("hp",node.get_meta("full"))
+		node.set_meta("radius",8.)
+		node.set_meta("callsign",("TRUCK " if i<5 else "BOARD ")+str(i+1 if i<5 else i-4))
+		props.append(node)
 func bot():
 	if g.actors.size()>=12: return
 	var i=g.actors.size()
@@ -347,7 +368,8 @@ func damage(t,amount,source,part=-1):
 		if source is RigidBody3D and source!=t and part>=0: report(source,t,part,failed.size()>0 or t.hp<=0.)
 		if t==g.player: g.pilot.kick(clampf(amount*.012,.1,.9))
 		if t.hp>0.: return
-		if source==null and is_instance_valid(t.hull.by) and g.scenario-t.hull.by_at<CREDIT: source=t.hull.by
+		# A crash or a ground launcher that finishes a jet leaves the kill with the pilot who broke it.
+		if not source is RigidBody3D and is_instance_valid(t.hull.by) and g.scenario-t.hull.by_at<CREDIT: source=t.hull.by
 		breakup(t,t.position,t.linear_velocity)
 		t.deaths+=1
 		t.freeze=true
@@ -404,7 +426,7 @@ func revive(t):
 			if rolling: g.pilot.dry=0.
 			elif g.pilot.dry<.3: g.pilot.dry=.73
 			refill()
-	else: t.set_meta("hp",100.)
+	else: t.set_meta("hp",t.get_meta("full",100.))
 	cooldown.erase(t)
 func step_shot(s,dt):
 	var b=s.node

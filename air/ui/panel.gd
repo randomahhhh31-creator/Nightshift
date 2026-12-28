@@ -112,10 +112,13 @@ var prefs=ConfigFile.new()
 func button(text,cb):
 	var btn=Button.new()
 	btn.text=text
-	btn.add_theme_stylebox_override("normal",style("142d40","28495d"))
-	btn.add_theme_stylebox_override("hover",style("215166","76dddf"))
+	btn.add_theme_stylebox_override("normal",style("0d1713e0","35503f"))
+	btn.add_theme_stylebox_override("hover",style("2b2410","ffb058"))
 	btn.add_theme_font_size_override("font_size",17)
-	btn.custom_minimum_size.y=44
+	btn.custom_minimum_size.y=42
+	btn.add_theme_color_override("font_color",Color("b9f5c4"))
+	btn.add_theme_color_override("font_hover_color",Color("ffcf94"))
+	btn.add_theme_stylebox_override("focus",style("00000000","ffb058"))
 	btn.pressed.connect(cb)
 	return btn
 func group(pairs):
@@ -147,20 +150,20 @@ var tab="Briefing"
 var nav=VBoxContainer.new()
 var people_rows
 var flight_label
-const PAGES=["Briefing","Multiplayer","Pilots","Chat","Weapons","Controls","Settings"]
+const PAGES=["Briefing","Hangar","Test range","Multiplayer","Pilots","Chat","Weapons","Controls","Settings"]
 func style(fill,border):
 	var box=StyleBoxFlat.new()
 	box.bg_color=Color(fill)
 	box.border_color=Color(border)
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(9.)
+	box.set_corner_radius_all(0)
+	box.set_content_margin_all(8.)
 	return box
 func page(name):
 	tab=name
 	refresh()
 	sc.scroll_vertical=0
-func label(parent,text,sz=18,color="c4d5e5"):
+func label(parent,text,sz=18,color="b7d2bd"):
 	var l=Label.new()
 	l.text=text
 	l.add_theme_font_size_override("font_size",sz)
@@ -168,21 +171,24 @@ func label(parent,text,sz=18,color="c4d5e5"):
 	parent.add_child(l)
 	return l
 func copy(title,desc):
-	label(rows,title,21,"78eddb")
+	label(rows,title,21,"ffb058")
 	var l=label(rows,desc)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x=748
 func setup(g):
 	game=g
+	theme=Theme.new()
+	theme.default_font=preload("res://assets/hud.ttf")
+	theme.default_font_size=17
 	position=Vector2(69,41)
 	size=Vector2(1142,638)
-	add_theme_stylebox_override("panel",style("081624fa","486578"))
+	add_theme_stylebox_override("panel",style("060b0af4","4a6b55"))
 	var grid=HBoxContainer.new()
 	grid.add_theme_constant_override("separation",30)
 	add_child(grid)
 	grid.add_child(nav)
 	nav.custom_minimum_size.x=245
-	nav.add_theme_constant_override("separation",8)
+	nav.add_theme_constant_override("separation",5)
 	grid.add_child(sc)
 	sc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	sc.follow_focus=true
@@ -192,7 +198,8 @@ func setup(g):
 	rows.add_theme_constant_override("separation",10)
 	hide()
 	load_preset()
-func _process(_delta):
+func _process(delta):
+	if visible and is_instance_valid(stage): stage.rotation.y+=delta*.5
 	if visible and is_instance_valid(flight_label): flight_label.text=(str(game.net.slots.size()+1)+" pilots    " if game.net.server else "")+game.net.status+"    "+game.net.metrics()
 func refresh():
 	game.pilot.controls.pending=""
@@ -208,15 +215,15 @@ func refresh():
 	flight_label=null
 	var g=game
 	var p=g.pilot
-	label(nav,"  NIGHTSHIFT",26,"f2f6ff")
-	label(nav,"   A I R    /    0 7",17,"78eddb")
+	label(nav,"NIGHTSHIFT",30,"e9f5ea")
+	label(nav,"AIR   //   TACTICAL",15,"ffb058")
 	for entry in PAGES:
 		var btn=button("   "+entry,func():page(entry))
 		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		if entry==tab: btn.add_theme_stylebox_override("normal",style("175455","68edde"))
+		if entry==tab: btn.add_theme_stylebox_override("normal",style("3a2208","ffb058"))
 		nav.add_child(btn)
 	var fly=button("RESUME" if g.scenario>0.1 else "FLY",g.toggle)
-	fly.add_theme_stylebox_override("normal",style("175455","68edde"))
+	fly.add_theme_stylebox_override("normal",style("3a2208","ffb058"))
 	nav.add_child(fly)
 	nav.add_child(button("EXIT GAME",func():g.get_tree().quit()))
 	label(rows,tab.to_upper(),30,"ffffff")
@@ -225,10 +232,11 @@ func refresh():
 		"Briefing":
 			if not g.net.started: label(rows,"Free flight   /   No enemies, ground launchers or time limit.",18,"ffcc86")
 			copy("05:00   /   FREE FOR ALL" if g.duration==300 else "FREE FOR ALL","Score 100 points per kill. Highest score when the clock runs out wins. Downed pilots return after four seconds.")
-			copy("First sortie","Move the mouse to point the steering ring. Let the jet catch up. Keep the smaller nose sight on the lead marker for guns. See Controls for target selection and weapon bindings.")
-			copy("Rate fighting","Hold Boost for afterburner. Watch Mach and turn rate. A tight pull costs speed. Relax the turn until your speed stabilizes. Try Mach 0.8 at 4,570 m.")
+			copy("First sortie","Move the mouse to place the steering ring. The flight computer flies the jet toward it. Hold A or D, Q or E, or the arrow keys to take over one axis at any time. For guns, put the nose cross on the amber lead circle and fire in short bursts.")
+			copy("Energy","A hard turn costs speed, and a slow jet turns badly. Ease off, dive or use Boost to get speed back. The small open circle shows where the jet is really going. If the airflow breaks away, ease the turn and let the nose drop.")
+			copy("Damage","Hits break the part they strike. A torn wing pulls to one side, a hit tail turns slowly, a hit engine loses thrust and a holed tank leaks and may burn. A fast dive blows a fire out. Stop on the runway to repair and rearm.")
 			if not g.net.started:
-				group({"FREE FLIGHT":func():g.solo(true),"SOLO COMBAT":func():g.solo(false),"HOST OR JOIN":func():page("Multiplayer")})
+				group({"TEST FLIGHT":func():g.solo(true),"SOLO COMBAT":func():g.solo(false),"HOST OR JOIN":func():page("Multiplayer")})
 				if not g.free_flight: group({"ADD BOT":g.arena.bot,"REFILL":g.arena.refill,"RESET JET":g.reset,"NEW MATCH":g.restart})
 				var ai=g.arena.tactics
 				rows.add_child(button("BOT SKILL    /    "+ai.LEVELS[ai.skill],func():
@@ -236,6 +244,8 @@ func refresh():
 					refresh()))
 			else: copy("Connected","Multiplayer continues while this menu is open. Use Chat to talk to the room.")
 			if g.pilots.friends.invite: rows.add_child(button("DUEL INVITE   /   VIEW PILOTS",func():page("Pilots")))
+		"Hangar": hangar(g)
+		"Test range": test_range(g,p)
 		"Multiplayer":
 			flight_label=label(rows,"",19,"ffcc86")
 			copy("Online room","Host to choose AI fighters and SAMs before starting, or enter a friend's code. Up to 12 pilots connect directly to the host for the lowest delay, so players in a room can see each other's IP address. If a connection cannot be made, try another network. Use Pilots to invite a friend.")
@@ -248,7 +258,7 @@ func refresh():
 			group({"SAVE":save_preset,"RELOAD":load_preset})
 			settings(g,p)
 		"Weapons":
-			copy("01    Cannon    /    640 rounds","Select a target. Aim the nose sight at the small lead circle, then hold fire in short bursts. No missile lock is needed.")
+			copy("01    Cannon","Rounds drop and take time to arrive. The amber lead circle allows for both, and for the turn the target is in. Its arc fills as the range closes. Best inside 900 m. The Gnat carries few rounds that hit twice as hard.")
 			copy("02    Heat    /    4.5 km","Select an aircraft and point the nose within 30°. Stay clear of dense cloud for 0.66 s. Fire on READY. Flares break heat guidance.")
 			copy("03    Radar    /    8.2 km","Select an aircraft with T. Hold the nose within 30° for 1.25 s. Radar works in cloud. Fire on READY. The missile guides itself after launch. Chaff breaks guidance. A distant retreating jet may outrun it.")
 			copy("04    Bomb    /    145 m blast","Fly toward a ground site. Release when the predicted impact circle overlaps the site. Clear the blast area.")
@@ -275,7 +285,7 @@ func binding_page(c):
 	var header=HBoxContainer.new()
 	rows.add_child(header)
 	for heading in ["ACTION","KEY / MOUSE","ALTERNATE","CONTROLLER"]:
-		label(header,heading,15,"78eddb").custom_minimum_size.x=194
+		label(header,heading,15,"ffb058").custom_minimum_size.x=194
 	for action in c.map:
 		var row=HBoxContainer.new()
 		rows.add_child(row)
@@ -314,7 +324,13 @@ func capture(e,cancel):
 	c.pending=""
 	store_controls()
 func settings(g,p):
-	group({"TELEMETRY":func(): g.debug=not g.debug,"VIEW  /  "+p.view_name():func():
+	graphics(g)
+	label(rows,"Flight and camera",19,"ffb058")
+	group({"LIMITER   /   "+("ON" if p.assist else "OFF"):func():
+		p.assist=not p.assist
+		refresh(),"AUTO GEAR   /   "+("ON" if p.auto_gear else "OFF"):func():
+		p.auto_gear=not p.auto_gear
+		refresh(),"TELEMETRY":func(): g.debug=not g.debug,"VIEW  /  "+p.view_name():func():
 		p.cycle_view()
 		refresh()})
 	group({"PAD  /  "+("MANUAL" if p.pad_manual else "CURSOR"):func():
@@ -331,28 +347,23 @@ func settings(g,p):
 	param(p,"smoothing",3.,22.,.5)
 	param(p,"fov",45.,92.,1.)
 	param(p,"mouse_gain",.25,2.5,.05)
-	group({"Vibration    "+("ON" if p.shake else "OFF"):func():
+	group({"Camera shake and vibration    "+("ON" if p.shake else "OFF"):func():
 		p.shake=not p.shake
 		refresh()})
-	label(rows,"Match and display",19,"78eddb")
-	for k in (["detail","snap"] if g.net.started else ["sams","safe","evasive","detail","snap"]):
-		rows.add_child(button({"sams":"Ground launchers","safe":"Invulnerability","evasive":"Evasive AI","detail":"Terrain detail","snap":"Retro vertex snapping"}[k]+"    "+("ON" if g[k] else "OFF"),func():
+	label(rows,"Match and display",19,"ffb058")
+	for k in (["snap"] if g.net.started else ["sams","safe","evasive","snap"]):
+		rows.add_child(button({"sams":"Ground launchers","safe":"Invulnerability","evasive":"Evasive AI","snap":"Retro vertex snapping"}[k]+"    "+("ON" if g[k] else "OFF"),func():
 			g[k]=not g[k]
 			refresh()))
 	if not g.net.started: param(g,"duration",60.,1200.,30.)
 	if not g.net.started: param(g.arena,"sam_interval",4.,45.,1.)
-	label(rows,"Audio and graphics",19,"78eddb")
+	label(rows,"Audio",19,"ffb058")
 	for k in ["music","effects","engine"]: param(g.audio,k,0.,1.,.05)
-	param(g,"scale3d",.4,1.,.05)
-	param(g,"clouds",0.,1.,.25)
-	param(g,"retro",0.,1.,.2)
-	param(g,"distance",7000.,24000.,1000.)
-	param(g,"particles",0.,1.,.1)
 	if not g.net.started:
-		label(rows,"Advanced flight tuning   /   Solo only",19,"78eddb")
+		label(rows,"Advanced flight tuning   /   Solo only",19,"ffb058")
 		var t=g.player.tune
 		for k in t: param(t,k,g.Jet.DEFAULT[k]*.4,g.Jet.DEFAULT[k]*2.,g.Jet.DEFAULT[k]*.01)
-	label(rows,"Input and button layout",19,"78eddb")
+	label(rows,"Input and button layout",19,"ffb058")
 	param(p,"sensitivity",.3,2.5,.05)
 	param(p,"dead",.03,.4,.01)
 	param(p,"size",.65,1.45,.05)
@@ -370,18 +381,27 @@ func settings(g,p):
 		credits.visible=not credits.visible))
 func save_preset():
 	prefs.set_value("flight","skill",game.arena.tactics.skill)
-	prefs.set_value("flight","model",3)
+	prefs.set_value("flight","model",4)
+	prefs.set_value("flight","airframe",game.airframe)
 	if not game.net.started: prefs.set_value("flight","tune",game.player.tune)
 	for k in ["music","effects","engine"]: prefs.set_value("audio",k,game.audio[k])
-	for k in ["scale3d","clouds","retro","distance","particles","snap","detail"]: prefs.set_value("display",k,game[k])
-	for k in ["shake","mouse_gain","sensitivity","dead","chase_distance","camera_height","smoothing","fov","size","spots","pad_manual","touch_manual"]: prefs.set_value("pad",k,game.pilot[k])
+	prefs.set_value("display","model",2)
+	for k in ["level","scale3d","retro","particles","snap","crt"]: prefs.set_value("display",k,game[k])
+	for k in ["shake","assist","auto_gear","mouse_gain","sensitivity","dead","chase_distance","camera_height","smoothing","fov","size","spots","pad_manual","touch_manual"]: prefs.set_value("pad",k,game.pilot[k])
 	game.pilot.controls.save(prefs)
 func load_preset():
 	if prefs.load("user://preset.cfg")==OK:
 		game.arena.tactics.skill=clampi(int(prefs.get_value("flight","skill",2)),0,3)
 		for k in ["music","effects","engine"]: game.audio[k]=prefs.get_value("audio",k,game.audio[k])
-		for k in ["scale3d","clouds","retro","distance","particles","snap","detail"]: game[k]=prefs.get_value("display",k,game[k])
-		if not game.net.started and prefs.get_value("flight","model",1)==3: game.player.tune.merge(prefs.get_value("flight","tune",{}),true)
+		# Settings from 1.9.0 used other cloud and distance scales, so only the new ones are read.
+		if prefs.get_value("display","model",1)==2:
+			game.apply_level(int(prefs.get_value("display","level",game.level)))
+			for k in ["scale3d","retro","particles","snap","crt"]: game[k]=prefs.get_value("display",k,game[k])
+		game.airframe=clampi(int(prefs.get_value("flight","airframe",0)),0,game.Jet.FRAMES.size()-1)
+		if not game.net.started and game.player.frame_id!=game.airframe:
+			game.player.set_meta("frame",game.airframe)
+			game.refit(game.player,game.airframe)
+		if not game.net.started and prefs.get_value("flight","model",1)==4: game.player.tune.merge(prefs.get_value("flight","tune",{}),true)
 		for k in prefs.get_section_keys("pad") if prefs.has_section("pad") else []:
 			if k in game.pilot and k!="controls": game.pilot[k]=prefs.get_value("pad",k)
 		game.pilot.controls.read_config(prefs)
@@ -391,12 +411,13 @@ func room():
 	if g.net.started:
 		group({"DISCONNECT":g.net.close})
 		if g.net.server and g.net.waiting:
-			copy("Host setup","Choose opponents, then start when your friend is connected. Both options default to off.")
+			copy("Host setup","Choose opponents and weather, then start when your friend is connected. Both options default to off.")
 			group({"AI FIGHTER   /   "+("ON" if g.host_ai else "OFF"):func():
 				g.host_ai=not g.host_ai
 				refresh(),"SAM SITES   /   "+("ON" if g.host_sams else "OFF"):func():
 				g.host_sams=not g.host_sams
 				refresh()})
+			sky_button(g)
 			group({"START MATCH":g.net.begin_match})
 		elif g.net.server: group({"RESTART FFA":g.restart})
 		else: label(rows,"The host chooses opponents and starts the match.")
@@ -420,3 +441,135 @@ func room():
 	var msg=Label.new()
 	msg.text="Direct duels share IPs. LAN invites expire in 10 minutes. LAN is unencrypted."
 	rows.add_child(msg)
+func sky_button(g):
+	rows.add_child(button("WEATHER   /   "+g.weather.SKIES[g.weather.sky].title,func():
+		g.weather.sky=(g.weather.sky+1)%g.weather.SKIES.size()
+		g.pilots.sync_at=0
+		refresh()))
+func graphics(g):
+	label(rows,"Graphics",19,"ffb058")
+	var picks={}
+	for i in 4: picks[("[ %s ]" if g.level==i else "%s")%g.GRAPHICS[i]]=func():
+		g.apply_level(i)
+		refresh()
+	group(picks)
+	label(rows,"Every level shows the same clouds, haze and range. Lower levels only draw them more coarsely.",15)
+	param(g,"scale3d",.4,1.,.05)
+	param(g,"particles",.2,1.,.1)
+	param(g,"retro",0.,1.,.1)
+	param(g,"crt",0.,1.,.05)
+# One turning model and the numbers that make it fly the way it does.
+var stage
+func hangar(g):
+	var f=g.Jet.FRAMES[g.airframe]
+	var picks={}
+	for i in g.Jet.FRAMES.size(): picks[("[ %s ]" if g.airframe==i else "%s")%g.Jet.FRAMES[i].title]=func():
+		g.choose_airframe(i)
+		prefs.set_value("flight","airframe",i)
+		save_preset()
+		refresh()
+	group(picks)
+	var row=HBoxContainer.new()
+	row.add_theme_constant_override("separation",22)
+	rows.add_child(row)
+	var box=SubViewportContainer.new()
+	box.custom_minimum_size=Vector2(440,300)
+	box.stretch=true
+	row.add_child(box)
+	var view=SubViewport.new()
+	view.own_world_3d=true
+	view.transparent_bg=true
+	view.msaa_3d=Viewport.MSAA_2X
+	box.add_child(view)
+	stage=f.model.instantiate()
+	view.add_child(stage)
+	var paint=g.player.skin.mat.duplicate()
+	if g.player.frame_id!=g.airframe:
+		paint.set_shader_parameter("paint",f.tint)
+		paint.set_shader_parameter("textured",false)
+	paint.set_shader_parameter("wear",PackedFloat32Array([0,0,0,0,0,0,0,0]))
+	for m in stage.find_children("*","MeshInstance3D"):
+		if m.mesh.surface_get_material(0) is BaseMaterial3D and m.mesh.surface_get_material(0).albedo_texture:
+			paint.set_shader_parameter("textured",true)
+			paint.set_shader_parameter("albedo_texture",m.mesh.surface_get_material(0).albedo_texture)
+		m.material_override=paint
+	var eye=Camera3D.new()
+	eye.position=Vector3(0,f.span*.38,-f.span*1.05-3.5)
+	view.add_child(eye)
+	eye.look_at_from_position(eye.position,Vector3(0,.2,0))
+	eye.fov=46.
+	eye.environment=Environment.new()
+	eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	eye.environment.ambient_light_color=Color("7f9aa0")
+	eye.environment.ambient_light_energy=1.1
+	for lamp in [[Vector3(-50,-35,0),"ffc98a",2.2],[Vector3(-15,150,0),"5f8fa8",1.4]]:
+		var l=DirectionalLight3D.new()
+		l.rotation_degrees=lamp[0]
+		l.light_color=Color(lamp[1])
+		l.light_energy=lamp[2]
+		view.add_child(l)
+	var facts=VBoxContainer.new()
+	facts.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(facts)
+	label(facts,f.title+"   /   "+f.role,21,"ffb058")
+	var about=label(facts,f.brief,15)
+	about.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x=330
+	var top=f.thrust*(1.+.3*f.afterburner)/(f.mass*9.81)
+	for bar in [["Thrust",top/1.45],["Turn, slow",f.lift_max*f.area/f.mass/.0066],["Roll",f.roll_rate/3.3],["Toughness",f.armor/1.45],["Guns",f.gun_damage*.38+f.guns.size()*.09],["Missiles",(f.heat+f.radar)/17.]]:
+		var line=HBoxContainer.new()
+		facts.add_child(line)
+		label(line,bar[0],15).custom_minimum_size.x=112
+		var gauge=ProgressBar.new()
+		gauge.show_percentage=false
+		gauge.max_value=1.
+		gauge.value=clampf(bar[1],.04,1.)
+		gauge.custom_minimum_size=Vector2(200,12)
+		gauge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		gauge.add_theme_stylebox_override("background",style("0a120e","35503f"))
+		var fill=StyleBoxFlat.new()
+		fill.bg_color=Color("b9f5c4")
+		gauge.add_theme_stylebox_override("fill",fill)
+		line.add_child(gauge)
+	label(rows,"%.1f t      %d rounds      %d heat   %d radar   %d bombs      %.0f g"%[f.mass/1000.,f.rounds,f.heat,f.radar,f.bombs,f.max_g],16)
+	if g.net.started and not g.net.waiting: label(rows,"In a match the new aircraft is ready the next time you respawn.",15,"ffcc86")
+func test_range(g,p):
+	if g.net.started:
+		copy("Solo only","Leave the room to use the test range.")
+		return
+	copy("Airfield, power plant and radar array","Everything here is for trying things out: takeoff and landing, gunnery on the trucks and boards beside the runway, dogfights and damage.")
+	group({"TEST FLIGHT, IN THE AIR":func():
+		g.from_runway=false
+		g.solo(true),"TEST FLIGHT, ON THE RUNWAY":func():
+		g.from_runway=true
+		g.solo(true)})
+	group({"DOGFIGHT":func():
+		g.from_runway=false
+		g.solo(false),"ADD OPPONENT":g.arena.bot,"SKILL   /   "+g.arena.tactics.LEVELS[g.arena.tactics.skill]:func():
+		g.arena.tactics.skill=(g.arena.tactics.skill+1)%4
+		refresh()})
+	sky_button(g)
+	group({"TELEMETRY   /   "+("ON" if g.debug else "OFF"):func():
+		g.debug=not g.debug
+		refresh(),"INVULNERABLE   /   "+("ON" if g.safe else "OFF"):func():
+		g.safe=not g.safe
+		refresh(),"LAUNCHERS   /   "+("ON" if g.sams else "OFF"):func():
+		g.sams=not g.sams
+		refresh()})
+	label(rows,"Damage your own aircraft",19,"ffb058")
+	var h=g.player.hull
+	var breaks={"LEFT WING":1,"RIGHT WING":2,"TAIL":3,"FIN":5,"ENGINE":6,"FUEL":7}
+	var hits={}
+	for name in breaks: hits[name]=func():
+		h.hit(breaks[name],24.)
+		refresh()
+	group(hits)
+	label(rows,"Each press is about two cannon hits.",14)
+	label(rows,"   ".join(breaks.keys().map(func(k): return "%s %d%%"%[k,int(h.level(breaks[k])*100.)])),14)
+	group({"REPAIR AND REARM":func():
+		h.reset()
+		g.player.hp=100.
+		g.arena.refill()
+		refresh(),"RESET AIRCRAFT":func():
+		g.reset()
+		refresh()})
