@@ -15,7 +15,7 @@ func run():
 	var joined_at=-1
 	var peak=0.
 	var respawned=false
-	for i in 1800:
+	for i in 2100:
 		await physics_frame
 		if not guest.net.joined: continue
 		if joined_at<0: joined_at=i
@@ -34,7 +34,7 @@ func run():
 			host.arena.damage(j,120.,host.player)
 		if age>60 and age<190: peak=maxf(peak,j.position.distance_to(guest.player.position))
 		if age==290 and (guest.player.visible or guest.actors[0].kills!=1): break
-		if age>550:
+		if age>790: # A player watches the wreck for tuning/camera.tres death_seconds
 			respawned=guest.player.visible and guest.player.deaths==1 and guest.actors[0].kills==1
 			break
 	var passed=respawned and peak<32.

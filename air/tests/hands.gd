@@ -97,6 +97,21 @@ func run():
 	key(KEY_ALT,false)
 	await steps(60)
 	check(deg(-j.basis.z,kept)<4. and p.orbit.length()<.1,"back from free look without a turn")
+	# Several turns of free look, then let go: the view takes the short way, not every turn backwards.
+	key(KEY_ALT,true)
+	await steps(2)
+	for i in 40:
+		p.aim_motion(Vector2(110,0))
+		await steps(3)
+	await steps(60)
+	key(KEY_ALT,false)
+	var turned=0.
+	var last=-p.rig.z
+	for i in 120:
+		await steps(1)
+		turned+=deg(last,-p.rig.z)
+		last=-p.rig.z
+	check(turned<200. and deg(last,p.aim)<6.,"after many turns of free look the view comes back directly, %.0f deg"%turned)
 	# Free look over the top: no jump of the picture.
 	await fresh(0,240.)
 	key(KEY_ALT,true)

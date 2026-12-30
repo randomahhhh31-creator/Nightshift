@@ -38,6 +38,7 @@ var cue_key=""
 var cue_wait=0.
 var smoke_wait=0.
 var marks=[] # Hit confirmations for the HUD: [time left, part, went down]
+const CAM=preload("res://tuning/camera.tres")
 var feed=[] # Kill lines: [time left, text]
 var vis=0.
 var ended=false
@@ -69,8 +70,12 @@ func reach(j,slot,t=null):
 	var burning=t.spool>1.06 and not t.frame.propeller
 	var behind=smoothstep(-.8,.7,(-t.basis.z).dot(j.position.direction_to(t.position)))
 	return m.reach*clampf(sqrt(t.frame.heat_sign*(1.35 if burning else 1.))*lerpf(maxf(m.front,.85) if burning else m.front,1.,behind),.35,1.15)
-# How far away an aircraft is noticed at all: markers, the radar map and the AI's eyes.
-func seen(t): return minf(9000.*clampf(sqrt(t.stores.echo()),.45,1.),t.stores.veil()) if t is RigidBody3D else 9000.
+# How far away an aircraft is noticed at all: markers, the radar map and the AI's eyes. A radar, carried
+# by jets from the missile age on, sees much further than the pilot's own eyes.
+func sweep(viewer): return 45000. if viewer and not viewer.frame.propeller and viewer.frame.era>=2 else 9000.
+func seen(t,viewer=null):
+	if not t is RigidBody3D: return 9000.
+	return minf(sweep(viewer)*clampf(sqrt(t.stores.echo()),.45,1.),t.stores.veil())
 # Stealth. Beyond its own distance such an aircraft has no marker, no radar dot and cannot be locked,
 # by anyone, until it opens a bay. One rule for players, guests, the AI and ground launchers.
 func hidden(viewer,t,slack=1.):
@@ -79,7 +84,7 @@ func hidden(viewer,t,slack=1.):
 func watchers(j):
 	var list=[]
 	for t in g.actors+(sites if g.sams else []):
-		if t!=j and t.visible and hostile(t,j) and not hidden(t,j) and t.position.distance_to(j.position)<=seen(j): list.append(t)
+		if t!=j and t.visible and hostile(t,j) and not hidden(t,j) and t.position.distance_to(j.position)<=seen(j,t if t is RigidBody3D else null): list.append(t)
 	list.sort_custom(func(x,y): return x.position.distance_squared_to(j.position)<y.position.distance_squared_to(j.position))
 	return list
 # Says it out loud when a stealth aircraft is found, and when it has slipped away again.
@@ -146,6 +151,7 @@ func breakup(j,pos,velocity):
 	add_child(wreck)
 	wreck.position=pos
 	wreck.begin(self,j,j.basis,velocity)
+	j.set_meta("wreck",wreck)
 	fx.explode(pos,15.,velocity*.5)
 	if j==g.player and g.pilot.shake: g.pilot.kick(1.4)
 	g.audio.at("kill",pos)
@@ -269,10 +275,10 @@ func contacts():
 	for t in targets():
 		var offset=t.position-p.position
 		var planar=Vector2(offset.x,offset.z)
-		if hostile(p,t) and offset.length()>seen(t) and t!=selected or hidden(p,t,1.08 if t==selected else 1.): continue
+		if hostile(p,t) and offset.length()>seen(t,p) and t!=selected or hidden(p,t,1.08 if t==selected else 1.): continue
 		var delta=Vector2(planar.dot(Vector2(-flat.y,flat.x)),-planar.dot(flat))
 		var lit=t==selected and weapon in [1,2] and lock>=lock_time(p,weapon)
-		items.append({"node":t,"dir":delta.limit_length(9000.)/9000.,"distance":offset.length(),"air":t is RigidBody3D,"friend":not hostile(p,t),"locked":lit})
+		items.append({"node":t,"dir":delta.limit_length(sweep(p))/sweep(p),"distance":offset.length(),"air":t is RigidBody3D,"friend":not hostile(p,t),"locked":lit})
 	return items
 func attach(game):
 	g=game
@@ -437,7 +443,7 @@ func off_pointer(t,way):
 	var eye=g.cam.global_position if g.pilot.initialized and g.cam.global_position.distance_to(p.position)<90. else p.position
 	var off=way.angle_to(eye.direction_to(t.position))
 	if not t is RigidBody3D and weapon!=3: off=off*1.6+.03
-	return off+p.position.distance_to(t.position)*4.e-6+(4. if t.position.distance_to(p.position)>seen(t) else 0.)
+	return off+p.position.distance_to(t.position)*4.e-6+(4. if t.position.distance_to(p.position)>seen(t,p) else 0.)
 var offered=[] # Targets this row of presses has gone through
 var offered_at=-99.
 var offered_way=Vector3.ZERO
@@ -599,6 +605,7 @@ func damage(t,amount,source,part=-1):
 		# A crash or a ground launcher that finishes a jet leaves the kill with the pilot who broke it.
 		if not source is RigidBody3D and is_instance_valid(t.hull.by) and g.scenario-t.hull.by_at<CREDIT: source=t.hull.by
 		breakup(t,t.position,t.linear_velocity)
+		note_death(t,source)
 		t.deaths+=1
 		t.freeze=true
 		t.collision_layer=0
@@ -615,7 +622,19 @@ func damage(t,amount,source,part=-1):
 		burst(t.position,36,orange)
 		g.audio.at("ground",t.position)
 	t.hide()
-	cooldown[t]=(4. if g.respawns or not t is RigidBody3D else INF) if t is RigidBody3D else 14.
+	# A player watches the wreck for a while before the next aircraft.
+	cooldown[t]=((4. if t is RigidBody3D and t.get_meta("ai",false) else CAM.death_seconds) if g.respawns or not t is RigidBody3D else INF) if t is RigidBody3D else 14.
+# Who killed this aircraft, with what and from how far, for the screen of whoever flew it.
+func note_death(t,source):
+	var by=-1
+	var far=0.
+	var what=str(t.get_meta("struck",""))
+	if source is RigidBody3D and source!=t:
+		by=g.actors.find(source)
+		far=source.position.distance_to(t.position)
+	elif source in sites: by=-2
+	t.set_meta("death",{"by":by,"range":far,"weapon":what})
+	if g.net.started: g.net.tell_death(t)
 func report(shooter,victim,part,big):
 	if shooter==g.player: confirm(part,big)
 	elif g.net.started: g.net.tell_hit(shooter,victim,part,big)
@@ -649,6 +668,7 @@ func revive(t):
 	t.show()
 	tactics.reset(t)
 	if t is RigidBody3D:
+		t.remove_meta("struck")
 		if t.get_meta("frame",t.frame_id)!=t.frame_id: g.refit(t,t.get_meta("frame"))
 		var kit=t.stores.clean(t.frame,t.get_meta("kit",t.stores.kit))
 		if kit!=t.stores.kit:
@@ -702,7 +722,7 @@ func step_shot(s,dt):
 		var age=s.life-s.drop
 		var v=s.v.length()
 		# Motor, then coast and slow down.
-		v=minf(v+m.acceleration*dt,m.top_speed) if age<m.burn else maxf(v-v*.075*dt,230.)
+		v=minf(v+m.acceleration*dt,m.top_speed) if age<m.burn else maxf(v-v*m.drag*dt,230.)
 		var goal=seekers.guide(s,dt) if m.seeks() else null
 		if goal!=null:
 			var want=a.direction_to(goal)
@@ -746,7 +766,11 @@ func step_shot(s,dt):
 			var big=s.m.blast>100.
 			fx.explode(b.position,20. if big else 9.,u*.7)
 			g.audio.at("ground" if ground or big else "burst",b.position)
+		var name=s.m.title if s.m else s.gun.title
+		if victim is RigidBody3D: victim.set_meta("struck",name)
 		if k!=0 and s.m.blast>0.:
+			for t in g.actors:
+				if t!=victim and t.position.distance_to(b.position)<s.m.blast: t.set_meta("struck",name)
 			for t in sites+g.actors+props:
 				var far=t.position.distance_to(b.position)
 				if far<s.m.blast and t!=victim and t!=s.owner: damage(t,s.m.damage*(1. if s.m.blast>100. else 1.-far/s.m.blast),s.owner)
@@ -800,6 +824,7 @@ func condition(j,dt):
 		j.hp=minf(100.,j.hp+dt*22.)
 		for i in 8: h.part[i]=minf(1.,h.part[i]+dt*.24)
 		h.fuel=minf(1.,h.fuel+dt*.3)
+		if not j.frame.propeller: j.heat=maxf(0.,j.heat-dt*.12) # Refuelling
 		if j.hp>=99. and h.flags&~1:
 			h.flags=0
 			h.burn=0.
@@ -824,7 +849,7 @@ func condition(j,dt):
 			if j.speed>15.: fx.sparks(j.position+Vector3.DOWN*1.4,j.linear_velocity,2,14.)
 	j.scrape=0.
 	var ground=g.terrain.ground(j.position.x,j.position.z)
-	if j.position.y<ground-1. or maxf(absf(j.position.x),absf(j.position.z))>16000.: j.hp=0.
+	if j.position.y<ground-1. or maxf(absf(j.position.x),absf(j.position.z))>g.terrain.EDGE: j.hp=0.
 	if j.hp<=0.: damage(j,1.,null)
 func tick(dt):
 	if ended: return

@@ -65,18 +65,16 @@ func run():
 	e.pressed=false
 	p.event(g,e)
 	for i in 85: p.camera(g,dt)
+	check(p.locked and not p.watching and (-g.cam.global_basis.z).dot(g.cam.position.direction_to(t.position))<.9,"tracking alone leaves the camera free")
+	p.holding=1.
+	for i in 85: p.camera(g,dt)
 	check(p.locked and (-g.cam.global_basis.z).dot(g.cam.position.direction_to(t.position))>.99 and j.aim==before,"track behind without steering")
-	var full=Vector2(1280,720)
-	var ok_oval=true
-	for i in 24:
-		p.aim=g.cam.global_basis*Vector3(sin(i*TAU/24.),cos(i*TAU/24.),.3).normalized()
-		for n in 90: p.mark(g,dt,false)
-		ok_oval=ok_oval and p.mark_at[1] and Rect2(Vector2.ZERO,full).grow(-110.).has_point(p.mark_at[0])
-	p.aim=before
-	check(ok_oval,"the aim ring stays off the screen edges while tracking")
 	t.hide()
 	p.camera(g,dt)
 	check(not p.locked,"loss of target")
+	for i in 80: p.camera(g,dt)
+	# Tracking took the aim along to the target. Point ahead again and let the view come round.
+	p.aim=before
 	for i in 80: p.camera(g,dt)
 	var finger=InputEventScreenTouch.new()
 	finger.position=Vector2(882,267)

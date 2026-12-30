@@ -149,6 +149,7 @@ func handle(id,op,v):
 		if op==33: log_line(decode_text(v,120))
 		if op==39 and v.size()==1: g.arena.seekers.heard(int(v[0]))
 		if op==36 and v.size()==3: g.arena.confirm(clampi(int(v[1]),0,7),v[2]>.5)
+		if op==40 and v.size()>1: g.player.set_meta("death",{"by":clampi(int(v[0]),-2,g.actors.size()-1),"range":maxf(0.,v[1]),"weapon":decode_text(v.slice(2),24)})
 func clean(value,limit):
 	var result=""
 	for ch in value:

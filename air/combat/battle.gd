@@ -39,7 +39,7 @@ const PRESETS=[
 	["AGAINST STEALTH","They see you first. Close in.",{"frame":8,"foe":3,"height":3200.,"gap":7500.}],
 	["STEALTH HUNT","You see them first. Four of them.",{"frame":3,"foe":1,"foes":4,"height":3500.,"gap":8500.}],
 	["ONE AGAINST FIVE","Survive.",{"frame":5,"foe":10,"foes":5,"height":2600.,"gap":5000.}],
-	["ALL GENERATIONS","Everyone at once, mixed aircraft.",{"frame":0,"foe":-1,"ally":-1,"allies":4,"foes":5,"height":2400.,"gap":4500.}],
+	["ALL GENERATIONS","Everyone at once, mixed aircraft.",{"frame":0,"foe":-1,"ally":-1,"allies":4,"foes":5,"height":2400.,"gap":24000.}],
 	["DECOY PRACTICE","They keep firing heat missiles from behind. Practice the window.",{"frame":0,"foe":1,"foes":1,"rule":2,"start":DISADVANTAGE,"gap":2400.,"height":2600.,"skill":2}],
 	["MISSILE RANGE","Targets that fly along and defend. Try every weapon.",{"frame":7,"foe":1,"foes":3,"idle":true,"start":ADVANTAGE,"gap":3000.,"height":2600.,"skill":3}]]
 func preset(i):
@@ -65,9 +65,9 @@ func tidy(_plain=null):
 	rule=clampi(rule,0,3)
 	start=clampi(start,0,4)
 	height=clampf(height,600.,6000.)
-	gap=clampf(gap,800.,9000.)
+	gap=clampf(gap,800.,40000.)
 	seconds=clampf(seconds,0.,3600.)
-	sky=clampi(sky,-1,4)
+	sky=clampi(sky,-1,preload("res://tuning/weather.tres").skies.size()-1)
 func write():
 	var cfg=ConfigFile.new()
 	for k in KEYS: cfg.set_value("battle",k,get(k))
@@ -114,29 +114,23 @@ func equip(g,j,id,k):
 	j.set_meta("frame",id)
 	if j.frame_id!=id: g.refit(j,id)
 	j.set_meta("kit",fitting(j.frame,k))
-# Where an aircraft starts, and starts again after it was lost.
+# Where an aircraft starts, and starts again after it was lost. Each side has one fixed point on the map,
+# half the distance either side of its middle, whichever way anyone happens to be flying.
 func place(g,j):
 	var i=g.actors.find(j)
 	if start==RUNWAY and i==0: return
 	var friend=j.team==1
 	var row=i if friend else i-allies-1
 	var side=(row+1)/2*(1 if row%2 else -1)*180.
-	var ahead=Vector3(side,row*35.,row*60.)
+	var at=Vector3(side,row*35.,gap*.5+row*60.)
 	var face=0.
 	if not friend:
-		ahead=Vector3(side,0,-gap-row*60.)
+		at=Vector3(side,0,-gap*.5-row*60.)
 		if start==MERGE: face=PI
-		elif start==DISADVANTAGE: ahead.z=gap+row*60.
-		elif start==PARALLEL: ahead=Vector3(gap*.5+absf(side),0,0)
-	var from=g.player.position if g.scenario>1. and g.player.visible and not j==g.player else Vector3(0,height,5200)
-	if g.scenario>1. and not friend and g.player.visible:
-		# Later arrivals come in ahead of the player and facing them.
-		var way=(-g.player.basis.z*Vector3(1,0,1)).normalized() if absf(g.player.basis.z.y)<.95 else Vector3.FORWARD
-		if maxf(absf(from.x+way.x*gap),absf(from.z+way.z*gap))>10500.: way=(-from*Vector3(1,0,1)).normalized()
-		ahead=way*gap+way.cross(Vector3.UP)*side
-		face=atan2(way.x,way.z)
-	j.position=from+ahead
-	j.position.y=maxf(clampf(from.y,900.,5200.)+(ahead.y if friend else row*40.),g.terrain.ground(j.position.x,j.position.z)+500.)
+		elif start==DISADVANTAGE: at.z=gap*1.5+row*60.
+		elif start==PARALLEL: at=Vector3(gap*.5+absf(side),0,gap*.5)
+	j.position=at
+	j.position.y=maxf(clampf(height,900.,5200.)+(at.y if friend else row*40.),g.terrain.ground(at.x,at.z)+500.)
 	j.rotation=Vector3(0,face,0)
 	j.linear_velocity=-j.basis.z*g.arena.cruise(j)
 	j.speed=j.linear_velocity.length()

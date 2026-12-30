@@ -47,10 +47,17 @@ func nearest(a,owner,limit,launcher=false):
 	for j in a.g.actors:
 		if not j.visible or not a.hostile(owner,j) or a.hidden(owner,j) or (launcher and (j.team!=1 if j.team>=0 else j.get_meta("ai",false))): continue
 		var dist=j.position.distance_to(owner.position)/clampf(sqrt(j.stores.echo()),.45,1.1)
+		if not launcher and level(owner)>1: dist*=1.+TUNE.sort_penalty*taken(a,owner,j)
 		if dist<limit:
 			best=j
 			limit=dist
 	return best
+# How many of its own side are already on this one, so that a team spreads over the enemy.
+func taken(a,owner,foe):
+	var n=0
+	for mate in a.g.actors:
+		if mate!=owner and mate.visible and mate.has_meta("mind") and not a.hostile(owner,mate) and mate.get_meta("mind").foe==foe: n+=1
+	return n
 # Keep the current opponent unless someone else is much closer or already shooting at us.
 func choose(a,j,m,limit):
 	var foe=m.foe
@@ -85,7 +92,7 @@ func corner(j):
 	var rho=1.225*exp(-maxf(0.,j.position.y)/8800.)
 	return sqrt(j.tune.max_g*j.mass*9.81/(.5*rho*j.frame.lift_max*j.tune.area))
 func level(j): return j.get_meta("skill",skill)
-func sight(j,lv): return SIGHT[lv]*(.75 if j.frame.era==0 else 1.)
+func sight(j,lv): return SIGHT[lv]*(.75 if j.frame.era==0 else (3. if j.frame.era>=2 and not j.frame.propeller else 1.)) # Radar jets see far
 
 # Everything the decision needs, measured once.
 func look(a,j,m,lv):
@@ -134,7 +141,8 @@ func score(a,j,m,s,lv):
 	if m.state==DEFEND and time-m.broke<BREAK: v[DEFEND]=.95
 	if s.missile:
 		if m.noticed<0.: m.noticed=time
-		if time-m.noticed>REACT[lv] and s.tti<[0.,2.6,3.4,3.][lv]: v[DEFEND]=1.5
+		var early=TUNE.early_defence_seconds[lv] if s.missile.kind==2 else 0.
+		if time-m.noticed>REACT[lv] and s.tti<maxf(early,[0.,2.6,3.4,3.][lv]): v[DEFEND]=1.5
 	else: m.noticed=-1.
 	if a.g.evasive and lv>0: v[DEFEND]=maxf(v[DEFEND],1.2)
 	# Real trouble. It breaks off for a while, not for good, unless it has nothing left to shoot.
@@ -146,11 +154,11 @@ func score(a,j,m,s,lv):
 		v[DISENGAGE]=0.
 	if h.fire(): v[DAMAGED]=.98 if s.dist>700. or s.off>1.2 else .6
 	elif h.part[Hull.ENGINE]<.3: v[DAMAGED]=.72 if s.dist>1200. else .4
-	if s.dist>9000. and Vector2(j.position.x,j.position.z).length()>7000.: v[RETURN]=.7
+	if s.dist>9000. and Vector2(j.position.x,j.position.z).length()>26000.: v[RETURN]=.7
 	# Judged a few seconds ahead: a fast jet needs kilometres to turn round.
 	var soon=j.position+j.linear_velocity*3.
-	if maxf(absf(soon.x),absf(soon.z))>13400. or maxf(absf(j.position.x),absf(j.position.z))>12600.: v[RETURN]=2.
-	if m.state==RETURN and maxf(absf(j.position.x),absf(j.position.z))>11200.: v[RETURN]=2.
+	if maxf(absf(soon.x),absf(soon.z))>43000. or maxf(absf(j.position.x),absf(j.position.z))>42000.: v[RETURN]=2.
+	if m.state==RETURN and maxf(absf(j.position.x),absf(j.position.z))>39000.: v[RETURN]=2.
 	if (j.stalled and j.loose()<.2) or j.speed<(82. if not j.hold else 60.)*j.pace: v[STALL]=3.
 	elif m.state==STALL and j.speed<118.*j.pace: v[STALL]=2.4
 	if s.room<240.: v[TERRAIN]=2.6
@@ -218,6 +226,7 @@ func step(a,j,dt):
 			j.set_meta("state",best)
 	var o={"aim":s.nose,"throttle":.8,"burn":false,"brake":false,"shoot":s.foe!=null}
 	fly(a,j,m,s,lv,o,time,dt)
+	crank(a,j,m,s,lv,o)
 	# Beginners steer gently. They never ask for a hard turn.
 	if lv==1 and m.state not in [STALL,TERRAIN,DEFEND]:
 		var angle=s.nose.angle_to(o.aim)
@@ -228,7 +237,7 @@ func step(a,j,dt):
 	# Afterburner is rationed: off near the heat limit, and not lit again until it has cooled a bit.
 	var reserve=.97 if m.state in [DEFEND,STALL,TERRAIN] else [.6,.7,.82,.9][lv]
 	if not o.burn or j.cooked or j.heat>reserve: m.lit=false
-	elif j.heat<reserve-.3 or m.state in URGENT: m.lit=true
+	elif not j.frame.propeller or j.heat<reserve-.3 or m.state in URGENT: m.lit=true # A jet's fuel never comes back, so it burns down to its reserve
 	j.throttle=1.3 if m.lit else minf(1.,o.throttle if not o.burn else 1.)
 	j.brake=o.brake
 	j.gear=false
@@ -266,8 +275,9 @@ func fly(a,j,m,s,lv,o,time,dt):
 				o.throttle=.9
 		APPROACH:
 			o.aim=pos.direction_to(foe.position+foe.linear_velocity*minf(5.,s.dist/750.))
-			# Arrive a little higher than the enemy, and fast.
-			if pace>.95 or foe.position.y+300.<pos.y: o.aim=(o.aim+Vector3.UP*clampf((foe.position.y+300.-pos.y)*.0004,-.2,.16)).normalized()
+			# Arrive higher than the enemy, and fast. Good pilots climb more while there is room to.
+			var above=TUNE.height_advantage[lv] if s.dist>4500. else 300.
+			if pace>.95 or foe.position.y+above<pos.y: o.aim=(o.aim+Vector3.UP*clampf((foe.position.y+above-pos.y)*.0004,-.2,.16)).normalized()
 			o.throttle=1.
 			o.burn=lv>1 and (s.dist>4200. or pace<1.05)
 		PURSUE,MISSILE:
@@ -286,7 +296,7 @@ func fly(a,j,m,s,lv,o,time,dt):
 		DISENGAGE:
 			o.aim=((pos-foe.position)*Vector3(1,0,1)).normalized()
 			if o.aim.angle_to(flat)>1.6: o.aim=pos.direction_to(j.get_meta("home",Vector3(0,1500,6000))+Vector3(0,300,0))
-			if Vector2(pos.x,pos.z).length()>9500.: o.aim=pos.direction_to(Vector3(0,1800,0))
+			if Vector2(pos.x,pos.z).length()>30000.: o.aim=pos.direction_to(Vector3(0,1800,0))
 			o.aim=(o.aim+Vector3.UP*.06).normalized()
 			o.burn=s.dist<3500.
 		RETURN:
@@ -312,6 +322,20 @@ func fly(a,j,m,s,lv,o,time,dt):
 			o.aim=(over+Vector3.UP*lerpf(1.2,.35,clampf(s.room/300.,0.,1.))).normalized()
 			o.burn=j.speed<230.*minf(1.,j.pace)
 			o.shoot=false
+# The radar missile of its own that is still flying at the enemy, or null.
+func flying(a,j,foe):
+	for x in a.shots:
+		if x.owner==j and x.m and x.m.guidance in [1,2] and x.target==foe: return x
+	return null
+# After a long shot it turns partly away, keeping the target inside the radar's view. That closes the
+# distance more slowly, so the enemy's answer has further to fly.
+func crank(a,j,m,s,lv,o):
+	if lv<2 or not s.foe or s.dist<TUNE.crank_min_range or m.state not in [APPROACH,PURSUE,MISSILE] or not flying(a,j,s.foe): return
+	if m.side==0.: m.side=1. if s.to.cross(-j.basis.z).y>=0. else -1.
+	var away=s.to.rotated(Vector3.UP,m.side*deg_to_rad(TUNE.crank_degrees))
+	o.aim=(away+Vector3.DOWN*(.1 if s.room>900. else 0.)).normalized()
+	o.throttle=1.
+	o.burn=false
 # The middle of the 4 km square a hidden enemy is in, never the exact place.
 func suspect(a,j):
 	var best=null
@@ -325,6 +349,14 @@ func chase(a,j,s,lv,o,time):
 	if s.off<.7: o.aim=(o.aim+wobble(a,j,lv,time)).normalized()
 	o.throttle=1.
 	o.burn=true
+	if lv>1 and s.tail>0.:
+		# Turning behind a turning enemy: point behind it and stay inside no longer than needed.
+		if s.dist<900. and s.off>.35 and s.off<1.4 and s.tail>.3 and foe.accel.length()>30.:
+			o.aim=j.position.direction_to(foe.position-foe.linear_velocity*.35)
+		# High yo-yo: far too fast to stay behind, so go up and trade the speed for height.
+		if s.dist<750. and s.off<1.2 and s.closing>70.: o.aim=(o.aim+Vector3.UP*.45).normalized()
+		# Low yo-yo: behind but not catching up, so dip inside the turn for speed.
+		elif s.dist>900. and s.dist<2200. and s.tail>.5 and s.closing<10. and s.room>700.: o.aim=(o.aim+Vector3.DOWN*.18).normalized()
 	# Close behind it: match its speed instead of flying past.
 	if s.dist<700. and s.off<.6 and s.tail>0.:
 		var goal=foe.linear_velocity.length()+(s.dist-300.)*.12
@@ -349,6 +381,15 @@ func evade(j,m,s,lv,o,time):
 		var cool=lv>1 and s.missile.kind==1 and s.tti>s.missile.m.window.x and s.tti<s.missile.m.window.y+[0.,0.,.1,.9][lv]
 		o.burn=not cool
 		o.throttle=.5 if cool else 1.
+		return
+	if s.missile and s.missile.kind==2 and lv>1:
+		# Still far out: fly across it, low if there is room, where its radar sees least.
+		var path=s.missile.node.position.direction_to(j.position)
+		var beside=path.cross(Vector3.UP).normalized()
+		if m.side==0.: m.side=1. if beside.dot(nose)>=0. else -1.
+		o.aim=(beside*m.side+Vector3.DOWN*(.35 if s.room>1200. else 0.)).normalized()
+		o.throttle=1.
+		o.burn=false
 		return
 	var age=time-m.since
 	var level_nose=(nose*Vector3(1,0,1)).normalized() if absf(nose.y)<.98 else Vector3.FORWARD

@@ -104,16 +104,29 @@ func clear_impact():
 	grounded=0
 	touchdown=0.
 	gust=Vector3.ZERO
-# The throttle the engine will actually accept.
-func demand(): return minf(throttle,1.) if cooked else throttle
-# Seconds of afterburner left, or until it can be lit again while overheated.
-func burner_left(): return (heat-REARM)*frame.burner_cool if cooked else (1.-heat)*frame.burner_time/lerpf(1.,.3,smoothstep(.78,1.,mach))
-# Heat falls only once the engine has spooled back down, so tapping the throttle gains nothing.
+# Jets work as in War Thunder: the afterburner never overheats, and what limits it is fuel. For a jet
+# `heat` is the share of the tank used up, and `cooked` means it is dry and the engine has stopped.
+# Propeller aircraft keep the old rule: emergency power overheats the engine and has to cool.
+func demand():
+	if not cooked: return throttle
+	return minf(throttle,1.) if frame.propeller else 0.
+# Share of a tank burned each second. Thin air at height lets less fuel through.
+func burn_rate():
+	var full=1./(frame.tank*60.)*pow(exp(-maxf(0.,position.y)/8800.),.6)
+	return full if demand()>1. else full*lerpf(.06,.27,clampf(demand(),0.,1.))
+# Seconds left: of fuel at the present throttle for a jet; for a propeller aircraft of emergency
+# power, or until it can be used again.
+func burner_left():
+	if not frame.propeller: return (1.-heat)/burn_rate()
+	return (heat-REARM)*frame.burner_cool if cooked else (1.-heat)*frame.burner_time
 func warm(dt):
 	boost=demand()>1. and hull.power()>0.
+	if not frame.propeller:
+		if hull.power()>0.: heat=minf(1.,heat+burn_rate()*dt)
+		cooked=heat>=1.
+		return
 	if boost:
-		# Rushing air cools it: a supersonic dash lasts about three times as long.
-		heat=minf(1.,heat+dt/frame.burner_time*lerpf(1.,.3,smoothstep(.78,1.,mach)))
+		heat=minf(1.,heat+dt/frame.burner_time)
 		if heat>=1.: cooked=true
 	elif spool<1.06:
 		heat=maxf(0.,heat-dt/frame.burner_cool)
@@ -332,7 +345,11 @@ func dash(push,height):
 	var load=(accel.slide(velocity_direction())+Vector3.UP*9.81).length()/9.81
 	var want=bare+mass*frame.surge*(1.-smoothstep(2.,5.,load))*lerpf(.45,1.,lit)*clampf((top-mach)/.3,-1.,1.)
 	want*=smoothstep(.55,1.,spool) # Only with the throttle up. Pulled back, it slows down like anything else.
-	return maxf(push*(1.-smoothstep(top,top+.1,mach)),want) if mach>.98 else lerpf(push,maxf(push,want),smoothstep(.88,.98,mach))
+	var own=push*(1.-smoothstep(top,top+.1,mach))
+	var helped=maxf(own,want) if mach>.98 else lerpf(push,maxf(push,want),smoothstep(.88,.98,mach))
+	# The added push is stronger than gravity, so it is for level flight and dives only. Climbing, the
+	# engine is on its own: without this a supersonic jet gained speed straight up for ever.
+	return lerpf(helped,own if mach>.98 else push,smoothstep(.06,.4,velocity_direction().y))
 # Turns the pilot's wish into body rates. The instructor plans one acceleration for the flight
 # path, rolls the wings to point lift along it, then pulls.
 func command(b,velocity,rho,limit,dt):
@@ -405,7 +422,10 @@ func instruct(b,v,able,full):
 	# The nose rides above the flight path. Lift the mark a little so level aim holds height, mostly in turns.
 	if not grounded: goal=(goal+Vector3.UP*clampf((goal.y-linear_velocity.normalized().y)*lerpf(.45,2.2,absf(b.x.y)),-.02,.07)).normalized()
 	var gap=nose.angle_to(goal)
-	var toward=goal-nose*nose.dot(goal)
+	# Where the nose is about to be: what is left to turn once its own swing is counted.
+	var spin=angular_velocity-b.z*angular_velocity.dot(b.z)
+	var soon=nose.rotated(spin.normalized(),spin.length()*CTL.lead_seconds) if spin.length_squared()>.00001 else nose
+	var toward=goal-soon*soon.dot(goal)
 	toward=toward.normalized() if toward.length_squared()>.0000001 else Vector3.ZERO
 	if grounded:
 		var steer=toward*gap
@@ -416,7 +436,7 @@ func instruct(b,v,able,full):
 	var want=minf(gap*CTL.chase_gain,minf(able,sqrt(gap)*CTL.approach_gain))
 	# Lift needed to swing the path that way and to carry the aircraft.
 	var up=Vector3.UP-nose*nose.y
-	var side=toward*want*v*smoothstep(.006,.075,gap)
+	var side=toward*want*v*smoothstep(.006,CTL.bank_reach,gap)
 	var climb=side.dot(up.normalized()) if up.length()>.05 else 0.
 	var need=side+up*9.81
 	if up.length()>.05:
@@ -427,8 +447,11 @@ func instruct(b,v,able,full):
 	var x=need.dot(b.x)
 	var y=need.dot(b.y)
 	var turn=atan2(-x,y)*smoothstep(1.,5.,Vector2(x,y).length())
-	var roll=signf(turn)*minf(absf(turn)*CTL.roll_gain,sqrt(absf(turn))*3.)
+	var roll=signf(turn)*minf(absf(turn)*CTL.roll_gain,sqrt(absf(turn))*3.)-angular_velocity.dot(b.z)*CTL.roll_damping
 	var fine=1.-.75*smoothstep(.07,.25,gap)
+	# Flying on the nozzles the roll is slow to answer. Chasing the last few degrees with it rocked the
+	# aircraft from side to side, so close to the mark the roll is left alone.
+	roll*=lerpf(1.,smoothstep(.02,.3,gap),loose())
 	return Vector3(clampf(toward.dot(b.y)*want,-full.x*.62,full.x*1.2),clampf(-toward.dot(b.x)*want*fine,-full.y*.9,full.y*.9),clampf(roll,-full.z,full.z))
 # Three sprung wheels. Rays find the runway deck, terrain or anything else solid.
 func roll_wheels(s,b,dt):

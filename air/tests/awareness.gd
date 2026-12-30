@@ -59,7 +59,9 @@ func run():
 	check(think()=="SEARCHING" and a.shots.is_empty(),"passive never attacks")
 	ai.skill=3
 	place(Vector3(0,0,9000))
-	check(think()=="APPROACHING","approach from 9 km")
+	j.stores.loaded=0 # With radar missiles it would fire from here
+	var word=think()
+	check(word=="APPROACHING","approach from 9 km without missiles, is %s"%word)
 	place(Vector3(0,0,2000))
 	j.stores.empty(1)
 	j.stores.empty(2)
@@ -106,8 +108,8 @@ func run():
 	j.position.y=g.terrain.ground(j.position.x,j.position.z)+65.
 	check(think()=="TERRAIN AVOIDANCE" and j.aim.y>.3,"terrain avoidance")
 	place(Vector3(0,0,900))
-	j.position=Vector3(13500,3000,0)
-	p.position=Vector3(13500,3000,-5000)
+	j.position=Vector3(43500,3000,0)
+	p.position=Vector3(43500,3000,-5000)
 	check(think()=="RETURNING","returns to the area")
 	# Ground launchers help the AI. They fire at players only.
 	place(Vector3(0,0,900))

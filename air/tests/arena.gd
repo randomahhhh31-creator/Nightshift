@@ -49,7 +49,7 @@ func run():
 		a.step_shot(s,1./60.)
 	check(not site.visible,"cannon sweep")
 	a.damage(p,150.,ai)
-	for i in 255: await physics_frame
+	for i in 495: await physics_frame
 	check(p.visible and p.hp==100. and p.deaths==1,"player respawn")
 	g.duration=g.scenario+.02
 	for i in 5: await physics_frame

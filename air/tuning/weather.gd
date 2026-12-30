@@ -9,7 +9,7 @@ extends Resource
 @export_group("Lighting And Atmosphere (all weathers)")
 @export_range(0.,3.,.05) var sun_brightness:=1.
 @export_range(0.,3.,.05) var ambient_brightness:=1.
-@export var haze_distance:=16000.
+@export var haze_distance:=27000.
 @export_range(0.,5.,.05) var mist_density:=1.
 @export_group("Weather Presets")
 @export var default_sky:=0 ## Index into Skies.

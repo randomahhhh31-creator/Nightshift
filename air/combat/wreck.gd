@@ -9,6 +9,7 @@ var cloud
 var next=0.
 var arena
 var life=11.
+var main # The largest piece, for the camera
 func _exit_tree(): alive-=debris.size()
 func begin(a,j,pose,v,only=-1):
 	arena=a
@@ -49,6 +50,7 @@ func begin(a,j,pose,v,only=-1):
 		var push=(pose*out).normalized() if out.length()>.5 else Vector3.UP
 		push+=Vector3(randf_range(-.5,.5),randf_range(-.2,.7),randf_range(-.5,.5))
 		var body=key=="Body"
+		if body: main=holder
 		debris.append([holder,v*(.92 if body or only>0 else .8)+push*(4. if body else randf_range(12.,30.)),Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1)).normalized(),randf_range(.5,1.4) if body else randf_range(2.5,7.),randf()*TAU])
 		alive+=1
 	if only>0:

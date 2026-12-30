@@ -6,6 +6,9 @@ extends Resource
 @export_range(1.,8.,.25) var camera_height:=3.25
 @export_range(3.,22.,.5) var smoothing:=9. ## Higher follows the aim more tightly.
 @export_range(1.,12.,.25) var track_turn_rate:=4.5 ## Radians per second the view turns at most onto a tracked target and back.
+@export_range(1.,12.,.25) var look_return_rate:=5. ## Radians per second at most on the way back from free look.
+@export_range(3.,20.,.5) var death_seconds:=8. ## Time a player watches the wreck before the next aircraft.
+@export_range(0.,1.,.01) var look_hold_seconds:=.18 ## Fire held this long turns the camera to the tracked target. A tap does not.
 @export_group("View Button Presets")
 @export var view_distances:Array[float]=[13.,16.,24.,34.]
 @export var view_heights:Array[float]=[2.6,3.25,4.4,6.]

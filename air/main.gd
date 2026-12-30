@@ -41,7 +41,7 @@ var shadows=true
 var bloom=true
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
-var distance=16000.
+var distance=30000.
 var particles=1.
 var retro=1.
 var airframe=0
@@ -71,14 +71,14 @@ func _ready():
 	display.material.shader=preload("res://ui/tube.gdshader")
 	screen=display
 	add_child(display)
-	cam.far=48000.
+	cam.far=90000.
 	cam.near=.65
 	cam.current=true
 	cam.add_child(weather)
 	weather.position.z=-2.
 	player=spawn("RAVEN",Vector3(0,1480,6700))
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance=420.
+	sun.directional_shadow_max_distance=600.
 	sun.shadow_bias=.06
 	sun.shadow_normal_bias=1.5
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR

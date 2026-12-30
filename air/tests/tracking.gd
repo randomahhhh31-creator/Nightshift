@@ -37,6 +37,7 @@ func run():
 	var corner=0
 	var whip=0.
 	var axis=0.
+	p.holding=1. # Fire held: the camera is on the target
 	var frames=0
 	for climb in [0.,.5,-.9,1.3]:
 		for ahead in 6:
@@ -67,17 +68,23 @@ func run():
 	check(jump<75.,"largest step of the ring in one frame %.0f px"%jump)
 	check(whip<5.5,"camera never faster than %.0f deg/s"%rad_to_deg(whip))
 	check(axis<9.5,"mouse directions turn at most %.0f deg/s"%rad_to_deg(axis))
-	# Mouse to the right means the same turn while tracking something behind.
+	# Mouse to the right moves the aim right on the screen while the camera is on a target.
 	p.spawn_reset(j)
-	foe.position=j.position+Vector3(100,50,900)
+	foe.position=j.position+Vector3(100,50,-900)
 	foe.reset_physics_interpolation()
 	p.camera(g,dt)
 	p.toggle_lock(g)
 	for i in 90: p.camera(g,dt)
+	var right_of=func():
+		var at=g.cam.global_basis.transposed()*p.aim
+		return (at.x/-at.z)/(tan(deg_to_rad(g.cam.fov)*.5)*g.view.size.x/g.view.size.y)
+	var from=right_of.call()
 	for i in 30:
 		p.aim_motion(Vector2(12,0))
 		p.camera(g,dt)
-	check(p.aim.x>.4 and absf(p.aim.y)<.03,"mouse right turns the aim right, however the camera looks")
+	var seen_at=g.cam.global_basis.transposed()*p.aim
+	var in_view=(seen_at.x/(-seen_at.z))/(tan(deg_to_rad(g.cam.fov)*.5)*g.view.size.x/g.view.size.y)
+	check(seen_at.z<0. and in_view>from+.2,"mouse right moves the aim right on the screen, with no limit, from %.2f to %.2f"%[from,in_view])
 	# Coming back from the menu or another window.
 	var before=p.aim
 	p.mouse_from=Time.get_ticks_msec()+60

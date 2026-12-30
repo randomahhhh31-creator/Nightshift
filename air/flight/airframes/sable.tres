@@ -66,6 +66,7 @@ spool_up=1.8
 spool_down=2.6
 nozzles=Array[Vector3]([Vector3(0, -0.62, 5.1)])
 afterburner=0.98
+tank = 8
 burner_time=14.0
 burner_cool=18.0
 max_g=7.8

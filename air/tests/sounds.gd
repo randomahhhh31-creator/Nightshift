@@ -104,7 +104,7 @@ func run():
 	check(r.tones(j).is_empty(),"silent in the menu")
 	g.panel.visible=false
 	# The voice speaks when the path meets the ground, level flight above it stays quiet.
-	j.position=Vector3(0,g.terrain.ground(0,0)+700.,0)
+	j.position=Vector3(0,g.terrain.ground(0,0)+600.,0)
 	j.linear_velocity=Vector3(0,-160,-160)
 	check(a.ground_ahead(j),"pull up in a dive at the ground")
 	j.position.y=4500.

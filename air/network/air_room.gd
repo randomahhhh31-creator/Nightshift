@@ -2,7 +2,7 @@ extends "res://p2p/room.gd"
 # The shared room with an Air build check. 1.9.0 sends no build number, so either side of a mixed
 # pair gets the room's own "Different game versions" message before any flight data is sent.
 # p2p/ itself stays identical to Racing's copy.
-const BUILD=26
+const BUILD=29
 func tell(key,item):
 	item.b=BUILD
 	super.tell(key,item)

@@ -24,4 +24,10 @@ Air playtest list on the same branch, 2026-12-30, released in Air 1.11.0: target
 
 Release of 2026-12-30, on the owner's request: Air 1.11.0 (air-v1.11.0) and Racing 1.9.1 (racing-v1.9.1), with the launcher feeds on main. Built from branch release/air-1.11.0-racing-1.9.1, which has the same files as editor/studio in one commit, because older local commits contain folder paths. Do not push editor/studio itself. The branch is not merged into main. Evidence is in release/AUDIT.md. The Air APK has version code 211, so the next one needs 212 or more. Known and left alone: the Multiplayer page can grow past the right edge for a guest because the connection line does not wrap, and the Android back button leaves Air.
 
+Air on editor/studio, 2026-12-30, after that release and not published: 96 km map, real top speeds, scattered-cloud weather, new gun, afterburner and sonic boom sounds, afterburner and Mach cone effects, lightning bolts, room build 27. See the first section of DEVELOPMENT_PROGRESS.md. A second playtest the same day added War Thunder style fuel and afterburner, longer radar missiles, cursor held in view while tracking, varied clouds, stronger lighting, smaller sights and fixed spawn points. Next: the owner flies it from the editor, then a phone.
+
+Third playtest list on editor/studio, 2026-12-30, committed and not published: cloud masses and a second layer (room build 28), larger tracking area, free look return, climb speed fix, waves, textured ground, tree detail levels, AI long range tactics. No Android or Docker build since. See the first section of DEVELOPMENT_PROGRESS.md. Next: the owner flies it, then a phone.
+
+Fourth playtest list on editor/studio, 2026-12-30, committed and not published: higher and sparser clouds, faster mouse aim, vectoring fix, death screen and wreck camera, new afterburner loop, room build 29. See the first section of DEVELOPMENT_PROGRESS.md. Next: the owner flies it.
+
 Owner preference for new content: use existing freely licensed assets and tested open-source code rather than generating art, audio or models. Record source and license in the asset manifest or notices.

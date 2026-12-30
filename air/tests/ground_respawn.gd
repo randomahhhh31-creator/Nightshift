@@ -16,7 +16,7 @@ func run():
 		if jet.visible or jet.deaths!=attempt+1:
 			quit(1)
 			return
-		for i in 380: await physics_frame
+		for i in 620: await physics_frame
 		print("Recovered ",jet.visible," deaths ",jet.deaths," hp ",jet.hp," altitude ",jet.position.y," speed ",jet.speed)
 		if not jet.visible or jet.deaths!=attempt+1 or jet.hp!=100 or jet.position.y<900. or jet.speed<130.:
 			quit(1)

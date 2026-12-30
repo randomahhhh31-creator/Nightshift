@@ -4,6 +4,61 @@ Branch `gameplay/air-simcade-overhaul`, from main at 1.9.0. Only `air/`, the Doc
 
 Read [the flight model](docs/AIR_FLIGHT_MODEL.md) first. Pictures: [before and after](docs/air/before_after.jpg), [scenes](docs/air/scenes.jpg).
 
+## Fifth playtest and Air 1.12.0, 2026-12-30
+- **Tracking** marks and follows the target without moving the camera. Holding fire for `look_hold_seconds` (0.18 s) turns the camera to it. The aim is no longer held inside the picture. The tracked target has a second, breathing frame.
+- **Distance** is shown beside every marked target.
+- **Settling**: the instructor steers by where the nose is about to be and damps the roll (`lead_seconds`, `roll_damping`, `bank_reach` in `tuning/controls.tres`). Over 56 turns: overshoot 4.9 to 3.1 degrees, wing reversals 190 to 28, same time to the mark.
+- Version 1.12.0, Android code 212, room build 29.
+
+## Fourth playtest, 2026-12-30 (branch `editor/studio`, not released)
+Room build 29: clouds moved and a death message was added, so older builds cannot join.
+
+- **Clouds**: less cover and farther apart in the fair presets, much higher (cumulus from about 2.6 to 3.2 km, the middle layer near 7.5 km), level except under storm and dense skies. The feathering and grain came from long skips through clear air. Distant small detail is left out.
+- **Mouse aim** answers faster (`tuning/controls.tres`, `tuning/camera.tres`): a 30 degree turn takes about 1.7 s instead of 2.2 s. The AI flies with the same instructor. While tracking, the mouse follows the directions of the screen.
+- **Thrust vectoring**: the roll no longer chases the last degrees on the nozzles, which rocked the aircraft about the mark.
+- **Death**: killer, aircraft, weapon and range (network message 40), and a camera that follows the wreck for `death_seconds` (8 s; AI still returns after 4 s). The mouse walks the camera round.
+- **Afterburner**: new loop from the same recordings (`tools/cut_burner.py`), not yet checked by ear.
+- All tests run here pass. `landing.gd` needs about 155 s, more than the 75 s of the parallel runner.
+- Not checked: Android or Docker builds, a real phone, an online match, how close the tracking camera feels to War Thunder.
+
+## Third playtest, 2026-12-30 (branch `editor/studio`, not released)
+Room build 28: cloud shapes changed (heat seekers, AI sight and turbulence use them), so older builds cannot join.
+
+- **Clouds** gather into rounded masses, with a second layer near 5 km (`upper`, `upper_base` in the sky presets). About 40% more GPU time on cloud-heavy views on the development computer.
+- **Tracking cursor** has a larger area. **Free look** returns the short way at a limited rate (`look_return_rate` in `tuning/camera.tres`).
+- **Climbing speed**: the added supersonic push no longer works in a climb. It was stronger than gravity.
+- **Water** has swell, wind waves, whitecaps and surf (`world/water.gdshaderinc`, shared by the map sea and the outer sea).
+- **Ground** uses Poly Haven textures. **Trees** have three levels of detail, with bushes and rocks close by (`tools/build_plants.gd`, `world/foliage.gdshader`). Triangles per frame fell in the test views.
+- **AI**: turns partly away after a radar shot, flies across incoming radar missiles early, climbs on the way in, spreads over enemy targets, uses lag pursuit and yo-yos (`Long Range` in `tuning/ai.gd`, `tests/longrange.gd`).
+- **Guns** unchanged: hard aiming beyond about 900 m matches real air-to-air gunnery. Shells drop about three times as fast as real ones and have no drag, by the earlier choice (`shell_drop` in `tuning/weapons.gd`).
+- `tests/dogfight.gd` "hunt: does not run away" failed before and after this work.
+- Not checked: Android or Docker builds, a real phone, an online match.
+
+## Second playtest of the bigger map, 2026-12-30 (branch `editor/studio`, not released)
+- **Afterburner**, as in War Thunder: held past 100% it lights itself. Jets never overheat; fuel limits them (`tank` in each airframe file, minutes of full burner at sea level). A dry tank stops the engine; stopping on the runway refuels. Propeller aircraft keep overheating. For jets `jet.heat` is now the share of the tank used.
+- **Speed lost turning nose down**: measured, not changed. Only near-maximum pulls below about 900 km/h lose speed (drag about 210 kN against 180 kN of thrust and gravity), as for a real fighter.
+- **Coast flicker**: water inside the map is painted by the terrain shader, the separate sea only surrounds the map, terrain is never culled by distance, and the land sinks into the sea before the edge.
+- **Tracking**: the aim is held inside the view while tracking. Locking a target behind now takes the aim, and so the aircraft, round with it.
+- **Clouds** vary in size, base height and thickness in fair and broken weather.
+- **Lighting**: stronger sun, less fill, more exposure.
+- **Mach cone** is a burst of about 2.4 s when crossing Mach 1.
+- **Radar** missiles reach 16 to 55 km (ground launcher 9.5 km), with their own `drag`; radar jets see 45 km.
+- **Sights** and AI tags are much smaller. **Fast 30 mm** has a new sound.
+- **Custom battles** start and restart at fixed points; ALL GENERATIONS is 24 km apart.
+- Map size stays 96 km, already above the usual War Thunder air battle map.
+
+## Bigger map, real speeds, sound and effects, 2026-12-30 (branch `editor/studio`, not released)
+Room build 27: positions in match packets changed (64 steps a metre, shell and missile places now 24 bit), so older builds cannot join.
+
+- **Map** 96 km (was 32), 125 m grid, farm plots on the low ground, bare ranges further out, sea in the west. Woodland is planted around the camera square by square (`forest` in `world/range.gd`).
+- **Speeds**: real top Mach numbers for the ten types that have `dash`. See the flight model document.
+- **Sky**: new preset SCATTERED CLOUD (`size` in the sky preset shrinks the clouds). The default is unchanged.
+- **Guns**: looped automatic fire with a tail for every gun but the rotary (kept) and the 37 mm (single shots). Cut by `air/tools/cut_jet.py`.
+- **Afterburner**: inner jet with shock diamonds, ragged outer flame, nozzle glow and light, ignition thump, new roar.
+- **Mach**: condensation cone near Mach 1, faint shock cone past it, sonic boom for your own jet and when another jet's cone sweeps the camera.
+- **Lightning** in storms draws forked bolts and lights the scene. Ground and afternoon sun a little brighter.
+- Not checked: the sounds by ear, frame rate on Android or a weak computer, a match between two computers.
+
 ## Owner's playtest list, 2026-12-30 (branch `editor/studio`, Air 1.11.0)
 Room build 26. Flight changed, so older builds cannot join.
 

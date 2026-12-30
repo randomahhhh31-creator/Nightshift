@@ -4,3 +4,10 @@
 
 [resource]
 script = ExtResource("1")
+chase_gain = 5.0
+sensitivity = 1.25
+approach_gain = 1.6
+roll_gain = 5.4
+lead_seconds = 0.3
+roll_damping = 1.2
+bank_reach = 0.12

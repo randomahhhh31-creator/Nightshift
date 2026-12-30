@@ -1,7 +1,7 @@
 extends SceneTree
 # Builds the static world pieces offline: godot --headless --path air --script tools/build_base.gd
 # Output: assets/world/*.res. Sources: generated shapes plus CC0 kits in tools/kit (see
-# ASSET_MANIFEST.md). Vertex color holds the tint, alpha holds the surface layer / 16.
+# ASSET_MANIFEST.md). Trees are built by tools/build_plants.gd. Vertex color holds the tint, alpha holds the surface layer / 16.
 const KIT="res://tools/kit/"
 const LAYERS=["asphalt_02","concrete_floor_worn_001","corrugated_iron_02","rusty_metal_02","metal_plate","factory_wall"]
 enum {ASPHALT,CONCRETE,TIN,RUST,PLATE,WALL,PLAIN,GLOW}
@@ -468,17 +468,6 @@ func practice():
 			var edge=maxf(absf(c-2.5),absf(r-2.5))
 			box(Vector3((c-2.5)*2.,2.+r*2.,0),Vector3(1.96,1.96,.3),TIN,Color(.62,.16,.10) if int(edge)%2==0 else PAINT*.8,Basis.IDENTITY,false,true)
 	save("board")
-func grove():
-	# One clump of dark conifers. Placed many times over the hills.
-	for i in 14:
-		var a=i*2.39996
-		var r=5.*sqrt(i)+rng.randf_range(-1.,1.)
-		var at=Vector3(cos(a)*r,-1.5,sin(a)*r)
-		var h=rng.randf_range(9.,17.)
-		var c=Color(.20,.25,.14)*rng.randf_range(.8,1.35)
-		ring(at,h*.24,h*.13,h*.12,h*.55,5,PLAIN,c*.8)
-		ring(at,h*.19,0.,h*.45,h,5,PLAIN,c)
-	save("grove")
 func _initialize():
 	rng.seed=1907
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/world"))
@@ -487,6 +476,5 @@ func _initialize():
 	dish()
 	plant()
 	array_wall()
-	grove()
 	practice()
 	quit()

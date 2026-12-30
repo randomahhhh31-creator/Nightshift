@@ -13,6 +13,13 @@ var mat=ShaderMaterial.new()
 var node={} # name: [near, far]
 var legs=[]
 var plumes=[]
+var outers=[] # The ragged flame around each plume
+var glows=[] # Soft light at each nozzle
+var lamp # Afterburner light on the airframe
+var vapour # Condensation near the speed of sound
+var shock # Faint ring of the shock beyond it
+var burst=0. # Seconds left of the cone
+var was_over=-1 # Above Mach 1 last frame, unknown at first
 var pods=[] # For each station: [pylon, weapon, doors]. Any of them may be missing.
 var disc # Blurred propeller
 var turn=0.
@@ -106,6 +113,82 @@ func dress(j):
 		p.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 		plumes.append(p)
+		var o=p.duplicate()
+		o.material_override=fire.duplicate()
+		o.material_override.set_shader_parameter("core",0.)
+		o.material_override.render_priority=94
+		add_child(o)
+		outers.append(o)
+		var spot=quad_of(preload("res://vendor/glow.gdshader"),96)
+		spot.position=at
+		spot.visibility_range_end=3000.
+		glows.append(spot)
+	if not plumes.is_empty():
+		lamp=OmniLight3D.new()
+		lamp.light_color=Color(1.,.55,.25)
+		lamp.omni_range=11.
+		lamp.position=frame.nozzles[0]*Vector3(0,1,1)+Vector3(0,.4,1.2)
+		lamp.visible=false
+		add_child(lamp)
+	if not frame.propeller:
+		vapour=sheath(.34,1.)
+		shock=sheath(0.,0.)
+func quad_of(code,priority):
+	var m=MeshInstance3D.new()
+	m.mesh=QuadMesh.new()
+	m.mesh.size=Vector2.ONE
+	var paint=ShaderMaterial.new()
+	paint.shader=code
+	paint.render_priority=priority # After the cloud pass, which draws at 90
+	m.material_override=paint
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible=false
+	add_child(m)
+	return m
+# An open cone around the aircraft, narrow end toward the nose.
+func sheath(front,ragged):
+	var m=quad_of(preload("res://vendor/vapour.gdshader"),93)
+	m.mesh=CylinderMesh.new()
+	m.mesh.top_radius=front
+	m.mesh.bottom_radius=1.
+	m.mesh.height=1.
+	m.mesh.radial_segments=24
+	m.mesh.rings=3
+	m.mesh.cap_top=false
+	m.mesh.cap_bottom=false
+	m.material_override.set_shader_parameter("grain",grain)
+	m.material_override.set_shader_parameter("ragged",ragged)
+	m.visibility_range_end=5000.
+	return m
+# Going through the sound barrier, either way, throws a condensation cone that is gone in a couple of
+# seconds, more of it in low damp air. A faint shock ring runs out behind it.
+const BURST=2.4
+func sound_barrier(dt):
+	var h=jet.position.y
+	var m=jet.linear_velocity.length()/sqrt(401.87*(288.15-clampf(h,0.,11000.)*.0065))
+	var over=m>(.99 if was_over==1 else 1.01)
+	if was_over>=0 and int(over)!=was_over and m>.9 and m<1.15: burst=BURST
+	was_over=int(over)
+	burst=maxf(0.,burst-dt)
+	var age=1.-burst/BURST # 0 just crossed, 1 gone
+	var damp=lerpf(1.,.45,clampf(h/9000.,0.,1.))+.5*float(jet.get_meta("damp",0.))
+	var fade=smoothstep(0.,.08,age)*(1.-smoothstep(.45,1.,age))*damp if burst>0. else 0.
+	var frame=jet.frame
+	vapour.visible=fade>.02
+	if vapour.visible:
+		var wide=frame.span*lerpf(.5,.8,age)
+		var deep=frame.span*lerpf(.45,.9,age)
+		vapour.basis=Basis(Vector3.RIGHT,-PI*.5).scaled_local(Vector3(wide,deep,wide))
+		vapour.position=Vector3(0,0,.6+deep*.4+age*3.)
+		vapour.material_override.set_shader_parameter("strength",fade*.8)
+	shock.visible=fade>.02 and over
+	if shock.visible:
+		var long=frame.length()*lerpf(.7,1.8,age)
+		var slope=tan(asin(minf(.995,1./maxf(m,1.01))))
+		var across=minf(long*slope,frame.span*1.6)
+		shock.basis=Basis(Vector3.RIGHT,-PI*.5).scaled_local(Vector3(across,long,across))
+		shock.position=Vector3(0,0,-frame.length()*.5+long*.5)
+		shock.material_override.set_shader_parameter("strength",fade*.18)
 # Draws what the stores say: a pylon, the weapon on it, and doors where it sits inside.
 # Called again whenever the kit changes. Nothing here is sent over the network.
 func hang():
@@ -228,6 +311,7 @@ func _process(dt):
 	if gone!=shown: strip(gone)
 	carry()
 	if jet.frame.propeller: spin(dt)
+	if vapour: sound_barrier(dt)
 	var s=jet.surfaces
 	var nose=-1. if jet.frame.canard else 1.
 	each("AilL",func(m): m.rotation.x=s.z*.38)
@@ -246,10 +330,10 @@ func _process(dt):
 	var tilt=jet.nozzle*Vector3(deg_to_rad(jet.frame.vector_pitch),deg_to_rad(jet.frame.vector_yaw),deg_to_rad(jet.frame.vector_pitch))
 	if jet.vectored(): mat.set_shader_parameter("nozzle",tilt)
 	for p in plumes:
-		var length=lerpf(1.1,1.9,clampf(power,0.,1.))+wet*6.2
+		var at=jet.frame.nozzles[plumes.find(p)]
+		var length=lerpf(1.1,1.9,clampf(power,0.,1.))+wet*(6.4+.35*sin(Time.get_ticks_msec()*.047+at.x))
 		p.visible=power>.12
 		p.scale=Vector3(1.+wet*.12,length,1.+wet*.12)
-		var at=jet.frame.nozzles[plumes.find(p)]
 		if jet.vectored():
 			var way=Basis.from_euler(Vector3(-tilt.x+tilt.z*signf(at.x),-tilt.y,0.))
 			p.basis=(way*Basis(Vector3.RIGHT,-PI*.5)).scaled_local(Vector3(1.+wet*.12,length,1.+wet*.12))
@@ -259,6 +343,18 @@ func _process(dt):
 			p.rotation.x=-PI*.5
 			p.position.z=at.z+length*.5
 		p.material_override.set_shader_parameter("power",clampf(power*.4,0.,.42)+wet*.6)
+		var i=plumes.find(p)
+		outers[i].visible=wet>.02
+		outers[i].transform=p.transform.scaled_local(Vector3(1.55,1.12,1.55))
+		outers[i].position+=p.basis.y.normalized()*-length*.06
+		outers[i].material_override.set_shader_parameter("power",clampf(power*.4,0.,.42)+wet*.6)
+		glows[i].visible=wet>.02
+		glows[i].position=p.position+p.basis.y.normalized()*(length*.5-.15)
+		glows[i].scale=Vector3.ONE*(1.+wet*1.5)
+		glows[i].material_override.set_shader_parameter("power",wet*.45)
+	if lamp:
+		lamp.visible=wet>.05 and jet.position.distance_squared_to(get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else jet.position)<90000.
+		lamp.light_energy=wet*2.6
 # Hide what is missing. The arena draws the piece that flew off.
 func strip(gone):
 	for key in OWNER:

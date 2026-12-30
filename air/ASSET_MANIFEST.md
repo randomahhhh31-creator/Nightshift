@@ -3,7 +3,9 @@ Acquired files. Runtime wiring verified separately in TEST_RESULTS. All paths re
 - raven.glb and raven_far.glb · [General Dynamics F-16 – Falcon](https://skfb.ly/oJwTs) by karelkiers, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [FBX and albedo mirror](https://github.com/Feeflak/Flight-sim/tree/4e9689011c9fb1d306183dc5376faae705a4c0f6/ProjectFiles/Player/Plane%20examples/f16/model) includes License.txt. Changed: turned to Godot -Z, scaled to 15 m, outliers removed, atlas reduced to 512 px (tools/process.py), then cut into wings, tail and body so parts can break off, decimated and given vertex colours (tools/jets.py).
 - warden.glb, warden_far.glb and missile.glb · F-15 and missile from [FlightSim](https://github.com/vazgriz/FlightSim/tree/05fe85b8511e74b339a2b92df13b0dc5ba366a10) by Ryan Vazquez (vazgriz), MIT. License in vendor/vazgriz-FlightSim-LICENSE.txt. Changed: cut into parts, decimated, scaled and recoloured.
 - gnat.glb and gnat_far.glb · [Mig](https://opengameart.org/content/mig) by Sketlux with yd, CC0. Changed: cut into parts, decimated, scaled and recoloured.
-- world/airbase.res, plant.res, array.res, dish.res, truck.res, board.res, grove.res · built by tools/build_base.gd. Pieces come from Kenney [City Kit Industrial](https://kenney.nl/assets/city-kit-industrial) and [Retro Urban Kit](https://kenney.nl/assets/retro-urban-kit), CC0, retextured. The rest is simple boxes and tubes from the script.
+- world/airbase.res, plant.res, array.res, dish.res, truck.res, board.res · built by tools/build_base.gd. Pieces come from Kenney [City Kit Industrial](https://kenney.nl/assets/city-kit-industrial) and [Retro Urban Kit](https://kenney.nl/assets/retro-urban-kit), CC0, retextured. The rest is simple boxes and tubes from the script.
+- world/grove*.res, copse*.res, bush.res, rock.res · built by tools/build_plants.gd. The close trees, bushes and rocks are models from Kenney [Nature Kit](https://kenney.nl/assets/nature-kit) 2.1, CC0 ([archive](https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip)), recoloured and scaled. License in tools/kit/nature. The distant levels are simple shapes from the script.
+- world/ground.jpg · [Poly Haven](https://polyhaven.com) textures aerial_grass_rock, forrest_ground_01, dirt_aerial_02, aerial_beach_01 and snow_02 (1K diffuse), CC0. Reduced to 512 px, evened in brightness and joined into one strip by tools/build_plants.gd.
 - world/surfaces.jpg · [Poly Haven](https://polyhaven.com) textures asphalt_02, concrete_floor_worn_001, corrugated_iron_02, rusty_metal_02, metal_plate and factory_wall, CC0. Reduced and joined into one strip.
 - hud.ttf · [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) by Carrois Type Design, SIL OFL 1.1, unchanged. License in vendor/ShareTechMono-OFL.txt.
 - sam.glb · [Missile Launcher Tank](https://opengameart.org/content/missile-launcher-tank) by mutantleg, CC0. [OBJ archive](https://opengameart.org/sites/default/files/launcher_tank.zip). Combined launcher and hull, rotated and scaled to 38 m, textures repacked.
@@ -76,3 +78,12 @@ Phase 2 reused the existing licensed warning.wav for priority alerts and the exi
 - assets/beep-02.wav, beep-04.wav, beep-09.wav, beep-13.wav · Bart, Interface Beeps CC0, unchanged extracted recordings from https://opengameart.org/sites/default/files/beeps.zip (https://opengameart.org/content/interface-beeps).
 - vendor/bubble.gdshader · TTien63, Fresnel Bubble Smoke, CC0 https://godotshaders.com/shader/bubble-smoke-explosion/ . GLSL extracted without page markup. No screenshots or example textures reused.
 - assets/beep-06.wav and beep-12.wav from the same Bart CC0 Interface Beeps archive, unchanged for incoming threat cues.
+
+## Gun, afterburner and sonic boom sounds (2026-12-30)
+All CC0 from freesound.org. Cut, pitched and looped by `tools/cut_jet.py`.
+- boom/gun_30_*, gun_23_*, gun_37.ogg · [Mk 46 30mm gun - single shot](https://freesound.org/s/162258/) by qubodup.
+- boom/gun_mg_*, gun_light_* · [Heavy Machine Gun](https://freesound.org/s/165394/) by ShawnyBoy.
+- boom/burner_loop.ogg · [Afterburner](https://freesound.org/s/413312/) by TiesWijnen and [Afterburner (Close, Screamer, Quick Onset)](https://freesound.org/s/829068/) by JSK_Productions, mixed by tools/cut_burner.py.
+- boom/burner_light.ogg · [Eurofighter afterburner woomph](https://freesound.org/s/162242/) by surrey_film.
+- boom/sonic_boom.ogg · [G08-18-Aircraft-Sonic Boom](https://freesound.org/s/437881/) by craigsmith.
+- boom/gun_30_loop, _burst and _end.ogg were remade on 2026-12-30 from [Navy MK 15 Phalanx CIWS Anti-Air Fast Burst](https://freesound.org/s/163119/) by qubodup, CC0, played at half speed. gun_23 and gun_37 still come from the Mk 46 shot.

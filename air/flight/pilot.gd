@@ -16,6 +16,10 @@ var orbit=Vector2.ZERO
 var free=false
 var locked=false
 var tracked=null
+# Tracking only marks the target and follows it. The camera turns to it while fire is held down.
+var holding:=0. # Seconds fire has been held
+var watching:
+	get: return locked and not free and holding>=CAM.look_hold_seconds
 var pad_manual=true # Direct flight. The other mode moves the aim and lets the instructor fly.
 var touch_manual=false
 var using_pad=false
@@ -82,7 +86,7 @@ var camera_height=CAM.camera_height
 var smoothing=CAM.smoothing
 var dry=.73
 var burner=false # Latched afterburner. A second press of throttle up at 100 percent lights it.
-var ease=0. # A throttle down press that puts the burner out does not also cut the throttle at once
+var push=0. # Seconds throttle up has been held at 100 percent
 var held=Vector3.ZERO # Smoothed controller pitch, yaw and roll
 var carried=0. # Seconds the aim still travels with the nose, see carry()
 var pull=Vector3.ZERO # The last pitch, yaw and roll given by hand
@@ -134,6 +138,10 @@ var jolt=0.
 func kick(amount): jolt=minf(1.4,maxf(jolt,amount))
 # Turn the aim up, down and sideways as seen on the screen.
 func aim_motion(delta):
+	if game and not game.player.visible: # Dead: the hand walks the camera round the wreck
+		death_turn+=delta*.006
+		death_turn.y=clampf(death_turn.y,-1.3,.2)
+		return
 	if free or manual_mode:
 		orbit+=delta*.006
 		orbit.y=clampf(orbit.y,-1.25,1.25)
@@ -141,7 +149,9 @@ func aim_motion(delta):
 	stroke+=-delta.y*.00175*sensitivity
 	if absf(delta.x)>absf(delta.y)*1.5: stroke*=.8
 	hand=swing(hand if initialized else rig,aim,1.)
-	var frame=hand
+	# While the camera watches a target, right and up are those of the picture, so the ring goes where
+	# the hand goes.
+	var frame=game.cam.global_basis if watching and game and (-game.cam.global_basis.z).angle_to(aim)<.9 else hand
 	aim=(Basis(frame.y,-delta.x*.00175*sensitivity)*Basis(frame.x,-delta.y*.00175*sensitivity)*aim).normalized()
 # Which way right and up are for the mouse. Normally as seen on the screen. While the camera looks elsewhere,
 # at a tracked target or on its way back, they stay with the aim and level out slowly. Taken from the camera
@@ -149,7 +159,7 @@ func aim_motion(delta):
 var hand=Basis.IDENTITY
 func steady(dt):
 	hand=swing(hand,aim,1.)
-	if not locked and not free and (-rig.z).angle_to(aim)<.9:
+	if not watching and not free and (-rig.z).angle_to(aim)<.9:
 		var roll=hand.y.signed_angle_to(swing(rig,aim,1.).y,aim)
 		hand=(Basis(aim,clampf(roll,-9.*dt,9.*dt))*hand).orthonormalized()
 		return
@@ -159,6 +169,9 @@ func steady(dt):
 		hand=(Basis(aim,clampf(lean,-3.*dt*flat,3.*dt*flat))*hand).orthonormalized()
 # The aim ring when it is out of view: the side of the picture it is shown on, and how far out it may go.
 # Straight behind the camera every side is as near as the other, so there it keeps the one it had.
+var game # Set by the first camera frame
+const OVAL=Vector2(.84,.82) # How far from the middle the aim may be, 1 is the edge of the picture
+const WIDE=Vector2(.88,.84)
 var mark_way=Vector2.DOWN
 var mark_room=1.
 var mark_at=[Vector2.ZERO,false] # Where the HUD draws it, and whether that is only the side it is on
@@ -171,10 +184,10 @@ func mark(g,dt,first):
 		else:
 			var turn=mark_way.angle_to(way)*(1.-exp(-dt*40.*far*far))
 			mark_way=mark_way.rotated(clampf(turn,-7.*dt,7.*dt)).normalized()
-	mark_room=move_toward(mark_room,0. if locked else 1.,dt*2.)
+	mark_room=move_toward(mark_room,0. if watching else 1.,dt*2.)
 	var spot=g.hud.aim_spot(g,self)
 	# It glides while the view turns to a target and back. Otherwise it is exactly where the mouse put it.
-	if (locked or returning) and not first: spot[0]=mark_at[0].move_toward(spot[0],dt*4000.)
+	if (watching or returning) and not first: spot[0]=mark_at[0].move_toward(spot[0],dt*4000.)
 	mark_at=spot
 # Shortest rotation of a basis that takes its forward axis some of the way to a direction.
 static func swing(b,dir,share):
@@ -218,11 +231,10 @@ func planned(j):
 	return p[0]
 func light(g,on):
 	if on and g.player.cooked:
-		g.arena.say("AFTERBURNER   /   COOLING")
+		g.arena.say("AFTERBURNER   /   COOLING" if g.player.frame.propeller else "NO FUEL")
 		return
 	burner=on
 	dry=1.
-	if not on: ease=.35
 func next_vectoring(g):
 	vectoring=(vectoring+1)%2
 	g.arena.say("THRUST VECTORING   /   "+g.player.VECTOR_NAMES[vectoring] if g.player.vectored() else "THIS AIRCRAFT HAS FIXED NOZZLES")
@@ -326,7 +338,7 @@ func event(g,e):
 			return
 		if not e.pressed:
 			if pending_drag.has(e.index):
-				if not free and not locked and not manual_mode:
+				if not free and not watching and not manual_mode:
 					var pixel=pending_drag[e.index]*Vector2(g.view.size)/place.canvas
 					align_to(g.cam.project_ray_normal(pixel))
 				pending_drag.erase(e.index)
@@ -371,9 +383,13 @@ func tick(g,dt):
 func steer_frame(g,dt,demand,cursor):
 	var j=g.player
 	set_manual(g,pad_manual if using_pad else (touch and touch_manual))
+	holding=holding+dt if controls.strength("fire")>.4 or fingers.values().has(0) else 0.
 	free=controls.strength("look")>.4 or fingers.values().has(6) or (manual_mode and fingers.values().has(-3))
 	if manual_mode: demand+=Vector3(stick.y,0.,-stick.x)
-	if not free: orbit=orbit.lerp(Vector2.ZERO,1.-exp(-dt*9.))
+	# Let go after several turns, the view goes back the short way round, never back through every turn.
+	if not free:
+		orbit.x=wrapf(orbit.x,-PI,PI)
+		orbit-=(orbit*(1.-exp(-dt*7.))).limit_length(CAM.look_return_rate*dt)
 	if free or manual_mode:
 		if cursor.length()>.03: orbit=cursor*Vector2(2.9,1.18)
 	else:
@@ -387,11 +403,13 @@ func steer_frame(g,dt,demand,cursor):
 	carry(j,dt)
 	j.aim=planned(j)
 	var throttle=controls.strength("throttle_up")-controls.strength("throttle_down")
-	ease=maxf(0.,ease-dt)
-	dry=clampf(dry+dt*(maxf(0.,throttle) if ease>0. or burner else throttle)*.65,0.,1.)
+	dry=clampf(dry+dt*(maxf(0.,throttle) if burner else throttle)*.65,0.,1.)
+	# Held past 100 percent it runs straight on into the afterburner, after the shortest of stops.
+	push=push+dt if throttle>.5 and dry>=1. and not burner and not j.cooked else 0.
+	if push>.12: light(g,true)
 	if burner and j.cooked:
 		burner=false
-		g.arena.say("AFTERBURNER   /   OVERHEATED")
+		g.arena.say("AFTERBURNER   /   OVERHEATED" if j.frame.propeller else "OUT OF FUEL   /   GLIDE TO THE RUNWAY")
 		g.audio.play_fx("overheat")
 	j.throttle=1.3 if burner else dry
 	if weapon_press>=0 and Time.get_ticks_msec()-weapon_press>420:
@@ -414,8 +432,48 @@ func undercarriage(g,j,throttle):
 	# Up when fast enough, or as soon as it climbs away with power.
 	if j.gear: j.gear=not ((j.speed>112.*j.pace and j.clearance>14.) or (j.clearance>30. and j.linear_velocity.y>4. and j.throttle>.9))
 	elif j.speed<106.*j.pace and j.clearance<150. and j.linear_velocity.y<1.5 and throttle<=0. and j.throttle<.95: j.gear=true
+# After death the camera stays with the wreck and changes its angle every few seconds: from behind,
+# circling, standing by as it goes past, and from the far side of whoever fired. Moving the mouse takes over.
+var death_turn=Vector2.ZERO
+var death_stand=Vector3.ZERO
+var death_shot=-1
+var death_way=Vector3.FORWARD
+func death_view(g,dt,wreck):
+	var at=wreck.main.global_position
+	var age=wreck.age
+	for d in wreck.debris:
+		if d[0]==wreck.main and d[1].length()>8.: death_way=d[1].normalized()
+	var flat=(death_way*Vector3(1,0,1)).normalized() if absf(death_way.y)<.98 else Vector3.FORWARD
+	var far=lerpf(70.,30.,smoothstep(0.,1.8,age)) # Outside the fireball at first
+	var shot=int(age/2.4)%4
+	if shot!=death_shot:
+		death_shot=shot
+		death_stand=at+death_way*70.+flat.cross(Vector3.UP)*28.+Vector3.UP*6.
+	var from=at-flat*far+Vector3.UP*far*.24
+	if death_turn!=Vector2.ZERO: from=at+(Basis(Vector3.UP,-death_turn.x)*Basis(Vector3.RIGHT,death_turn.y-.2)*Vector3.BACK)*far
+	elif shot==1: from=at+flat.rotated(Vector3.UP,age*.8)*far+Vector3.UP*far*.3
+	elif shot==2: from=death_stand
+	elif shot==3:
+		var d=g.player.get_meta("death",{})
+		if d.get("by",-1)>=0 and d.by<g.actors.size(): from=at+g.actors[d.by].position.direction_to(at)*far+Vector3.UP*far*.3
+		else: from=at+Vector3.UP*far*1.3-flat*far*.45
+	from.y=maxf(from.y,g.terrain.ground(from.x,from.z)+3.)
+	position=from
+	g.cam.global_position=from
+	var look=from.direction_to(at)
+	g.cam.global_basis=Basis.looking_at(look,Vector3.UP if absf(look.y)<.99 else flat)
+	g.cam.fov=lerpf(g.cam.fov,CAM.fov,1.-exp(-dt*4.))
 func camera(g,dt):
 	var j=g.player
+	if not j.visible:
+		var wreck=j.get_meta("wreck") if j.has_meta("wreck") else null
+		if is_instance_valid(wreck) and wreck.main:
+			game=g
+			death_view(g,dt,wreck)
+			return
+		if wreck!=null: return # The pieces are gone: the last view stays
+	death_turn=Vector2.ZERO
+	death_shot=-1
 	var t=j.get_global_transform_interpolated()
 	var nose=-t.basis.z
 	if locked:
@@ -425,8 +483,8 @@ func camera(g,dt):
 		elif g.arena.selected!=tracked and is_instance_valid(g.arena.selected):
 			tracked=g.arena.selected
 	var direction=nose if manual_mode else aim
-	if locked and not free: direction=t.origin.direction_to(tracked.global_position)
-	if orbit.length()>.002 and not manual_mode and not locked:
+	if watching: direction=t.origin.direction_to(tracked.global_position)
+	if orbit.length()>.002 and not manual_mode and not watching:
 		# Measured from a level frame that sits on the aim and goes over the top with it.
 		seat=swing(seat if looking else rig,direction,1.)
 		looking=true
@@ -449,9 +507,9 @@ func camera(g,dt):
 	# The view turns onto the aim. The cursor leads it a little during quick movements only.
 	# Onto a target, from one to the next and back again it turns at a limited rate, so the picture never whips round.
 	var gap=(-rig.z).angle_to(direction)
-	if locked: returning=true
+	if watching: returning=true
 	elif gap<.06: returning=false
-	var share=1.-exp(-dt*(maxf(smoothing,16.) if locked else smoothing*(1. if manual_mode else 1.2)))
+	var share=1.-exp(-dt*(maxf(smoothing,16.) if watching else smoothing*(1. if manual_mode else 1.2)))
 	if returning: share=minf(share,CAM.track_turn_rate*dt/maxf(gap,.001))
 	rig=swing(rig,direction,share)
 	# Keep the horizon level. Close to straight up or down it is left alone, so a loop passes over
@@ -480,6 +538,7 @@ func camera(g,dt):
 	g.cam.global_basis=rig*Basis(Vector3.RIGHT,-elevation)
 	if first: hand=swing(rig,aim,1.)
 	steady(dt)
+	game=g
 	mark(g,dt,first)
 	# Shake from buffet, guns, hits, cloud and the runway. Never moves the aim.
 	jolt=maxf(0.,jolt-dt*2.2)

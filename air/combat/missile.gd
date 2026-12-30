@@ -16,6 +16,7 @@ enum {HEAT,SEMI,ACTIVE,NONE}
 @export var burn:=2.1 ## Seconds of thrust and flame.
 @export var life:=10. ## Seconds until it gives up.
 @export var smoke:=1.
+@export var drag:=.075 ## Share of its speed lost each second once the motor is out.
 @export_group("Guidance")
 @export var turn:=1.25 ## Radians per second at full speed.
 @export var reach:=4500. ## Longest launch distance against an ordinary aircraft.

@@ -242,7 +242,7 @@ func network(dt):
 			raw=lan_payload(peer,raw)
 			if raw.size()<8 or raw.size()%4: continue
 			var list=raw.to_float32_array()
-			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.,36.,37.,38.,39.]: continue
+			if not is_finite(list[0]) or list[0] not in [5.,7.,30.,31.,32.,33.,36.,37.,38.,39.,40.]: continue
 			receive(peer,int(list[0]),list.slice(1))
 func receive(id,op,v):
 	
@@ -252,7 +252,7 @@ func receive(id,op,v):
 		var now=Time.get_ticks_msec()
 		if prev_arrival>0: jitter=lerpf(jitter,minf(100.,absf(now-prev_arrival-33.33)),.08)
 		prev_arrival=now
-	if op in [30,31,32,33,36,37,38,39]:
+	if op in [30,31,32,33,36,37,38,39,40]:
 		g.pilots.handle(id,op,v)
 		return
 	if server:
@@ -296,6 +296,11 @@ func guest_aim(j,kind): return null if kind==0 else -j.basis.z
 func tell_hit(shooter,victim,part,big):
 	for id in slots:
 		if slots[id].jet==shooter: g.pilots.send(id,36,[g.actors.find(victim),part,float(big)])
+# Tell one guest who killed it: the aircraft in the list, the range, and the weapon by name.
+func tell_death(victim):
+	var d=victim.get_meta("death")
+	for id in slots:
+		if slots[id].jet==victim: g.pilots.send(id,40,[d.by,d.range]+Array(g.pilots.encode_text(d.weapon)))
 # What happened to a missile at or from this guest. Reliable, and only to that guest.
 func tell_seeker(jet,what):
 	for id in slots:

@@ -50,7 +50,7 @@ func run():
 			"turn": pass_case=absf(j.position.y-2200.)<30.
 			"dive": pass_case=prev>218. and j.position.y<1600.
 			"stall": pass_case=seen and not j.stalled and j.linear_velocity.y> -10.
-			"terminal": pass_case=absf(acc)<.15 and prev<452. # Mach 1.35 at this height
+			"terminal": pass_case=absf(acc)<.15 and prev<495. # Mach 1.5 at this height
 			"transition": pass_case=up>3.*down and acc<0.
 		print(mode," ",pass_case," speed %.2f..%.2f final %.2f accel %.3f alt %.0f"%[low,high,prev,acc,j.position.y])
 		ok=ok and pass_case

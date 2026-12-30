@@ -29,11 +29,11 @@ func run():
 	var two=games[2]
 	var on_host=host.actors.filter(func(j): return j.callsign=="Pilot1")[0]
 	var seen=two.actors.filter(func(j): return j.callsign=="Pilot1")[0]
-	# Heat and the cut-out agree while a guest burns until it overheats.
+	# Fuel and the cut-out agree while a guest burns its tank dry.
 	var worst=0.
 	var lit=0
-	one.player.heat=.5
-	on_host.heat=.5
+	one.player.heat=.985 # Nearly dry
+	on_host.heat=.985
 	one.pilot.light(one,true)
 	for i in 800:
 		await physics_frame
@@ -43,11 +43,11 @@ func run():
 	print("INFO heat own %.2f host %.2f worst gap %.3f lit %.1f s"%[one.player.heat,on_host.heat,worst,lit/60.])
 	if not (on_host.cooked and one.player.cooked) or worst>.06: return bad("heat")
 	for i in 60: await physics_frame
-	# A guest that insists on full throttle stays dry until the engine has cooled.
+	# A guest that insists on full throttle gets nothing from an empty tank.
 	one.pilot.light(one,true)
 	for i in 90: await physics_frame
-	if on_host.spool>1.05 or on_host.demand()>1.: return bad("burner while hot %.2f"%on_host.spool)
-	print("PASS overheating is the host's decision and both ends agree")
+	if on_host.spool>1.05 or on_host.demand()>1.: return bad("burner on an empty tank %.2f"%on_host.spool)
+	print("PASS an empty tank is the host's decision and both ends agree")
 	# Decoys: used once on the host, shown once everywhere.
 	var count=[0,0]
 	var real=two.arena.spill

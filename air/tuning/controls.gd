@@ -16,6 +16,9 @@ extends Resource
 @export var chase_gain:=3.4 ## How hard it swings the nose at the aim.
 @export var approach_gain:=1.15 ## How late it brakes before reaching the aim.
 @export var roll_gain:=4.2 ## How quickly it rolls to point the lift.
+@export_range(0.,.5,.01) var lead_seconds:=0. ## Steers by where the nose will be this much later, so it settles without bouncing.
+@export_range(0.,1.5,.05) var roll_damping:=0. ## Holds the roll back as it speeds up, so the wings do not rock.
+@export_range(.03,.3,.005) var bank_reach:=.075 ## Radians off the mark from which it banks fully.
 @export_range(.5,1.,.01) var limiter_aoa:=.89 ## Share of the stall angle it allows.
 @export_range(.05,2.,.05) var takeover_time:=.45 ## Seconds to hand back after manual input.
 @export_range(2.,30.,.5) var carry_rate:=14. ## How tightly the aim ring travels with the nose while you fly by hand.

@@ -22,5 +22,11 @@ extends Resource
 @export var break_seconds:=5.5
 @export var decoy_haste:Array[float]=[0.,1.6,.3,-.25] ## Seconds before the missile's window opens that it starts dropping decoys.
 @export var decoy_error:Array[float]=[0.,1.4,.9,.35] ## Spread of that timing.
+@export_group("Long Range")
+@export var crank_degrees:=48. ## Turn off the target while its radar missile flies. An older missile needs under 60.
+@export var crank_min_range:=2500. ## Closer than this it keeps its nose on the target.
+@export var early_defence_seconds:Array[float]=[0.,0.,8.,11.] ## Flies across a radar missile this long before impact.
+@export var height_advantage:Array[float]=[0.,300.,600.,900.] ## Metres above the enemy it tries to arrive.
+@export var sort_penalty:=.4 ## Makes a target a team mate is already fighting seem this much further.
 @export_group("Ground Launchers")
 @export var launcher_interval:=13.

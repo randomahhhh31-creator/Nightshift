@@ -7,7 +7,9 @@ var engine=TUNE.engine
 var effects=TUNE.effects
 var g
 var gun_until=0
-var spin_until=0 # The player's rotary gun runs until then
+var firing={} # Gun loop: the player's guns of that kind run until then
+var lit=false # The player's afterburner burned last frame
+var fast={} # Other jets: [was above Mach 1, the listener was inside their shock cone]
 var loops={}
 var pool=[]
 var turn=0
@@ -29,25 +31,31 @@ const FX={"radar_ping":preload("res://assets/warn/radar_ping.ogg"),"radar_lock":
 	"far":[preload("res://assets/boom/far_1.wav"),preload("res://assets/boom/far_2.wav")],
 	"hit":[preload("res://assets/boom/hit_1.ogg"),preload("res://assets/boom/hit_2.ogg"),preload("res://assets/boom/hit_3.ogg"),preload("res://assets/boom/hit_4.ogg")],
 	"tear":[preload("res://assets/boom/tear_1.ogg"),preload("res://assets/boom/tear_2.ogg"),preload("res://assets/boom/tear_3.ogg")],
+	"gun_30_burst":preload("res://assets/boom/gun_30_burst.ogg"),"gun_23_burst":preload("res://assets/boom/gun_23_burst.ogg"),"gun_mg_burst":preload("res://assets/boom/gun_mg_burst.ogg"),"gun_light_burst":preload("res://assets/boom/gun_light_burst.ogg"),"gun_37":preload("res://assets/boom/gun_37.ogg"),
+	"gun_30_end":preload("res://assets/boom/gun_30_end.ogg"),"gun_23_end":preload("res://assets/boom/gun_23_end.ogg"),"gun_mg_end":preload("res://assets/boom/gun_mg_end.ogg"),"gun_light_end":preload("res://assets/boom/gun_light_end.ogg"),
+	"burner_light":preload("res://assets/boom/burner_light.ogg"),"sonic":preload("res://assets/boom/sonic_boom.ogg"),
 	"creak":[preload("res://assets/creak.wav"),preload("res://assets/boom/stress_1.ogg"),preload("res://assets/boom/stress_2.ogg"),preload("res://assets/boom/stress_3.ogg")]}
 # The engine recording for each kind of propulsion.
 const ENGINES={"fan":preload("res://assets/engine.mp3"),"turbojet":preload("res://assets/engines/turbojet.ogg"),"prop":preload("res://assets/engines/prop.ogg")}
 # Recording for each kind of gun, in the order of combat/gun.gd. The gun adds its own pitch.
 const GUNS=["gun","mg","cannon","rotary"]
-const SMALL=["gun","mg","cannon","rotary"]
+const SMALL=["gun","mg","cannon","rotary","gun_30_burst","gun_23_burst","gun_mg_burst","gun_light_burst","gun_37"]
 # Tones that run for as long as something is true. See tones().
-const TONES={"growl":preload("res://assets/warn/growl.wav"),"heat_on_you":preload("res://assets/warn/heat_on_you.wav"),"radar_on_you":preload("res://assets/warn/radar_on_you.ogg"),"radar_launch":preload("res://assets/warn/radar_launch.ogg"),"spin":preload("res://assets/boom/rotary_loop.ogg")}
+const TONES={"growl":preload("res://assets/warn/growl.wav"),"heat_on_you":preload("res://assets/warn/heat_on_you.wav"),"radar_on_you":preload("res://assets/warn/radar_on_you.ogg"),"radar_launch":preload("res://assets/warn/radar_launch.ogg"),"spin":preload("res://assets/boom/rotary_loop.ogg"),
+	"gun_30":preload("res://assets/boom/gun_30_loop.ogg"),"gun_23":preload("res://assets/boom/gun_23_loop.ogg"),"gun_mg":preload("res://assets/boom/gun_mg_loop.ogg"),"gun_light":preload("res://assets/boom/gun_light_loop.ogg")}
+# What each gun loop plays when the trigger is let go.
+const TAILS={"spin":"rotary_end","gun_30":"gun_30_end","gun_23":"gun_23_end","gun_mg":"gun_mg_end","gun_light":"gun_light_end"}
 # Volume and pitch where they differ from .66 and 1
 var LEVEL=TUNE.levels
 const PITCH={"snap":.62,"impact":.9,"tick":1.5,"tick_big":.9,"creak":.7,"kill":.92,"ground":.8,"burst":.8,"flare":.8,"chaff":.9,"cough":.6,"decoyed":.6,"overheat":.55}
 # How far away a sound is still at full volume, and the sounds that turn into a dull thump when far.
-const NEAR={"kill":260.,"ground":240.,"burst":150.,"gun":80.,"mg":85.,"cannon":120.,"rotary":95.,"shell":90.,"launch":90.,"launch_big":130.,"impact":70.,"hit":70.,"tear":110.,"flare":45.,"chaff":45.}
+const NEAR={"gun_30_burst":150.,"gun_23_burst":130.,"gun_mg_burst":100.,"gun_light_burst":70.,"gun_37":150.,"burner_light":90.,"kill":260.,"ground":240.,"burst":150.,"gun":80.,"mg":85.,"cannon":120.,"rotary":95.,"shell":90.,"launch":90.,"launch_big":130.,"impact":70.,"hit":70.,"tear":110.,"flare":45.,"chaff":45.}
 const BOOMS=["kill","ground","burst"]
 func _ready():
 	if DisplayServer.get_name()=="headless": return
 	for key in ["engine","burn","air","rumble","pass","fire","patrol","combat","hangar"]:
 		var p=AudioStreamPlayer.new()
-		p.stream={"engine":preload("res://assets/engine.mp3"),"burn":preload("res://assets/burn.mp3"),"air":preload("res://assets/wind.ogg"),"rumble":preload("res://assets/burn.mp3"),"pass":preload("res://assets/engine.mp3"),"fire":preload("res://assets/burn.mp3"),"patrol":preload("res://assets/music_patrol.ogg"),"combat":preload("res://assets/music_combat.ogg"),"hangar":preload("res://assets/music_hangar.ogg")}[key]
+		p.stream={"engine":preload("res://assets/engine.mp3"),"burn":preload("res://assets/boom/burner_loop.ogg"),"air":preload("res://assets/wind.ogg"),"rumble":preload("res://assets/burn.mp3"),"pass":preload("res://assets/engine.mp3"),"fire":preload("res://assets/burn.mp3"),"patrol":preload("res://assets/music_patrol.ogg"),"combat":preload("res://assets/music_combat.ogg"),"hangar":preload("res://assets/music_hangar.ogg")}[key]
 		p.stream.loop=true
 		p.volume_db=-70.
 		add_child(p)
@@ -125,17 +133,25 @@ func place(key,where,gain,pitch):
 	var p=world[world_turn%6 if small else 6+world_turn%(world.size()-6)]
 	p.global_position=where
 	start(p,key,gain,pitch)
+# The continuous sound of one kind of gun. A very slow one, the 37 mm, stays single shots.
+func loop_of(what):
+	if what.sound==3: return "spin"
+	if what.sound==0: return "gun_light"
+	if what.sound==1: return "gun_mg"
+	if what.delay>=.3: return ""
+	return "gun_30" if what.delay<=.1 else "gun_23"
 func gun(j,what):
-	var key=GUNS[clampi(what.sound,0,3)]
+	var key=loop_of(what)
+	var tone=lerpf(1.,what.pitch,1. if key in ["spin",""] else .4) # Recorded at their own size, so only nudged
+	var now=Time.get_ticks_msec()
 	if j==g.player:
-		# A rotary gun is one long roar, the others are single shots.
-		if key=="rotary":
-			spin_until=Time.get_ticks_msec()+int(what.delay*1000.)+70
-			if loops: loops.spin.pitch_scale=what.pitch
-		else: play_fx(key,1.,randf_range(.96,1.04)*what.pitch)
-	elif Time.get_ticks_msec()>gun_until:
-		gun_until=Time.get_ticks_msec()+90
-		at(key,j.position,what.pitch)
+		if key=="": play_fx("gun_37",1.,randf_range(.96,1.04))
+		else:
+			firing[key]=now+int(what.delay*1000.)+70
+			if loops: loops[key].pitch_scale=tone
+	elif now>gun_until:
+		gun_until=now+(90 if key in ["spin",""] else 160)
+		at("rotary" if key=="spin" else ("gun_37" if key=="" else key+"_burst"),j.position,tone)
 func engine_of(f): return "prop" if f.propeller else ("turbojet" if f.era in [1,2] else "fan")
 # Changes a loop's recording when another kind of aircraft needs it.
 func voice(key,f):
@@ -164,23 +180,24 @@ func tones(j):
 	if a.danger and a.missile_type==2: out.radar_launch=[1.,1.]
 	elif a.danger: out.heat_on_you=[1.,1.7]
 	elif a.targeted: out["radar_on_you" if a.enemy_lock==2 else "heat_on_you"]=[.85,1.]
-	if Time.get_ticks_msec()<spin_until: out.spin=[1.,-1.]
+	for key in firing:
+		if Time.get_ticks_msec()<firing[key]: out[key]=[1.,-1.]
 	return out
 func play_tones(j,dt):
 	var want=tones(j)
 	# The engine steps back a little while a tone has something to say.
 	var loud=0.
 	for key in want:
-		if key!="spin": loud=maxf(loud,want[key][0])
+		if key not in TAILS: loud=maxf(loud,want[key][0])
 	hush=move_toward(hush,1.-TUNE.engine_under_tones*loud,dt*2.5)
 	for key in TONES:
 		var p=loops[key]
 		var on=want.has(key)
 		if on and not p.playing: p.play()
 		if on and want[key][1]>0.: p.pitch_scale=lerpf(p.pitch_scale,want[key][1],1.-exp(-dt*22.))
-		if key=="spin" and not on and p.volume_linear>.02 and p.playing:
+		if key in TAILS and not on and p.volume_linear>.02 and p.playing:
 			p.volume_linear=0.
-			play_fx("rotary_end")
+			play_fx(TAILS[key])
 		fade(key,effects*LEVEL.get(key,.3)*want[key][0] if on else 0.,14.,dt)
 		if not on and p.playing and p.volume_linear<=.001: p.stop()
 func fade(key,volume,rate,dt): loops[key].volume_linear=move_toward(loops[key].volume_linear,clampf(volume,0.,1.),rate*dt)
@@ -202,9 +219,10 @@ func tick(j):
 	# A propeller runs at a nearly constant speed. A jet winds up from idle.
 	var tone=(.72+.3*minf(spool,1.1)+.06*ram) if j.frame.propeller else (.62+.42*minf(spool,1.)+.10*ram)
 	loops.engine.pitch_scale=clampf(tone*j.frame.engine_pitch+sick,.3,2.)
-	fade("engine",engine*hush*alive*(.16+.52*minf(spool,1.))*float(spool>.02),1.6,dt)
+	fade("engine",engine*hush*alive*(.16+.52*minf(spool,1.))*(1. if j.frame.propeller else 1.-.45*smoothstep(1.,1.3,spool))*float(spool>.02),1.6,dt) # Steps back under the afterburner
 	loops.burn.pitch_scale=.92+.12*ram
-	fade("burn",engine*hush*alive*.95*(0. if j.frame.propeller else smoothstep(1.,1.3,spool)),1.9,dt)
+	fade("burn",engine*hush*alive*1.*(0. if j.frame.propeller else smoothstep(1.,1.3,spool)),1.9,dt)
+	shocks(j,alive)
 	loops.air.pitch_scale=.75+.6*ram
 	fade("air",engine*hush*alive*(.05+.62*ram*ram+.16*absf(j.slip)*8.),1.2,dt)
 	# Shaking airflow, cloud and wheels share one low rumble.
@@ -250,5 +268,30 @@ func tick(j):
 	fade("hangar",music*1.3*float(parked),.25,dt)
 	fade("patrol",music*1.25*(1.-fight)*float(not parked),.3,dt)
 	fade("combat",music*1.5*fight*float(not parked),.4,dt)
+# Lighting an afterburner thumps once. Going through Mach 1 booms, and another jet's boom arrives when
+# its shock cone sweeps over the camera: a half angle of asin(1/Mach) behind it.
+func shocks(j,alive):
+	var burning=alive>0. and not j.frame.propeller and j.boost
+	if burning and not lit: play_fx("burner_light",1.,randf_range(.95,1.05))
+	lit=burning
+	for other in g.actors:
+		var was=fast.get(other,[false,false])
+		if not other.visible:
+			fast.erase(other)
+			continue
+		var m=other.linear_velocity.length()/speed_of_sound(other.position.y)
+		var over=m>(.98 if was[0] else 1.01)
+		var inside=false
+		var away=g.cam.global_position-other.position
+		var d=away.length()
+		if over and other!=j and d<4000.: inside=(-other.linear_velocity).angle_to(away)<asin(minf(1.,1./m))
+		if other==j:
+			if over and not was[0] and alive>0. and fast.has(other):
+				play_fx("sonic",.6)
+				g.pilot.kick(.5)
+		elif inside and not was[1] and fast.has(other):
+			play_fx("sonic",clampf(500./maxf(d,500.),.15,1.))
+		fast[other]=[over,inside]
+func speed_of_sound(height): return sqrt(401.87*(288.15-clampf(height,0.,11000.)*.0065))
 func _exit_tree():
 	for p in get_children(): p.stop()

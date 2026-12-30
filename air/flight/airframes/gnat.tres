@@ -31,6 +31,7 @@ usual=3
 drop=0.3
 [resource]
 script=ExtResource("1")
+tank = 8
 burner_time=12.0
 burner_cool=17.0
 title="GNAT"

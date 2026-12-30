@@ -77,19 +77,24 @@ SPECTRE moves its nozzles up and down, BOREAL in every direction. The nozzles tu
 At 200 km/h, by hand, SPECTRE pitches at 62°/s and rolls at 60°/s. With fixed nozzles it is 18 and 36. Values: *Thrust vectoring* group in the airframe file. The numbers are made up for this game. Test: `tests/vectoring.gd`.
 
 ## Top speed (`dash` in `jet.gd`)
-Nothing changes below Mach 0.88. Past the speed of sound the engine makes up for the drag of the bare aircraft and adds a steady push (`surge`) that fades out at the top speed of the type and in hard turns. `dash` is the top Mach number with afterburner above 9 km, `dash_low` near the sea, `cruise` without afterburner. All are about 85 percent of the real aircraft's at height, so the order and the ratios between types stay right and the 32 km map is still big enough. The range warning comes ten seconds before the edge.
+Nothing changes below Mach 0.88. Past the speed of sound the engine makes up for the drag of the bare aircraft and adds a steady push (`surge`) that fades out at the top speed of the type and in hard turns. `dash` is the top Mach number with afterburner above 9 km, `dash_low` near the sea, `cruise` without afterburner. Since 2026-12-30 these are the published figures of the real aircraft (before, about 85 percent, to suit the old 32 km map). The map is now 96 km and the range warning comes before the edge.
 
-Rushing air cools the afterburner, so it lasts about three times as long when supersonic. Highest level speed reached at 9 km, starting at 830 km/h, with real afterburner heat:
+Highest level speed, clean, with the afterburner kept cool (`tests/speeds.gd`), in km/h:
 
-| km/h | | km/h | |
-|---|---|---|---|
-| WARDEN 2239 | ORCA 2083 | SPECTRE 2060 (1565 without afterburner) | MULE 2030 |
-| LONGBOW 2004 | FALCHION 1978 | BOREAL 1862 | DART 1837 |
-| RAVEN 1814 | SHRIKE 1492 | GNAT 980 | SABLE 980 |
+| Aircraft | 300 m | 9 km | Aircraft | 300 m | 9 km |
+|---|---|---|---|---|---|
+| WARDEN | 1590 | 2731 | LONGBOW | 1486 | 2215 |
+| FALCHION | 1536 | 2458 | BOREAL | 1442 | 2185 |
+| MULE | 1495 | 2435 | ORCA | 1417 | 1964 |
+| SPECTRE | 1529 | 2406 | SHRIKE | 1317 | 1756 |
+| RAVEN | 1541 | 2261 | GNAT | 1043 | 972 |
+| DART | 1372 | 2237 | SABLE | 1047 | 974 |
 
-That table was made with relighting. With one single afterburner run the real thrust of build 26 reaches within 6 percent of the engines before. FALCHION and DART need a second run to pass 1400. Near the sea the fast jets reach 1220 to 1550 km/h. Without afterburner most types stay near the speed of sound. Only SPECTRE, BOREAL and LONGBOW cruise clearly above it. The help past the speed of sound needs the throttle up (`spool`), so pulling it back slows the aircraft.
+Acceleration comes from the real thrust to weight of each type and was not changed. With real afterburner heat the highest speeds need more than one run.
 
 ## Afterburner (`light` in `pilot.gd`, `warm` in `jet.gd`)
+Since 2026-12-30 jets follow War Thunder: no overheating, throttle held past 100% lights the burner, and fuel is the limit (`tank`, `burn_rate`). The text below about heat now applies to propeller aircraft only.
+
 Throttle up stops at 100%. A second press lights the afterburner (130%) until throttle down. Heat rises while it burns. At full heat it cuts out and cannot be lit until heat is back to 45%. Heat never resets on a press, so tapping gains nothing. `burner_time` and `burner_cool` in each airframe file set seconds to full heat and to cool completely: Raven 16 and 24, Warden 22 and 34, Gnat 12 and 17. The AI flies under the same rule.
 
 ## Guns and marks (`combat/guns/`, `combat/ballistics.gd`, `ui/hud.gd`)

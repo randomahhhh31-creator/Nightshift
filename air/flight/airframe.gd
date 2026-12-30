@@ -46,7 +46,7 @@ const Gun=preload("res://combat/gun.gd")
 @export var vector_hinge:=0. ## Where the moving part of the engine begins, metres behind the centre.
 @export_group("Top Speed")
 ## Mach number reached with afterburner above 9 km. 0 leaves it to thrust and drag, for subsonic aircraft.
-## About 85 percent of the real aircraft's, for all of them alike, so that the map stays big enough.
+## The published figures of the real aircraft.
 @export_range(0.,3.,.01) var dash:=0.
 @export_range(0.,3.,.01) var dash_low:=1.15 ## The same near the sea.
 @export_range(0.,3.,.01) var cruise:=1. ## Without afterburner above 9 km.
@@ -59,7 +59,8 @@ const Gun=preload("res://combat/gun.gd")
 @export var disc_radius:=1.6
 @export_group("Afterburner")
 @export var afterburner=1.65 ## Extra thrust per unit of throttle above 100 percent.
-@export var burner_time=16. ## Duration: seconds of continuous afterburner before it overheats.
+@export var tank=7. ## Jets: minutes of full afterburner at sea level that the fuel lasts.
+@export var burner_time=16. ## Propeller aircraft: seconds of emergency power before the engine overheats.
 @export var burner_cool=24. ## Cooldown: seconds to cool from overheated to cold.
 @export_group("Maneuverability")
 @export var max_g=9.

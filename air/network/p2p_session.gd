@@ -150,7 +150,7 @@ func network(dt):
 		gap=0
 		peak_error=0.
 func take_event(id,b):
-	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37,38,39]: return
+	if b.size()<1 or (b.size()-1)%4 or b.size()>2049 or b[0] not in [30,31,32,33,36,37,38,39,40]: return
 	if server:
 		if not talk.has(id): talk[id]=Bucket.new()
 		if not talk[id].allow(6,20): return

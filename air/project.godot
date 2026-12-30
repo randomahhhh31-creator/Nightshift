@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Nightshift Air"
-config/version="1.11.0"
+config/version="1.12.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5")
 config/icon="res://assets/flare_01.png"
@@ -44,6 +44,10 @@ sky_field={
 sky_shape={
 "type": "vec4",
 "value": Vector4(0.535, 0.4, 0.45, 1700)
+}
+sky_upper={
+"type": "vec4",
+"value": Vector4(0.4, 5200, 0, 0)
 }
 sky_sun={
 "type": "vec4",

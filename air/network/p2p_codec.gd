@@ -3,17 +3,17 @@ extends RefCounted
 const HEADER=36
 const OWN=57
 const JET=43
-const SHOT=16
+const SHOT=19
 const INPUT_HEADER=11
 const INPUT=13
 const INPUTS=10
 static func put24(b,at,value):
-	var x=clampi(roundi(value*256.),-8388607,8388607)
+	var x=clampi(roundi(value*64.),-8388607,8388607) # 1.6 cm steps, 131 km either way
 	b.encode_u16(at,x&65535)
 	b[at+2]=(x>>16)&255
 static func get24(b,at):
 	var x=b.decode_u16(at)|(b[at+2]<<16)
-	return (x-16777216 if x&8388608 else x)/256.
+	return (x-16777216 if x&8388608 else x)/64.
 static func put3(b,at,v,scale):
 	for i in 3: b.encode_s16(at+2*i,clampi(roundi(v[i]*scale),-32767,32767))
 static func get3(b,at,scale): return Vector3(b.decode_s16(at),b.decode_s16(at+2),b.decode_s16(at+4))/scale
@@ -80,9 +80,9 @@ static func put_shot(b,at,s,owner,mine):
 	b.encode_u16(at,s.id&65535)
 	b[at+2]=(s.w&15)|((owner if owner>=0 and owner<15 else 15)<<4)
 	b[at+3]=(maxi(0,s.station)&15)|(int(mine)<<7)
-	put3(b,at+4,s.node.position,2.)
-	put3(b,at+10,s.v,16.)
-static func get_shot(b,at): return [b.decode_u16(at),b[at+2]&15,b[at+2]>>4,get3(b,at+4,2.),get3(b,at+10,16.),b[at+3]&15,b[at+3]>127]
+	for i in 3: put24(b,at+4+3*i,s.node.position[i])
+	put3(b,at+13,s.v,16.)
+static func get_shot(b,at): return [b.decode_u16(at),b[at+2]&15,b[at+2]>>4,Vector3(get24(b,at+4),get24(b,at+7),get24(b,at+10)),get3(b,at+13,16.),b[at+3]&15,b[at+3]>127]
 # Station is 0 for machine guns and 1 for cannon where the weapon is a gun.
 # One entry per guest tick: aim, stick, throttle, weapon, target and trigger flags. counts holds
 # running totals of shots by weapon and decoys by type, so a command survives any lost packet.
