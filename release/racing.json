@@ -1,19 +1,19 @@
 {
-  "version": "1.9.0",
-  "tag_name": "racing-v1.9.0",
+  "version": "1.9.1",
+  "tag_name": "racing-v1.9.1",
   "changelog": "release/racing.md",
   "assets": [
     {
       "name": "Nightshift.exe",
-      "size": 158864032,
-      "digest": "sha256:d40a999a2d2ae530fc24ef784e89ae53ac86ad037193cdfd1866608bff992d25",
-      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/racing-v1.9.0/Nightshift.exe"
+      "size": 158865584,
+      "digest": "sha256:a68c0c5c9b832bacb10e8d49cf46654d946723015d6592b8d7b93f590841a3c7",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/racing-v1.9.1/Nightshift.exe"
     },
     {
       "name": "Nightshift.apk",
       "size": 112540025,
-      "digest": "sha256:0af2180f6212152ce98794248cab5128153fe0afca87cffd0a526d7592ed9b8f",
-      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/racing-v1.9.0/Nightshift.apk"
+      "digest": "sha256:8961be188eb8eadab6aee104cb79c58eda2d8bdf17605f4b896b40c51ad7fe94",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/racing-v1.9.1/Nightshift.apk"
     }
   ]
 }

@@ -1,19 +1,19 @@
 {
-  "version": "1.10.1",
-  "tag_name": "air-v1.10.1",
+  "version": "1.11.0",
+  "tag_name": "air-v1.11.0",
   "changelog": "release/air.md",
   "assets": [
     {
       "name": "NightshiftAir.exe",
-      "size": 113353312,
-      "digest": "sha256:71205b4242d3bc3045c317ac10af444e84670cd467f650535edda4496ab3ea97",
-      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.10.1/NightshiftAir.exe"
+      "size": 129415864,
+      "digest": "sha256:07bbf7d9b726c0452ba9b7896593b14afda9d697f5b622bb67ea33a30748e967",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.11.0/NightshiftAir.exe"
     },
     {
       "name": "NightshiftAir.apk",
-      "size": 69490079,
-      "digest": "sha256:201fbca4171ae43f59d11a99bb8448ef93934cd9f25f10cac362d1bb9b90576c",
-      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.10.1/NightshiftAir.apk"
+      "size": 85490065,
+      "digest": "sha256:7e837ac3160f8931f76c6f19df3ede6918ab5f5ea87efd37cee2bebad0adab62",
+      "browser_download_url": "https://github.com/randomahhhh31-creator/Nightshift/releases/download/air-v1.11.0/NightshiftAir.apk"
     }
   ]
 }
