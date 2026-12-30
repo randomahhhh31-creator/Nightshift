@@ -1,3 +1,16 @@
+# Air 1.11.0 and Racing 1.9.1 evidence
+
+The owner asked for both fixes to be pushed and published, 2026-12-30. Source is 78278c1 on release/air-1.11.0-racing-1.9.1, one commit with the same files as the local editor branch. Tags air-v1.11.0, racing-v1.9.1 and the combined nightshift-2026.12.30 (Latest). Feeds changed in 1cd3cd1. Launcher 1.3.0 is the same file as before. Not merged into main.
+
+- **Tests.** All 64 Air runs passed. Racing: 11 of 16 passed. touch_test, room_ui_test, duel_test, controls_test and p2p_race_test failed, and fail the same way on the code before the fix. p2p_race_test needs a share argument that was not given.
+- **Racing notice.** On the Android 15 emulator 1.9.0 ignored Cancel, OK and the X. In 1.9.1 all three and the back button worked by touch.
+- **Windows builds.** One Docker build from a clean clone, no script or shader errors. Packed Air started with 16 aircraft and flew. Packed Racing started and showed the notice.
+- **Android builds.** Version codes 211 and 191, arm64-v8a and x86_64, 16 KB aligned, same certificate as before. The first Racing import crashed after its last step, so Racing was imported and exported again without a crash.
+- **Crossplay.** The packed Windows Air hosted the Android APK online for 45 s: direct, about 20 ms, no loss, chat shown both ways. Same computer.
+- **Public files.** All 22 match the tested files. Launcher 1.3.0 on Windows updated Air 1.10.1 and Racing 1.9.0, rolled back and forward. The Android launcher updated both.
+- **Seen, not fixed.** The wide Multiplayer page and the can_process warning from 1.10.1. The Android back button leaves Air during a match.
+- **Not tested.** Physical phones, controllers, two real networks, an invite between two released builds, Racing 1.9.1 in a room with 1.9.0 (its network code is unchanged), saved files compared before and after the update.
+
 # Air 1.10.1 Android evidence
 
 The owner asked for the APK. Uploaded to air-v1.10.1 on 2026-12-28 as a new file, and added to the Air feed in ce484fc. Built from 6be1305, which differs from the tag only in air/ui/hud.gd. The Windows EXE and the existing release files are unchanged.
