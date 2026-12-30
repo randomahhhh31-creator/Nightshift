@@ -1,3 +1,13 @@
+# Air 1.12.0 evidence
+
+The owner asked for the update to be pushed for mobile and Windows, 2026-12-30. Source is bda5e9d on release/air-1.12.0. Tag air-v1.12.0, not marked Latest. Feed changed in d2a1d8c. Racing and the launcher are unchanged. Not merged into main.
+
+- **Tests.** The Air suite passed on the same game files. comms_room.gd and copilot.gd are helpers, not tests.
+- **Windows.** One Docker build from a clean worktree. The packed game started and ran 900 frames with no script or shader errors.
+- **Android.** Native export with the official templates, version code 212, arm64-v8a and x86_64, WebRTC library in both, 16 KB aligned, signed with the release key, same certificate as 1.11.0.
+- **Public files.** Check.ps1 -Download passed against the new air.json.
+- **Not tested.** The APK has not run on any emulator or phone. No launcher update or rollback, crossplay, two-computer match, controller or sound by ear for this version.
+
 # Air 1.11.0 and Racing 1.9.1 evidence
 
 The owner asked for both fixes to be pushed and published, 2026-12-30. Source is 78278c1 on release/air-1.11.0-racing-1.9.1, one commit with the same files as the local editor branch. Tags air-v1.11.0, racing-v1.9.1 and the combined nightshift-2026.12.30 (Latest). Feeds changed in 1cd3cd1. Launcher 1.3.0 is the same file as before. Not merged into main.
