@@ -1,0 +1,86 @@
+[gd_resource type="Resource" load_steps=12 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/sable.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/sable_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/mg_heavy.tres" id="g1"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-3.5, -1.47, 0.16)
+holds=5
+usual=3
+drop=0.3
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(3.5, -1.47, 0.16)
+holds=5
+usual=3
+drop=0.3
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-2.7, -1.54, -0.39)
+holds=5
+usual=3
+drop=0.3
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(2.7, -1.54, -0.39)
+holds=5
+usual=3
+drop=0.3
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(-1.9, -1.6, -0.93)
+holds=5
+usual=1
+drop=0.3
+[sub_resource type="Resource" id="s5"]
+script=ExtResource("4")
+at=Vector3(1.9, -1.6, -0.93)
+holds=5
+usual=1
+drop=0.3
+[resource]
+script=ExtResource("1")
+title="SABLE"
+role="DAY FIGHTER"
+brief="Smooth, forgiving and fast in a dive. Six machine guns that spray rather than smash."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.43, 0.43, 0.43, 1)
+era=1
+engine_name="EARLY TURBOJET"
+mass=6900.0
+inertia=Vector3(32500, 37700, 16000)
+area=25.2
+span=11.28
+chord=2.6
+lift=4.4
+lift_max=1.45
+stall=19.0
+drag=0.0168
+induced=0.108
+wave=2.8
+thrust=30000.0
+spool_up=1.8
+spool_down=2.6
+nozzles=Array[Vector3]([Vector3(0, -0.62, 5.1)])
+afterburner=0.98
+burner_time=14.0
+burner_cool=18.0
+max_g=7.8
+response=5.2
+roll_rate=3.1
+wheels=Array[Vector3]([Vector3(0, -2.04, -2.82), Vector3(-1.8, -2.04, 0.9), Vector3(1.8, -2.04, 0.9)])
+armor=1.08
+boxes=Array[AABB]([AABB(-0.56, -1.32, -5.42, 1.12, 1.86, 7.22), AABB(-5.64, -1.24, -2.82, 4.94, 0.5, 5.39), AABB(0.7, -1.24, -2.81, 4.94, 0.5, 5.38), AABB(-1.86, -0.85, 3.79, 1.73, 1.01, 2.03), AABB(0.13, -0.85, 3.79, 1.73, 1.01, 2.03), AABB(-0.19, -0.28, 1.42, 0.38, 2.3, 4.29), AABB(-0.67, -1.26, 1.8, 1.34, 1.33, 3.57), AABB(-0.45, -1.06, -3.21, 0.9, 1.31, 2.4)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5")])
+weapons=PackedInt32Array(4, 11, 3)
+flares=6
+chaff=6
+radar_sign=0.8
+heat_sign=0.8
+engine_pitch=1.08
+gun=ExtResource("g1")
+gun_at=Array[Vector3]([Vector3(-0.6, -0.2, -4.3), Vector3(0.6, -0.2, -4.3), Vector3(-0.62, -0.45, -4.2), Vector3(0.62, -0.45, -4.2)])
+gun_rounds=1500

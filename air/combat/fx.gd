@@ -62,6 +62,15 @@ func hit(at,velocity):
 	puff(GLOW,at,velocity,.09,5.,3.,Color(1.,.85,.6,1.))
 	sparks(at,velocity,many(5),42.)
 	puff(SMOKE,at,velocity*.7,.7,1.5,5.,Color(.2,.19,.18,.6))
+# A cannon shell going off: a short hard flash, a small fireball and a dark puff that hangs in the air.
+func shell(at,velocity,size):
+	puff(GLOW,at,velocity,.08,6.*size,3.*size,Color(1.,.88,.62,1.))
+	for i in many(2):
+		var d=Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1))
+		puff(FIRE,at+d*size*.5,velocity*.8+d*size*5.,randf_range(.14,.26),1.3*size,3.4*size,Color(1.,randf_range(.5,.7),.24,1.),1.)
+	var shade=randf_range(.08,.16)
+	puff(SMOKE,at,velocity*.5,randf_range(.7,1.2),1.6*size,5.4*size,Color(shade,shade,shade,.72),1.)
+	sparks(at,velocity,many(roundi(4.*size)),34.+16.*size)
 func dust(at,size):
 	for i in many(4):
 		var d=Vector3(randf_range(-1,1),randf_range(.4,1.6),randf_range(-1,1))

@@ -22,7 +22,8 @@ var warning
 var trail={} # tick: [position, turn, velocity, spin] before that tick's physics step
 var recent=[]
 var counts=[0,0,0,0,0,0]
-var fired=[] # [tick, weapon] not yet confirmed by the host
+var fired=[] # [tick, weapon, guns] not yet confirmed by the host
+var volley=[] # Guns that fired this tick
 var ack=0
 var stamp_at=0. # Host match clock when it had flown input number ack
 var age_ticks=0.
@@ -34,7 +35,6 @@ var state_hz=0.
 var gap=0
 var arrival=0
 var motions={}
-var tracers={}
 var tracer_id=-1
 # Host
 var talk={} # Per guest limit on names and chat, which the host repeats to everyone.
@@ -81,6 +81,9 @@ func explain(game,host,address):
 	warning.dialog_autowrap=true
 	warning.min_size=Vector2i(620,300)
 	warning.ok_button_text="OK, got it"
+	warning.add_theme_constant_override("buttons_min_height",72)
+	warning.add_theme_constant_override("buttons_min_width",220)
+	warning.add_theme_constant_override("buttons_separation",40)
 	game.add_child(warning)
 	warning.canceled.connect(warning.queue_free)
 	warning.confirmed.connect(func():
@@ -209,7 +212,7 @@ func consume(d):
 		if frames-f.fresh<30: underruns+=1
 		apply_input(d,f.held)
 	if frames<f.owed_until:
-		if not d.fire and d.cool<=0. and f.owed[d.weapon]>0:
+		if not d.fire and d.cool<=0. and f.owed[d.weapon]>0 and (d.weapon!=0 or d.jet.stores.picks().any(func(i): return d.jet.stores.gun_cool[i]<=.008)):
 			d.fire=true
 			f.owed[d.weapon]-=1
 		for i in 2:
@@ -242,6 +245,7 @@ func apply_input(d,e):
 	j.limiter=e.limiter
 	j.gear=e.gear
 	j.brake=e.brake
+	j.take_switches(e.vector)
 	if e.weapon!=d.weapon or e.target!=d.target: d.lock=0.
 	d.weapon=e.weapon
 	d.target=e.target
@@ -266,9 +270,7 @@ func send_state(id,world):
 		# The shooter draws its own tracers without waiting for the network.
 		if s.owner==j and s.kind==0: continue
 		list.append(s)
-	if list.size()>SHOT_LIMIT:
-		list.sort_custom(func(x,y): return j.position.distance_squared_to(x.node.position)*(1. if x.kind==0 else .01)<j.position.distance_squared_to(y.node.position)*(1. if y.kind==0 else .01))
-		list.resize(SHOT_LIMIT)
+	list=nearest_shots(j,list,SHOT_LIMIT)
 	var b=PackedByteArray()
 	b.resize(Codec.HEADER+Codec.OWN)
 	b.encode_u32(0,frames)
@@ -279,9 +281,10 @@ func send_state(id,world):
 	b[17]=g.actors.size()
 	b[18]=threat
 	b[19]=list.size()
-	b.encode_u16(20,d.ammo[0])
-	for i in 3: b[22+i]=d.ammo[i+1]
-	for i in 2: b[25+i]=d.decoys[i]
+	b.encode_u16(20,j.stores.rounds[0])
+	b[22]=strain(j)
+	b.encode_u16(23,j.stores.rounds[1])
+	for i in 2: b[25+i]=j.stores.decoys[i]
 	for i in 3: b[27+i]=clampi(ceili(a.sites[i].get_meta("hp")),0,255)
 	b.encode_float(30,d.lock)
 	b[34]=d.weapon
@@ -291,7 +294,7 @@ func send_state(id,world):
 	var at=b.size()
 	b.resize(at+list.size()*Codec.SHOT)
 	for s in list:
-		Codec.put_shot(b,at,s,maxi(0,g.actors.find(s.owner)))
+		Codec.put_shot(b,at,s,g.actors.find(s.owner),s.target==j)
 		at+=Codec.SHOT
 	room.send(id,STATE,b,false)
 
@@ -317,8 +320,10 @@ func take_state(b):
 	age_ticks=clampf(frames-ack,0.,24.) if ack>0 else 0.
 	while fired and fired[0][0]<=ack: fired.pop_front()
 	var a=g.arena
-	var ammo=[b.decode_u16(20),b[22],b[23],b[24]]
-	for item in fired: ammo[item[1]]=maxi(0,ammo[item[1]]-1)
+	var ammo=[b.decode_u16(20),b[22],b.decode_u16(23),0]
+	for item in fired:
+		if item[1]!=0: continue
+		for i in item[2]: ammo[i*2]=maxi(0,ammo[i*2]-1)
 	var v=PackedFloat32Array([stamp,mission,length,b[16],count,a.lock,b[18],0]+ammo+[b[25],b[26],0.,b[27],b[28],b[29]])
 	var health={}
 	for j in g.actors: health[j]=j.hp if j.visible else 0.
@@ -333,27 +338,9 @@ func take_state(b):
 			g.audio.at("hit",j.position)
 			if j==g.player: g.pilot.kick(clampf((health[j]-j.hp)*.03,.1,.9))
 	at+=count*Codec.JET
-	var seen={}
-	for i in shots:
-		var s=Codec.get_shot(b,at+i*Codec.SHOT)
-		seen[s[0]]=true
-		var pos=s[3]+s[4]*age_ticks*DT
-		if not tracers.has(s[0]): tracers[s[0]]={"node":a.bolt(pos,s[4],s[1]),"v":s[4],"kind":s[1],"life":0.}
-		tracers[s[0]].v=s[4]
-		tracers[s[0]].goal=pos
-	for key in tracers.keys():
-		if key<0 or seen.has(key): continue
-		if tracers[key].kind!=0: land(tracers[key])
-		tracers[key].node.queue_free()
-		tracers.erase(key)
-# A missile or bomb left the host's list. It went off only if something was there to hit.
-func land(s):
-	var a=g.arena
-	var at=s.node.position
-	var low=at.y-g.terrain.ground(at.x,at.z)<45.
-	if not low and s.kind!=3 and not g.actors.any(func(j): return (j.visible or g.arena.cooldown.has(j)) and j.position.distance_to(at)<110.): return
-	a.fx.explode(at,20. if s.kind==3 else 9.)
-	g.audio.at("ground" if low or s.kind==3 else "burst",at)
+	var list=[]
+	for i in shots: list.append(Codec.get_shot(b,at+i*Codec.SHOT))
+	take_shots(list,age_ticks*DT)
 func snapshot_age(v):
 	return age_ticks*DT if room else super.snapshot_age(v)
 func place(j,p,q,u):
@@ -368,6 +355,7 @@ func place(j,p,q,u):
 		j.gear_out=own[6]
 		j.heat=own[7]
 		j.cooked=own[8]
+		j.nozzle=own[9]
 func correct(j,p,u):
 	if not room:
 		super.correct(j,p,u)
@@ -444,19 +432,29 @@ func request(what):
 		super.request(what)
 		return
 	var p=g.player
-	if not p.visible or waiting or a.delay>0. or a.ammo[a.weapon]<=0 or a.lock<a.LOCK[a.weapon] or (a.weapon in [1,2] and a.seeker_reason()!=""): return
-	input[0]=1.
-	a.delay=a.DELAY[a.weapon]
-	if a.weapon in [1,2]: a.lock=0.
-	if a.weapon!=0:
-		g.audio.play_fx("launch")
+	if not p.visible or waiting: return
+	if a.weapon==0:
+		fire_guns(p)
 		return
-	g.audio.gun(p)
-	var from=a.muzzle(p,-tracer_id)
-	var v=p.linear_velocity+a.Shot.scatter(a.Shot.assist(p,a.selected),-tracer_id)*a.Shot.MUZZLE
-	a.fx.puff(3,from,p.linear_velocity,.05,2.6,1.6,Color(1.,.8,.45))
-	tracers[tracer_id]={"node":a.bolt(from,v,0,true),"v":v,"kind":0,"life":0.,"trail":0.}
-	tracer_id-=1
+	if a.delay>0. or a.ammo[a.weapon]<=0 or a.lock<a.lock_time(p,a.weapon) or (a.weapon in [1,2] and a.seeker_reason()!=""): return
+	input[0]=1.
+	a.delay=a.pause(p,a.weapon)
+	if a.weapon in [1,2]: a.lock=0.
+	fire_sound(p,a.weapon)
+	return
+# The host runs the same rhythm on the same ticks, so what is ready here is ready there.
+func fire_guns(p):
+	var a=g.arena
+	volley=p.stores.picks().filter(func(i): return p.stores.trigger(i))
+	if not volley: return
+	input[0]=1.
+	for i in volley:
+		var gun=p.stores.gun(i)
+		var from=a.muzzle(p,i)
+		var v=p.linear_velocity+a.Shot.scatter(a.Shot.assist(p,a.selected,gun),-tracer_id,gun.spread)*gun.muzzle_speed
+		a.flash(p,from,gun)
+		tracers[tracer_id]={"node":a.bolt(from,v,0,true,null,gun,p.stores.glows(i)),"gun":gun,"v":v,"kind":0,"m":null,"life":0.,"trail":0.}
+		tracer_id-=1
 func tick(dt):
 	if not room:
 		super.tick(dt)
@@ -485,6 +483,9 @@ func host_tick(dt):
 func guest_tick(dt):
 	var p=g.player
 	var a=g.arena
+	watch()
+	p.stores.doors(dt)
+	a.keep_target()
 	a.update_alerts(dt)
 	a.delay=maxf(0.,a.delay-dt)
 	a.vis=g.weather.bank(p.position,g.scenario)
@@ -507,18 +508,19 @@ func guest_tick(dt):
 	if not joined or not room.connected(): return
 	# The host decides each lock by the same rule on the same tick. Running it here as well
 	# removes a round trip from the tone and the trigger.
-	if a.weapon in [1,2] and p.visible and a.seeker_reason()=="": a.lock=minf(a.lock+dt,a.LOCK[a.weapon])
+	if a.weapon in [1,2] and p.visible and a.seeker_reason()=="": a.lock=minf(a.lock+dt,a.lock_time(p,a.weapon))
 	else: a.lock=0.
 	p.manual=(p.manual*127.).round()/127.
 	p.throttle=roundf(p.throttle*180.)/180.
 	trail[frames]=[p.position,p.quaternion.normalized(),p.linear_velocity,p.angular_velocity]
 	if trail.size()>90: trail.erase(trail.keys()[0])
 	var target=(g.actors+a.sites).find(a.selected)
-	var entry={"tick":frames,"aim":p.aim if p.instructor else Vector3.ZERO,"manual":p.manual,"throttle":p.throttle,"weapon":a.weapon,"target":target,"fire":input[0]>.5,"flare":input[1]>.5,"chaff":input[2]>.5,"limiter":p.limiter,"gear":p.gear,"brake":p.brake}
+	var entry={"tick":frames,"aim":p.aim if p.instructor else Vector3.ZERO,"manual":p.manual,"throttle":p.throttle,"weapon":a.weapon,"target":target,"fire":input[0]>.5,"flare":input[1]>.5,"chaff":input[2]>.5,"limiter":p.limiter,"gear":p.gear,"brake":p.brake,"vector":p.switches()}
 	input=[0.,0.,0.]
 	if entry.fire:
 		counts[a.weapon]+=1
-		fired.append([frames,a.weapon])
+		fired.append([frames,a.weapon,volley])
+		volley=[]
 	if entry.flare: counts[4]+=1
 	if entry.chaff: counts[5]+=1
 	if recent and recent[-1].tick!=frames-1: recent.clear()
@@ -526,27 +528,3 @@ func guest_tick(dt):
 	if recent.size()>Codec.INPUTS: recent.pop_front()
 	room.send(0,INPUT,Codec.pack_inputs(recent,counts),false)
 	if waiting: p.freeze=true
-func move_tracers(dt):
-	var a=g.arena
-	for key in tracers.keys():
-		var s=tracers[key]
-		var node=s.node
-		s.life+=dt
-		if s.kind==0 or s.kind==3: s.v.y-=dt*(a.Shot.FALL if s.kind==0 else 28.)
-		var from=node.position
-		node.position+=s.v*dt
-		if key>=0:
-			s.goal+=s.v*dt
-			node.position=node.position.lerp(s.goal,.25)
-			a.point(node,s.v)
-			if s.kind in [1,2]: a.smoke_line(from,s.v,s.kind,s.life)
-			continue
-		var done=s.life>a.Shot.LIFE or node.position.y<=g.terrain.ground(node.position.x,node.position.z)
-		for j in g.actors:
-			if done or j==g.player or not j.visible: continue
-			if from.distance_squared_to(j.position)>40000.: continue
-			var inv=j.transform.affine_inverse()
-			done=a.Shot.strike(j.frame.boxes,inv*(from+j.linear_velocity*dt),inv*node.position,2.6)>=0
-		if done:
-			node.queue_free()
-			tracers.erase(key)

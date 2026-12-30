@@ -1,2 +1,2 @@
-# Racing 1.9.0
-Online rooms now connect players directly to the host over encrypted UDP. Steering is matched to the host tick by tick, with up to 60 updates a second in small rooms and 30 in larger ones. Rooms recover from short network dropouts. People in a room can see each other's public IP address, and the game says so once. Some networks block direct play, and there is no relay fallback yet. Everyone in a new room needs 1.9.0. LAN play and saves are unchanged.
+# Racing 1.9.1
+On phones the notice about IP addresses could not be closed. Its buttons now answer to a finger and are bigger, and the back button closes it. Rooms work with 1.9.0. Everything else is unchanged from 1.9.0.

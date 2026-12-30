@@ -32,6 +32,8 @@ ws_check.gd
 *.lnk
 !air/assets/*.import
 !air/assets/boom/*.import
+!air/assets/weapons/*.import
+!air/assets/engines/*.import
 !air/**/*.gd.uid
 !air/*.gd.uid
 !air/vendor/*.uid

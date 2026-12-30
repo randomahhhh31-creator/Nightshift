@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/adder.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="ADDER"
+era="IMPROVED HEAT"
+brief="All-round dogfight missile. Locks from any side."
+good="Quick lock, easy to use"
+bad="One well-timed flare beats it"
+slot=1
+guidance=0
+front=0.55
+sun=6.0

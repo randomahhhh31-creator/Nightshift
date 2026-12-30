@@ -1,0 +1,27 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/scorpion.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="SCORPION"
+era="AGILE HEAT"
+brief="Short, sharp and very agile. Locks far off the nose."
+good="Tightest turn, widest lock, ignores the sun"
+bad="Short range, runs out of speed"
+slot=1
+guidance=0
+acceleration=480.0
+top_speed=640.0
+burn=1.4
+turn=1.95
+reach=2700.0
+nearest=150.0
+lock=0.4
+cone=48.0
+view=75.0
+life=6.5
+damage=78.0
+delay=0.6
+grip=1.7
+front=0.75

@@ -1,0 +1,111 @@
+[gd_resource type="Resource" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://tuning/weather.gd" id="1_bifye"]
+[ext_resource type="Script" path="res://tuning/sky_preset.gd" id="2_661lo"]
+
+[sub_resource type="Resource" id="Resource_gflsd"]
+resource_name = "BROKEN CLOUD"
+script = ExtResource("2_661lo")
+title = "BROKEN CLOUD"
+light = Color(1, 0.8509804, 0.6509804, 1)
+power = 1.05
+ambient = Color(0.62352943, 0.69803923, 0.7529412, 1)
+fill = 0.52
+zenith = Color(0.25882354, 0.4, 0.5411765, 1)
+horizon = Color(0.7254902, 0.76862746, 0.7607843, 1)
+glow = Color(0.9647059, 0.8509804, 0.65882355, 1)
+shade = Color(0.43529412, 0.5058824, 0.5686275, 1)
+cover = 0.535
+tower = 0.4
+veil = 0.45
+cirrus = 0.55
+mist = Vector3(0.00016, 140, 70)
+lamps = 0.55
+
+[sub_resource type="Resource" id="Resource_1fj11"]
+resource_name = "LAST LIGHT"
+script = ExtResource("2_661lo")
+title = "LAST LIGHT"
+sun = Vector2(6.5, -128)
+light = Color(1, 0.6039216, 0.32156864, 1)
+ambient = Color(0.49019608, 0.5411765, 0.6509804, 1)
+fill = 0.62
+zenith = Color(0.16862746, 0.24705882, 0.3882353, 1)
+horizon = Color(0.6901961, 0.5411765, 0.4862745, 1)
+glow = Color(1, 0.6117647, 0.3137255, 1)
+shade = Color(0.29803923, 0.32941177, 0.4392157, 1)
+sat = 0.95
+cover = 0.52
+tower = 0.5
+veil = 0.5
+base = 1350.0
+cirrus = 0.9
+mist = Vector3(0.00035, 140, 85)
+haze = 0.9
+
+[sub_resource type="Resource" id="Resource_vn5n0"]
+resource_name = "OVERCAST"
+script = ExtResource("2_661lo")
+title = "OVERCAST"
+sun = Vector2(38, -150)
+light = Color(0.8039216, 0.827451, 0.827451, 1)
+power = 0.42
+ambient = Color(0.6039216, 0.64705884, 0.65882355, 1)
+fill = 0.72
+zenith = Color(0.3529412, 0.41568628, 0.45490196, 1)
+horizon = Color(0.59607846, 0.6392157, 0.6392157, 1)
+glow = Color(0.7058824, 0.72156864, 0.6901961, 1)
+shade = Color(0.38431373, 0.42745098, 0.45490196, 1)
+sat = 0.7
+cover = 0.7
+veil = 0.55
+base = 980.0
+cirrus = 0.2
+mist = Vector3(0.0005, 150, 95)
+haze = 0.72
+lamps = 0.9
+
+[sub_resource type="Resource" id="Resource_0fdeq"]
+resource_name = "SEA OF CLOUD"
+script = ExtResource("2_661lo")
+title = "SEA OF CLOUD"
+sun = Vector2(17, -118)
+light = Color(1, 0.8627451, 0.6901961, 1)
+power = 1.15
+ambient = Color(0.5764706, 0.6627451, 0.7411765, 1)
+zenith = Color(0.19215687, 0.3529412, 0.5254902, 1)
+horizon = Color(0.7764706, 0.7882353, 0.76862746, 1)
+glow = Color(1, 0.8627451, 0.6509804, 1)
+shade = Color(0.50980395, 0.5803922, 0.6509804, 1)
+sat = 0.88
+cover = 0.67
+base = 860.0
+cirrus = 0.7
+mist = Vector3(0.0009, 150, 110)
+lamps = 0.8
+
+[sub_resource type="Resource" id="Resource_vf63f"]
+resource_name = "STORM FRONT"
+script = ExtResource("2_661lo")
+title = "STORM FRONT"
+sun = Vector2(21, -96)
+light = Color(0.8509804, 0.7647059, 0.6117647, 1)
+power = 0.62
+ambient = Color(0.44705883, 0.5019608, 0.5411765, 1)
+fill = 0.55
+zenith = Color(0.21568628, 0.27058825, 0.30980393, 1)
+horizon = Color(0.49019608, 0.52156866, 0.5019608, 1)
+glow = Color(0.7882353, 0.65882355, 0.4392157, 1)
+shade = Color(0.3254902, 0.36862746, 0.4, 1)
+sat = 0.76
+cover = 0.585
+tower = 1.0
+veil = 0.6
+base = 1050.0
+cirrus = 0.15
+mist = Vector3(0.0004, 150, 90)
+haze = 0.78
+
+[resource]
+script = ExtResource("1_bifye")
+skies = Array[Resource]([SubResource("Resource_gflsd"), SubResource("Resource_1fj11"), SubResource("Resource_vn5n0"), SubResource("Resource_0fdeq"), SubResource("Resource_vf63f")])

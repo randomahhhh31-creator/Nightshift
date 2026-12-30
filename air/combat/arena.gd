@@ -1,17 +1,18 @@
 extends Node3D
 const LABEL=["CANNON","HEAT","RADAR","BOMB"]
-# Arcade values indexed by weapon. All distances in game metres. Ammunition is per airframe.
-const DELAY=[.062,.68,1.,.4]
-const HIT=[17.,92.,90.,180.]
-const REACH=[2300.,4500.,8200.,3600.]
-const LOCK=[0.,.66,1.25,0.]
+# The four weapon slots. What sits in each depends on the aircraft and its kit, see stores.gd.
+const TUNE=preload("res://tuning/weapons.tres")
+const Arsenal=preload("res://combat/arsenal.gd")
 const Shot=preload("res://combat/ballistics.gd")
 const Hull=preload("res://flight/hull.gd")
 const Seekers=preload("res://combat/seekers.gd")
 const CREDIT=25. # Seconds an attacker keeps the kill after the last hit
 var g
 var fx=preload("res://combat/fx.gd").new()
-var ammo=[640,8,6,8]
+var ammo: # Shells, heat, radar, bombs and rockets on the player's aircraft
+	get: return g.player.stores.counts()
+var decoys: # Flares and chaff
+	get: return g.player.stores.decoys
 var weapon=0
 var selected
 var lock=0.
@@ -20,14 +21,17 @@ var shots=[]
 var sites=[]
 var props=[] # Practice targets. Offline only, never sent over the network.
 var cooldown={}
-var decoys=[10,10]
 var signal_time=[0.,0.] # Until the next flare and chaff may be dropped
 var seekers=Seekers.new()
 var danger=false
+var threat=null # The missile about to hit, see seekers.gd
+var judged=[0.,0,false] # Last decoy result for the HUD: [time left, message, about our own missile]
 var tactics=preload("res://combat/tactics.gd").new()
 var targeted=false
 var enemy_lock=0
 var alerts=[]
+var watching=[] # Who can find the player now, see watchers()
+var known=null # Whether a stealth aircraft has been found. Null for all others
 var warn_after=0.
 var missile_type=0
 var cue_key=""
@@ -44,17 +48,99 @@ var white=Color("f8edce")
 var orange=Color("ff7026")
 const GLOW=preload("res://assets/flare_01.png")
 var active_ai=true
-var sam_interval=13.
+var sam_interval=preload("res://tuning/ai.tres").launcher_interval
 var shot_count=0
-func loadout(j): return [j.frame.rounds,j.frame.heat,j.frame.radar,j.frame.bombs]
-func seeker_reason():
-	if not selected is RigidBody3D or not selected.visible: return "SELECT AIRCRAFT"
-	var p=g.player
-	if ammo[weapon]<=0: return "EMPTY"
-	if p.position.distance_to(selected.position)>=REACH[weapon]: return "OUT OF RANGE"
-	if (-p.basis.z).dot(p.position.direction_to(selected.position))<=.87: return "POINT NOSE AT TARGET"
-	if weapon==1 and vis>=.7: return "CLOUD BLOCKS HEAT"
+func loadout(j): return j.stores.rooms()
+func hostile(x,y): return x!=y and (not x is RigidBody3D or not y is RigidBody3D or x.team<0 or y.team<0 or x.team!=y.team)
+func lock_time(j,slot):
+	var m=j.stores.missile(slot)
+	return m.lock if m and slot in [1,2] else 0.
+func pause(j,slot):
+	var m=j.stores.missile(slot)
+	return m.delay if m else 0. # Guns keep their own rhythm, see stores.trigger()
+# Longest shot at this target. A small signature shortens it, never to nothing.
+func reach(j,slot,t=null):
+	if slot==0: return j.stores.main_gun().reach
+	var m=j.stores.missile(slot)
+	if not m: return 0.
+	if not t is RigidBody3D or not m.seeks(): return m.reach
+	if slot==2: return m.reach*clampf(sqrt(t.stores.echo()),.45,1.15)
+	# A hot tailpipe is seen from far behind, a cold nose only from close. An afterburner shows from anywhere.
+	var burning=t.spool>1.06 and not t.frame.propeller
+	var behind=smoothstep(-.8,.7,(-t.basis.z).dot(j.position.direction_to(t.position)))
+	return m.reach*clampf(sqrt(t.frame.heat_sign*(1.35 if burning else 1.))*lerpf(maxf(m.front,.85) if burning else m.front,1.,behind),.35,1.15)
+# How far away an aircraft is noticed at all: markers, the radar map and the AI's eyes.
+func seen(t): return minf(9000.*clampf(sqrt(t.stores.echo()),.45,1.),t.stores.veil()) if t is RigidBody3D else 9000.
+# Stealth. Beyond its own distance such an aircraft has no marker, no radar dot and cannot be locked,
+# by anyone, until it opens a bay. One rule for players, guests, the AI and ground launchers.
+func hidden(viewer,t,slack=1.):
+	return t is RigidBody3D and hostile(viewer,t) and viewer.position.distance_to(t.position)>t.stores.veil()*slack
+# Everyone hostile who can find this aircraft right now, nearest first.
+func watchers(j):
+	var list=[]
+	for t in g.actors+(sites if g.sams else []):
+		if t!=j and t.visible and hostile(t,j) and not hidden(t,j) and t.position.distance_to(j.position)<=seen(j): list.append(t)
+	list.sort_custom(func(x,y): return x.position.distance_squared_to(j.position)<y.position.distance_squared_to(j.position))
+	return list
+# Says it out loud when a stealth aircraft is found, and when it has slipped away again.
+func watch(p):
+	watching=watchers(p) if p.visible else []
+	var now=not watching.is_empty() if p.visible and p.frame.stealth_range>0. else null
+	if now!=null and known!=null and now!=known:
+		say("DETECTED   /   "+tag(watching[0]) if now else "UNSEEN AGAIN")
+		g.audio.play_fx("overheat" if now else "switch",1. if now else 1.6)
+	known=now
+# The player's own target. It is dropped once it can no longer be found.
+func keep_target():
+	if is_instance_valid(selected) and selected.visible:
+		if not hidden(g.player,selected,1.08): return
+		var name=tag(selected)
+		selected=null
+		cycle()
+		say(name+"   /   LOST FROM RADAR")
+	else: cycle()
+# Why this pilot cannot lock this target now, or nothing. One rule for the player, guests and AI.
+func why(j,slot,t):
+	if not t is RigidBody3D or not t.visible or not hostile(j,t): return "NO TARGET"
+	if hidden(j,t): return "STEALTH   /   GET WITHIN %.1f KM"%(t.stores.veil()*.001)
+	var m=j.stores.missile(slot)
+	if not m or not m.seeks() or j.stores.count(slot)<=0: return "EMPTY"
+	var gap=t.position-j.position
+	var far=gap.length()
+	if far>=reach(j,slot,t):
+		if far>=m.reach: return "OUT OF RANGE"
+		return "WEAK HEAT   /   GET CLOSER OR BEHIND IT" if slot==1 else "WEAK SIGNAL   /   GET CLOSER"
+	if far<m.nearest: return "TOO CLOSE"
+	if (-j.basis.z).dot(gap/maxf(far,1.))<=cos(deg_to_rad(m.cone)): return "POINT NOSE AT TARGET"
+	if slot==1:
+		if m.rear<180. and (-t.basis.z).dot(gap/maxf(far,1.))<cos(deg_to_rad(m.rear)): return "NEEDS THE TAILPIPE   /   GET BEHIND"
+		if g.weather.bank(j.position,g.scenario)>=.7 or g.weather.bank(t.position,g.scenario)>=.7: return "CLOUD BLOCKS HEAT"
+		if seekers.glare(m,j.position,t.position): return "SUN BLINDS THE SEEKER"
 	return ""
+func seeker_reason(): return why(g.player,weapon,selected)
+# Fires if the slot has something left. Bays take a moment to open first. The caller keeps the pause.
+func shoot(j,slot,target,dir):
+	var kit=j.stores
+	if slot==0:
+		# Both kinds of gun hang on one trigger and each fires when it is ready. Without a direction
+		# the shells get the pilot's small aiming help, worked out for each gun.
+		var fired=false
+		for i in kit.picks():
+			if not kit.trigger(i): continue
+			launch(j,0,target,dir if dir!=null else Shot.assist(j,target,kit.gun(i)),0,i)
+			fired=true
+		return fired
+	var i=kit.next(slot)
+	if i<0 or kit.release: return false
+	if j.frame.stations[i].mount==3 and kit.bay<1.: kit.release=[slot,target]
+	else: let_go(j,slot,target)
+	return true
+func let_go(j,slot,target):
+	var i=j.stores.next(slot)
+	if i<0: return
+	if j.frame.stations[i].mount==3: j.stores.bay_open=.55
+	j.stores.take(i)
+	launch(j,slot,target,-j.basis.z,j.stores.rack[i],i)
 func breakup(j,pos,velocity):
 	var wreck=preload("res://combat/wreck.gd").new()
 	add_child(wreck)
@@ -78,13 +164,14 @@ func shed(j,part):
 	g.audio.at("tear",at)
 	if j==g.player: g.pilot.kick(1.)
 func cues(dt):
+	# Our own radar pings while it locks and chirps once it has. Heat seekers growl instead, see radio.gd.
 	var key=""
-	if weapon in [1,2] and g.player.visible and seeker_reason()=="" and lock>.01:
-		key=("heat" if weapon==1 else "radar")+("_ready" if lock>=LOCK[weapon]-.0001 else "_seek")
+	if weapon==2 and g.player.visible and seeker_reason()=="" and lock>.01: key="radar_lock" if lock>=lock_time(g.player,2)-.0001 else "radar_ping"
 	cue_wait-=dt
 	if key and (key!=cue_key or cue_wait<=0.):
-		g.audio.play_fx(key)
-		cue_wait=2.6 if key.ends_with("ready") else (.36 if weapon==1 else .55)
+		var held=key=="radar_lock" and key==cue_key
+		g.audio.play_fx("radar_hold" if held else key)
+		cue_wait=.42 if key=="radar_ping" else (1.1 if held else 1.6)
 	cue_key=key
 	smoke_wait-=dt
 	if smoke_wait<=0.:
@@ -104,10 +191,10 @@ func trails(j):
 	if h.fire():
 		var at=j.to_global(frame.boxes[6].get_center()+Vector3(randf_range(-.6,.6),.3,randf_range(-1.5,1.5)))
 		fx.puff(1,at,v*.93,.3,2.6,4.2,Color(1.,.5,.16))
-		fx.puff(0,j.to_global(frame.nozzles[0]),v*.35,2.8,2.2,9.,Color(.05,.045,.045,.95),2.)
+		fx.puff(0,j.to_global(frame.boxes[6].get_center()),v*.35,2.8,2.2,9.,Color(.05,.045,.045,.95),2.)
 	elif h.part[6]<.7 or j.hp<45.:
 		var shade=lerpf(.1,.42,clampf(h.part[6],0.,1.))
-		fx.puff(0,j.to_global(frame.nozzles[0]),v*.35,1.9,1.5,6.,Color(shade,shade,shade,.7),1.)
+		fx.puff(0,j.to_global(frame.boxes[6].get_center()),v*.35,1.9,1.5,6.,Color(shade,shade,shade,.7),1.)
 	if h.leaking() and h.fuel>0.:
 		fx.puff(0,j.to_global(frame.boxes[7].get_center()+Vector3.DOWN*.6),v*.55,1.1,.7,3.2,Color(.82,.84,.82,.4))
 	for i in [1,2]:
@@ -119,43 +206,59 @@ func trails(j):
 		if h.part[i]<.45: fx.puff(0,j.to_global(box.get_center()),v*.4,1.2,1.,4.,Color(.3,.3,.3,.45))
 		# Vapour pulls off the tips and over the wing in hard turns, more in damp air near cloud.
 		var pull=absf(j.gs)-4.6+j.get_meta("damp",0.)*2.4
-		if pull>0. and j.speed>95.:
+		if pull>0. and j.speed>95.*j.pace:
 			var strength=clampf(pull*.2,0.,.62)
 			fx.puff(0,j.to_global(Vector3(side*(frame.span*.5-.1),0.,box.end.z-.8)),v*.12,.95,.35,1.5,Color(.93,.94,.95,strength))
 			if pull>1.7: fx.puff(0,j.to_global(Vector3(side*frame.span*.24,.5,box.get_center().z)),v*.86,.16,2.4,4.2,Color(.95,.96,.97,strength*.45))
+# True when the way it is going meets the ground within a few seconds, also at a mountainside.
+func ground_ahead(p):
+	for t in [.8,1.6,2.4,3.2,4.]:
+		var at=p.position+p.linear_velocity*t
+		if at.y-g.terrain.ground(at.x,at.z)<12.+t*4.: return true
+	return false
 func key(what): return g.pilot.controls.pad_hint(what) if g.pilot.using_pad else g.pilot.controls.hint(what)
 func update_alerts(dt):
 	cues(dt)
 	for i in 2: signal_time[i]=maxf(0.,signal_time[i]-dt)
+	judged[0]-=dt
 	var p=g.player
+	watch(p)
 	var list=[]
 	if p.visible:
 		var ground=p.position.y-g.terrain.ground(p.position.x,p.position.z)
 		if danger: list.append("RADAR MISSILE   /   %s  CHAFF"%key("chaff") if missile_type==2 else "HEAT MISSILE   /   %s  FLARE%s"%[key("flare"),"   /   AB OFF" if p.boost else ""])
 		if p.hull.fire(): list.append("FIRE   /   DIVE TO PUT IT OUT")
 		if targeted: list.append("RADAR TRACK" if enemy_lock==2 else "HEAT TRACK")
-		var landing=p.gear and p.speed<125.
+		var landing=p.gear and p.speed<125.*p.pace
 		if not landing and not p.grounded:
-			if p.linear_velocity.y<-12. and ground<-p.linear_velocity.y*4.2: list.push_front("PULL UP")
+			if ground_ahead(p): list.push_front("PULL UP")
 			elif ground<130.: list.append("LOW ALTITUDE")
 		if p.hull.crippled(): list.append("AIRFRAME LOST")
 		elif p.hull.part[6]<.4 or p.hull.fuel<.2: list.append("ENGINE FAILING")
 		elif p.hp<45. or p.hull.part[1]<.4 or p.hull.part[2]<.4: list.append("HEAVY DAMAGE   /   LAND TO REPAIR")
-		if ammo[weapon]<=maxi(1,loadout(p)[weapon]/8): list.append("LOW AMMO")
+		if weapon==0 and p.stores.count(0)<=p.stores.room(0)/8: list.append("LOW AMMO" if p.stores.count(0) else "RELOADING GUNS")
 		if not p.grounded:
-			if p.stalled: list.push_front("STALL    /    UNLOAD")
+			if p.loose()>.2 or (p.vectored() and p.hold and p.aoa>0.): pass
+			elif p.stalled: list.push_front("STALL    /    UNLOAD")
 			elif p.buffet and not p.limiter: list.append("HIGH AOA    /    EASE OFF")
-			elif p.speed>1. and p.speed<85. and not landing: list.append("LOW ENERGY")
+			elif p.speed>1. and p.speed<85.*p.pace and not landing: list.append("LOW ENERGY")
 			elif absf(p.gs)>p.tune.max_g*1.04: list.append("G LIMIT")
+			# Asked to point the nozzles by hand, but turned broadside at this speed it would break up.
+			if p.hand_locked():
+				var word="TVC LOCKED   /   %d G, LIMIT %d   /   SLOW TO %d KM/H"%[ceili(p.broadside*p.tune.max_g),roundi(p.tune.max_g),int(p.hand_speed()*.36)*10]
+				if list and list[0]=="PULL UP": list.insert(1,word)
+				else: list.push_front(word)
 	warn_after-=dt
-	if list and (not alerts or list[0]!=alerts[0] or warn_after<=0.):
-		var urgent=danger or targeted
-		var key="warning"
-		if list[0]=="PULL UP": key="pull_up"
-		elif urgent and not p.stalled: key="incoming_radar" if (missile_type if danger else enemy_lock)==2 else "incoming_heat"
-		g.audio.play_fx(key)
+	# The words before the first stroke name the warning. Numbers after it may change without a new sound.
+	if list and (not alerts or list[0].get_slice("   /",0)!=alerts[0].get_slice("   /",0) or warn_after<=0.):
+		# Locks and missiles have tones of their own that run as long as the danger does.
+		# Only aircraft with a voice warning say PULL UP. Older jets have a plain horn, propellers nothing.
+		if list[0]=="PULL UP":
+			if p.frame.voice: g.audio.play_fx("pull_up")
+			elif p.frame.era>0: g.audio.play_fx("warning")
+		elif p.stalled or not (danger or targeted): g.audio.play_fx("warning")
 		warnings+=1
-		warn_after=(.8 if p.stalled or key=="pull_up" else (1.3 if danger else 4.))
+		warn_after=2.1 if list[0]=="PULL UP" else (.8 if p.stalled else (1.3 if danger else 4.))
 	alerts=list
 func contacts():
 	var items=[]
@@ -166,10 +269,10 @@ func contacts():
 	for t in targets():
 		var offset=t.position-p.position
 		var planar=Vector2(offset.x,offset.z)
-		if offset.length()>9000. and t!=selected: continue
+		if hostile(p,t) and offset.length()>seen(t) and t!=selected or hidden(p,t,1.08 if t==selected else 1.): continue
 		var delta=Vector2(planar.dot(Vector2(-flat.y,flat.x)),-planar.dot(flat))
-		var lit=t==selected and weapon in [1,2] and lock>=LOCK[weapon]
-		items.append({"node":t,"dir":delta.limit_length(9000.)/9000.,"distance":offset.length(),"air":t is RigidBody3D,"locked":lit})
+		var lit=t==selected and weapon in [1,2] and lock>=lock_time(p,weapon)
+		items.append({"node":t,"dir":delta.limit_length(9000.)/9000.,"distance":offset.length(),"air":t is RigidBody3D,"friend":not hostile(p,t),"locked":lit})
 	return items
 func attach(game):
 	g=game
@@ -243,50 +346,78 @@ func sprite(parent,p,diameter,col,tex):
 	b.material_override=sprite_materials[tex]
 	parent.add_child(b)
 	return b
-static var streak
-static var streak_mat=[]
-static func streak_mesh():
-	if streak: return streak
-	# Two crossed ribbons, bright at the head.
+static var streaks={}
+static var streak_mats={}
+# Two crossed ribbons, bright at the head. A bullet is a long thin needle. A cannon shell is short and
+# broad with a second, hotter pair of ribbons at the front.
+static func streak_mesh(gun):
+	var key=[gun.size,gun.kind]
+	if streaks.has(key): return streaks[key]
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [Vector3.RIGHT,Vector3.UP]:
-		for v in [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]:
-			st.set_color(Color(1,1,1,1.) if v[1]<0 else Color(1,1,1,0.))
-			st.add_vertex(side*v[0]*.17+Vector3.BACK*(v[1]+1.)*7.)
-	streak=st.commit()
-	for tint in [Color("fff0b8"),Color("ff8a4a")]:
-		var mat=StandardMaterial3D.new()
-		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-		mat.vertex_color_use_as_albedo=true
-		mat.albedo_color=tint*1.6
-		mat.disable_fog=true
-		mat.render_priority=100
-		streak_mat.append(mat)
-	return streak
-# The visible round, missile or bomb. Used for real shots and for a guest's copies of them.
-func bolt(at,v,kind,friendly=false):
-	var b
-	if kind==0:
-		b=MeshInstance3D.new()
-		b.mesh=streak_mesh()
-		b.material_override=streak_mat[0 if friendly else 1]
-		b.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		b=Node3D.new()
-		b.add_child(preload("res://assets/missile.glb").instantiate())
-		if kind!=3: sprite(b,Vector3.BACK*2.,5.,orange,GLOW)
+	var parts=[[.13*gun.size,9.+11.*gun.size]] if gun.kind==0 else [[.2*gun.size,5.+5.*gun.size],[.38*gun.size,2.2*gun.size]]
+	for part in parts:
+		for side in [Vector3.RIGHT,Vector3.UP]:
+			for v in [[-1,0],[1,0],[1,1],[-1,0],[1,1],[-1,1]]:
+				st.set_color(Color(1,1,1,1.-v[1]))
+				st.add_vertex(side*v[0]*part[0]+Vector3.BACK*v[1]*part[1])
+			# A pointed nose
+			for v in [[-1,0],[0,-1],[1,0]]:
+				st.set_color(Color.WHITE)
+				st.add_vertex(side*v[0]*part[0]+Vector3.BACK*v[1]*part[0]*4.)
+	streaks[key]=st.commit()
+	return streaks[key]
+# Every gun has its own colour. Other people's fire leans to orange, so you can tell it from your own.
+static func streak_mat(gun,ours,lit):
+	var key=[gun.tracer,ours,lit]
+	if streak_mats.has(key): return streak_mats[key]
+	var mat=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo=true
+	mat.albedo_color=(gun.tracer if ours else gun.tracer.lerp(Color("ff7a3a"),.3))*(1.25 if lit else .8)
+	if not lit: mat.albedo_color.a=.22
+	else: mat.albedo_color.a=1.
+	mat.disable_fog=true
+	mat.render_priority=100
+	streak_mats[key]=mat
+	return mat
+# The visible shell, missile or bomb. Used for real shots and for a guest's copies of them.
+func bolt(at,v,id,friendly=false,turn=null,gun=null,lit=true):
+	var b=MeshInstance3D.new()
+	b.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if id==0:
+		if not gun: gun=Arsenal.SPARE_GUN
+		b.mesh=streak_mesh(gun)
+		b.material_override=streak_mat(gun,friendly,lit)
+	else: b.mesh=store_mesh(id)
 	b.position=at
 	add_child(b)
-	point(b,v)
+	if turn!=null: b.basis=turn
+	else: point(b,v)
 	return b
+# Motor flame. Added the moment the motor lights.
+func ignite(b,m):
+	if m.burn<=0. or b.has_meta("lit"): return
+	b.set_meta("lit",true)
+	sprite(b,Vector3.BACK*(b.mesh.get_aabb().size.z*.5+.3),5.,orange,GLOW)
+	fx.puff(3,b.position,Vector3.ZERO,.12,7.,4.,Color(1.,.8,.5))
+static var meshes={}
+static func store_mesh(id):
+	if not meshes.has(id):
+		var scene=Arsenal.LIST[id].model.instantiate()
+		meshes[id]=scene.find_children("*","MeshInstance3D")[0].mesh
+		scene.free()
+	return meshes[id]
 func point(b,v):
 	if v.length_squared()>1.: b.basis=Basis.looking_at(v,Vector3.UP if absf(v.normalized().y)<.99 else Vector3.RIGHT)
 func decorate(j):
-	j.set_meta("burn",sprite(j,j.frame.nozzles[0]+Vector3.BACK*.3,2.3,orange,GLOW))
+	if j.has_meta("burn"):
+		for b in j.get_meta("burn"): b.free()
+		j.remove_meta("burn")
+	if j.frame.propeller: return
+	j.set_meta("burn",Array(j.frame.nozzles).map(func(at): return sprite(j,at+Vector3.BACK*.3,2.3,orange,GLOW)))
 func targets():
 	var all=[]
 	for t in g.actors+sites+(props if not g.net.started else []):
@@ -294,14 +425,48 @@ func targets():
 	return all
 func tag(t):
 	return t.callsign if t is RigidBody3D else t.get_meta("callsign")
-func cycle():
+# Where the pilot points: the aim ring, or the middle of the picture while looking around.
+func pointer():
+	var p=g.pilot
+	if p.initialized and (p.free or (p.manual_mode and p.orbit.length()>.05)): return -g.cam.global_basis.z
+	return -g.player.basis.z if p.manual_mode else p.aim
+# How far a target is from there, in radians as seen on the screen. Aircraft go before things on the ground,
+# and what has a marker goes before what is too far away to have one.
+func off_pointer(t,way):
+	var p=g.player
+	var eye=g.cam.global_position if g.pilot.initialized and g.cam.global_position.distance_to(p.position)<90. else p.position
+	var off=way.angle_to(eye.direction_to(t.position))
+	if not t is RigidBody3D and weapon!=3: off=off*1.6+.03
+	return off+p.position.distance_to(t.position)*4.e-6+(4. if t.position.distance_to(p.position)>seen(t) else 0.)
+var offered=[] # Targets this row of presses has gone through
+var offered_at=-99.
+var offered_way=Vector3.ZERO
+# Selects the enemy nearest to the pointer. Pressed again soon after, without pointing elsewhere, it goes on to
+# the next nearest, so one hidden behind another can be reached.
+func cycle(pressed=false):
 	var list=targets()
-	if weapon in [1,2]: list=list.filter(func(t):return t is RigidBody3D)
-	selected=list[(list.find(selected)+1)%list.size()] if list else null
-	lock=0.
+	list=list.filter(func(t): return not hidden(g.player,t) and (t is RigidBody3D or weapon not in [1,2]))
+	var foes=list.filter(func(t):return hostile(g.player,t))
+	if foes: list=foes
+	var way=pointer()
+	var wait=g.scenario-offered_at
+	if not pressed or wait<0. or wait>g.pilot.CTL.next_target_seconds or way.angle_to(offered_way)>.12: offered.clear()
+	offered=offered.filter(func(t): return is_instance_valid(t))
+	var fresh=list.filter(func(t): return not t in offered)
+	if not fresh:
+		offered.clear()
+		fresh=list
+	var best=null
+	for t in fresh:
+		if not best or off_pointer(t,way)<off_pointer(best,way): best=t
+	if pressed and best:
+		offered.append(best)
+		offered_at=g.scenario
+		offered_way=way
+	if best!=selected: lock=0.
+	selected=best
 func refill():
-	ammo=loadout(g.player)
-	decoys=[10,10]
+	g.player.stores.refill()
 func say(s):
 	notice=s
 	notice_left=2.
@@ -315,9 +480,17 @@ func handle(what):
 			if weapon in [1,2] and not selected is RigidBody3D: cycle()
 			lock=0.
 			g.audio.play_fx("switch")
-		"target":
-			cycle()
+		"guns":
+			var kit=g.player.stores
+			if kit.frame.gun and kit.frame.cannon: kit.gun_mode=(kit.gun_mode+1)%3
+			if weapon!=0: lock=0.
+			weapon=0
 			g.audio.play_fx("switch")
+			say(("GUNS   /   " if kit.picks().size()>1 else "")+kit.gun_name())
+		"target":
+			cycle(true)
+			g.audio.play_fx("switch")
+			if selected: say("TARGET   /   "+tag(selected))
 		"flare","chaff":
 			var i=0 if what=="flare" else 1
 			if decoys[i]<=0 or signal_time[i]>0.: return
@@ -326,12 +499,11 @@ func handle(what):
 			seekers.pop(g.player,i)
 		"fire":
 			if weapon in [1,2] and seeker_reason()!="": return
-			if delay>0. or ammo[weapon]<=0 or lock<LOCK[weapon]: return
 			var p=g.player
-			launch(p,weapon,selected,Shot.assist(p,selected) if weapon==0 else -p.basis.z)
-			delay=DELAY[weapon]
-			ammo[weapon]-=1
-			if weapon in [1,2]: say(LABEL[weapon]+"   /   LAUNCHED")
+			if delay>0. or lock<lock_time(p,weapon): return
+			if not shoot(p,weapon,selected,null if weapon==0 else -p.basis.z): return
+			delay=pause(p,weapon)
+			if weapon in [1,2]: say(p.stores.missile(weapon).title+"   /   LAUNCHED")
 			if weapon!=0: lock=0.
 func lead_point(): return Shot.aim_point(g.player,selected)
 # Flares burn for a few seconds and trail smoke. Chaff is a spreading, glittering cloud.
@@ -357,29 +529,60 @@ func spill(j,kind):
 		g.audio.play_fx(["flare","chaff"][kind])
 		g.audio.play_fx("pop",.8 if kind==0 else .5,1. if kind==0 else 1.4)
 	else: g.audio.at(["flare","chaff"][kind],j.position)
-func muzzle(j,index): return j.position+j.basis*j.frame.guns[index%j.frame.guns.size()]
-func launch(owner,kind,target,dir):
+func muzzle(j,i): return j.position+j.basis*j.stores.barrel(i)
+# Puts one shot in the air. Weapon number and station default to what this aircraft would fire next.
+func launch(owner,kind,target,dir,id=-1,station=-1):
 	var at=owner.position+dir*10.
 	var v
+	var turn=null
+	var m=null
+	var drop=0.
+	var gun=null
 	if kind==0:
-		at=muzzle(owner,shot_count)
-		v=owner.linear_velocity+Shot.scatter(dir,shot_count)*Shot.MUZZLE
-		fx.puff(3,at,owner.linear_velocity,.05,2.6,1.6,Color(1.,.8,.45))
-		g.audio.gun(owner)
-	elif kind==3: v=owner.linear_velocity+Vector3.DOWN*15.
-	else: v=dir*maxf(260.,(owner.linear_velocity.length() if owner is RigidBody3D else 0.)+70.)
-	if owner in sites:
-		at.y+=35.
+		# For a gun the station says which of the two it was.
+		id=0
+		if station<0: station=owner.stores.picks()[-1]
+		gun=owner.stores.gun(station)
+		at=muzzle(owner,station)
+		v=owner.linear_velocity+Shot.scatter(dir,shot_count,gun.spread)*gun.muzzle_speed
+		flash(owner,at,gun)
+	elif owner is RigidBody3D:
+		if id<0: id=owner.stores.kind(kind)
+		if id<=0: id=[0,Arsenal.ADDER,Arsenal.PIKE,Arsenal.ANVIL][kind]
+		if station<0: station=owner.stores.next(kind)
+		m=Arsenal.LIST[id]
+		turn=owner.basis.orthonormalized()
+		at=owner.position+turn*(owner.frame.stations[station].at if station>=0 else Vector3.DOWN*1.6)
+		drop=drop_time(m,owner,station)
+		v=owner.linear_velocity-turn.y*TUNE.drop_speed if drop>0. else dir*(owner.linear_velocity.length()+24.)
+	else:
+		id=Arsenal.MANTIS
+		m=Arsenal.LIST[id]
+		at=owner.position+Vector3.UP*35.
 		v=owner.position.direction_to(target.position)*385.
-	shots.append({"id":shot_count,"node":bolt(at,v,kind,owner==g.player),"owner":owner,"target":target,"v":v,"kind":kind,"life":0.,"trail":0.,"lure":null,"mark":null,"fooled":0})
+	var s={"id":shot_count,"node":bolt(at,v,id,owner==g.player,turn,gun,kind!=0 or owner.stores.glows(station)),"gun":gun,"owner":owner,"target":target if m and m.seeks() or not m else null,"v":v,"kind":kind,"w":id,"m":m,"station":station,"drop":drop,"life":0.,"end":m.life if m else gun.life,"trail":0.,"lure":null,"press":0.,"dark":0.}
+	shots.append(s)
 	shot_count+=1
-	if kind!=0:
-		if owner==g.player: g.audio.play_fx("launch")
-		else: g.audio.at("launch",at)
+	if m:
+		if owner is RigidBody3D and m.seeks(): owner.stores.reveal()
+		if drop<=0.: ignite(s.node,m)
+		launch_sound(owner,at,drop>0.,m)
+func flash(owner,at,gun):
+	fx.puff(3,at,owner.linear_velocity,.05,2.6*gun.size,1.6*gun.size,Color(1.,.8,.45))
+	if gun.size>1.4: fx.puff(0,at,owner.linear_velocity*.9,.35,1.,3.2,Color(.7,.68,.64,.35))
+	g.audio.gun(owner,gun)
+func drop_time(m,owner,station):
+	if m.burn<=0.: return INF
+	var mount=owner.frame.stations[station].mount if station>=0 else 0
+	return TUNE.drop_seconds if mount==3 or (m.launch==1 and mount!=1) else 0.
+func launch_sound(owner,at,dropped,m):
+	var key="release" if dropped else ["launch","launch","launch_big","rocket"][m.slot]
+	if owner==g.player: g.audio.play_fx(key)
+	else: g.audio.at(key,at)
 func burst(p,r,_col): fx.explode(p,r*.5)
 # Host only. Part picks one component. Without a part the whole structure takes the damage.
 func damage(t,amount,source,part=-1):
-	if not t.visible or (t==g.player and g.safe): return
+	if not t.visible or (t==g.player and g.safe) or (source is RigidBody3D and source!=t and not hostile(source,t)): return
 	if t is RigidBody3D:
 		var failed=[]
 		if source is RigidBody3D and source!=t:
@@ -412,7 +615,7 @@ func damage(t,amount,source,part=-1):
 		burst(t.position,36,orange)
 		g.audio.at("ground",t.position)
 	t.hide()
-	cooldown[t]=4. if t is RigidBody3D else 14.
+	cooldown[t]=(4. if g.respawns or not t is RigidBody3D else INF) if t is RigidBody3D else 14.
 func report(shooter,victim,part,big):
 	if shooter==g.player: confirm(part,big)
 	elif g.net.started: g.net.tell_hit(shooter,victim,part,big)
@@ -422,7 +625,9 @@ func confirm(part,big):
 	g.audio.play_fx("tick_big" if big else "tick")
 	if big and part>0: say(Hull.NAMES[part]+"   /   GONE" if part<6 else Hull.NAMES[part]+"   /   HIT")
 # An AI pilot enters the fight ahead of a player and facing them, never right in front of their guns.
+func cruise(j): return 205. if not j.frame.propeller else clampf(205.*j.pace,115.,150.)
 func arrive(j):
+	if g.battle: return
 	if not j is RigidBody3D or not j.get_meta("ai",false) or not j.visible: return
 	var foe=null
 	for x in g.actors:
@@ -436,22 +641,27 @@ func arrive(j):
 	at.y=clampf(foe.position.y+randf_range(100.,500.),g.terrain.ground(at.x,at.z)+800.,5000.)
 	j.position=at
 	j.basis=Basis.looking_at(at.direction_to(foe.position))
-	j.linear_velocity=-j.basis.z*215.
+	j.linear_velocity=-j.basis.z*cruise(j)*1.05
 	j.aim=-j.basis.z
-	j.speed=215.
+	j.speed=j.linear_velocity.length()
 	j.reset_physics_interpolation()
 func revive(t):
 	t.show()
 	tactics.reset(t)
 	if t is RigidBody3D:
 		if t.get_meta("frame",t.frame_id)!=t.frame_id: g.refit(t,t.get_meta("frame"))
+		var kit=t.stores.clean(t.frame,t.get_meta("kit",t.stores.kit))
+		if kit!=t.stores.kit:
+			t.stores.fit(t.frame,t.hull,kit)
+			t.skin.hang()
 		var rolling=t==g.player and g.from_runway and not g.net.started
 		t.position=g.terrain.runway_start()+Vector3.UP*-t.frame.wheels[1].y if rolling else t.get_meta("home")
 		t.rotation=Vector3.ZERO
-		t.linear_velocity=Vector3.ZERO if rolling else Vector3.FORWARD*205.
+		t.linear_velocity=Vector3.ZERO if rolling else Vector3.FORWARD*cruise(t)
 		t.angular_velocity=Vector3.ZERO
 		t.speed=t.linear_velocity.length()
 		t.hull.reset()
+		t.stores.refill()
 		t.gear=rolling
 		t.gear_out=1. if rolling else 0.
 		t.brake=false
@@ -473,7 +683,7 @@ func revive(t):
 			g.pilot.spawn_reset(t)
 			if rolling: g.pilot.dry=0.
 			elif g.pilot.dry<.3: g.pilot.dry=.73
-			refill()
+		if g.battle: g.battle.place(g,t)
 	else: t.set_meta("hp",t.get_meta("full",100.))
 	cooldown.erase(t)
 func step_shot(s,dt):
@@ -481,42 +691,48 @@ func step_shot(s,dt):
 	var a=b.position
 	s.life+=dt
 	var k=s.kind
-	if k in [1,2]:
+	var m=s.m
+	if k==0: s.v.y-=dt*Shot.FALL
+	elif s.life<s.drop: s.v.y-=dt*(TUNE.bomb_gravity if m.burn<=0. else 9.81)
+	else:
+		if not b.has_meta("lit"):
+			ignite(b,m)
+			launch_sound(s.owner,a,false,m)
+			s.v=s.v.lerp(-b.basis.z*s.v.length(),.8) # Motor lit: from here it goes where it points
+		var age=s.life-s.drop
 		var v=s.v.length()
-		# Motor for two seconds, then coast and slow down.
-		v=minf(v+430.*dt,760.) if s.life<2.1 else maxf(v-v*.075*dt,230.)
-		var goal=seekers.guide(s,dt)
-		if s.target==g.player:
-			danger=true
-			missile_type=k
+		# Motor, then coast and slow down.
+		v=minf(v+m.acceleration*dt,m.top_speed) if age<m.burn else maxf(v-v*.075*dt,230.)
+		var goal=seekers.guide(s,dt) if m.seeks() else null
 		if goal!=null:
 			var want=a.direction_to(goal)
 			var dir=s.v.normalized()
 			var angle=dir.angle_to(want)
 			# Fins need speed. A late hard turn across the missile's path can beat it.
-			var turn=(1.25 if k==1 else .95)*smoothstep(180.,480.,v)*dt
+			var turn=m.turn*smoothstep(180.,480.,v)*dt
 			s.v=dir.slerp(want,minf(1.,turn/maxf(angle,.0001)))*v if angle<3. else s.v.normalized()*v
-		else: s.v=s.v.normalized()*v
-	elif k==3: s.v.y-=dt*28.
-	else: s.v.y-=dt*Shot.FALL
+		else:
+			s.v=s.v.normalized()*v
+			if not m.seeks(): s.v.y-=dt*6.
 	b.position+=s.v*dt
-	point(b,s.v)
-	if k!=0 and s.life>s.trail:
+	if k==0: point(b,s.v)
+	else: swing(b,s.v,dt,s.life<s.drop and m.burn>0.)
+	if k!=0 and s.life>s.trail and s.life>=s.drop:
 		s.trail=s.life+.03
-		smoke_line(a,s.v,k,s.life)
+		smoke_line(a,s.v,m,s.life-s.drop)
 	var hit=b.position.y<=g.terrain.ground(b.position.x,b.position.z)
 	var ground=hit
 	var victim=null
 	var part=-1
 	for t in g.actors+sites+props:
-		if t==s.owner or not t.visible: continue
+		if t==s.owner or not t.visible or not hostile(s.owner,t): continue
 		if a.distance_squared_to(t.position)>360000.: continue
 		if t is RigidBody3D:
 			var inv=t.transform.affine_inverse()
 			var from=inv*(a+t.linear_velocity*dt)
 			var to=inv*b.position
 			if Geometry3D.get_closest_point_to_segment(Vector3.ZERO,from,to).length()>(26. if k==0 else 34.): continue
-			part=Shot.strike(t.frame.boxes,from,to,2.6 if k==0 else 12.)
+			part=Shot.strike(t.frame.boxes,from,to,2.6 if k==0 else (12. if m.seeks() else 4.5))
 			if part<0: continue
 			b.position=t.to_global(Geometry3D.get_closest_point_to_segment(t.frame.boxes[part].get_center(),from,to))
 		elif Geometry3D.get_closest_point_to_segment(t.position,a,b.position).distance_to(t.position)>=t.get_meta("radius",33.): continue
@@ -525,33 +741,50 @@ func step_shot(s,dt):
 		break
 	if hit:
 		var u=victim.linear_velocity if victim is RigidBody3D else Vector3.ZERO
-		if k==0:
-			if victim:
-				fx.hit(b.position,u)
-				g.audio.at("hit",b.position)
-			elif ground and b.position.y>1.: fx.dust(b.position,2.)
+		if k==0: strike_mark(b.position,u,s.gun,victim!=null)
 		else:
-			fx.explode(b.position,20. if k==3 else 9.,u*.7)
-			g.audio.at("ground" if ground or k==3 else "burst",b.position)
-		if k==3:
+			var big=s.m.blast>100.
+			fx.explode(b.position,20. if big else 9.,u*.7)
+			g.audio.at("ground" if ground or big else "burst",b.position)
+		if k!=0 and s.m.blast>0.:
 			for t in sites+g.actors+props:
-				if t.position.distance_to(b.position)<145.: damage(t,HIT[k],s.owner)
-		elif victim:
-			damage(victim,HIT[k]*(1.25 if k!=0 and part==Hull.FUSELAGE else 1.)*(s.owner.frame.gun_damage if k==0 and s.owner is RigidBody3D else 1.),s.owner,part if victim is RigidBody3D else -1)
+				var far=t.position.distance_to(b.position)
+				if far<s.m.blast and t!=victim and t!=s.owner: damage(t,s.m.damage*(1. if s.m.blast>100. else 1.-far/s.m.blast),s.owner)
+		if victim:
+			var force=s.m.damage if s.m else s.gun.damage*TUNE.gun_damage*lerpf(1.,s.gun.far_damage,clampf(s.life/s.gun.life,0.,1.))
+			damage(victim,force*(1.25 if k!=0 and part==Hull.FUSELAGE else 1.),s.owner,part if victim is RigidBody3D else -1)
 			# A warhead also peppers the fuselage.
-			if k in [1,2] and victim is RigidBody3D and part!=Hull.FUSELAGE: damage(victim,HIT[k]*.9,s.owner,Hull.FUSELAGE)
-	if hit or s.life>[Shot.LIFE,10.,16.,24.][k]:
+			if k in [1,2] and victim is RigidBody3D and part!=Hull.FUSELAGE: damage(victim,force*.9,s.owner,Hull.FUSELAGE)
+	if hit or s.life>s.end:
 		b.queue_free()
 		shots.erase(s)
-func smoke_line(at,v,kind,age):
-	if kind==3: return
-	fx.puff(0,at,v*.03,2.6,1.1,5.5,Color(.82,.81,.78,.62))
-	if age<2.1: fx.puff(1,at,v*.6,.14,2.4,1.2,Color(1.,.72,.4))
+# What a bullet or shell leaves behind. Bullets spark, cannon shells burst.
+func strike_mark(at,u,gun,struck):
+	var wet=at.y<=1.
+	if gun.kind==1:
+		if wet and not struck: return
+		fx.shell(at,u,gun.size)
+		g.audio.at("shell",at)
+		if struck: g.audio.at("hit",at)
+		else: fx.dust(at,1.6*gun.size)
+	elif struck:
+		fx.hit(at,u)
+		g.audio.at("hit",at)
+	elif not wet: fx.dust(at,1.6)
+# A weapon turns smoothly from the way it hung to the way it flies.
+func swing(b,v,dt,falling=false):
+	if falling or v.length_squared()<1.: return
+	var want=Basis.looking_at(v,Vector3.UP if absf(v.normalized().y)<.99 else Vector3.RIGHT)
+	b.basis=b.basis.orthonormalized().slerp(want,1.-exp(-dt*12.))
+func smoke_line(at,v,m,age):
+	if m.burn<=0. or (m.smoke<1. and age>m.burn*1.2): return
+	fx.puff(0,at,v*.03,2.6*m.smoke,1.1*m.smoke,5.5*m.smoke,Color(.82,.81,.78,.62))
+	if age<m.burn: fx.puff(1,at,v*.6,.14,2.4,1.2,Color(1.,.72,.4))
 # Fire, leaks, ground contact and slow repairs. Host only, once per tick.
 func condition(j,dt):
 	var h=j.hull
 	if h.fire():
-		h.burn+=dt*(-2.6 if j.speed>262. else 1.)
+		h.burn+=dt*(-2.6 if j.speed>262.*minf(1.,j.pace) else 1.)
 		j.hp-=dt*3.4/j.frame.armor
 		h.part[Hull.ENGINE]=maxf(.07,h.part[Hull.ENGINE]-dt*.028)
 		if h.burn<-1. or h.burn>16.:
@@ -571,9 +804,9 @@ func condition(j,dt):
 			h.flags=0
 			h.burn=0.
 			h.doomed=0.
-		if j==g.player and j.hp>=100. and (ammo!=loadout(j) or decoys!=[10,10]):
-			refill()
-			say("REARMED   /   REPAIRED")
+		if j.hp>=100. and not j.stores.full():
+			j.stores.refill()
+			if j==g.player: say("REARMED   /   REPAIRED")
 		j.set_meta("serviced",true)
 	else: j.set_meta("serviced",false)
 	if j.touchdown>7.5:
@@ -603,10 +836,10 @@ func tick(dt):
 		if cooldown[t]<=0.:
 			revive(t)
 			arrive(t)
-	if not is_instance_valid(selected) or not selected.visible: cycle()
+	keep_target()
 	vis=g.weather.bank(p.position,g.scenario)
 	if weapon in [1,2] and p.visible and seeker_reason()=="":
-		lock=minf(lock+dt,LOCK[weapon])
+		lock=minf(lock+dt,lock_time(p,weapon))
 	else: lock=0.
 	tactics.locks.clear()
 	if p.visible and selected and lock>.15: tactics.locks[selected]=weapon
@@ -615,18 +848,34 @@ func tick(dt):
 	for j in g.actors:
 		if not j.visible: continue
 		glow(j)
+		munitions(j,dt)
 		g.weather.shove(j,g.scenario)
 		condition(j,dt)
 		if j.visible and j.get_meta("ai",false) and active_ai: tactics.step(self,j,dt)
 	tactics.ground(self,dt)
 	targeted=tactics.locks.has(p)
 	enemy_lock=tactics.locks.get(p,0)
-	danger=false
 	for s in shots.duplicate(): step_shot(s,dt)
+	alarm(seekers.threat(p,shots) if p.visible else null)
 	update_alerts(dt)
+	if g.battle: g.battle.judge(g)
 	if not g.free_flight and g.scenario>=g.duration: ended=true
 func glow(j):
-	var b=j.get_meta("burn",null)
-	if not b: return
-	b.visible=j.hull.power()>0.
-	b.scale=Vector3.ONE*(randf_range(1.5,1.8) if j.boost else .8)
+	if not j.has_meta("burn"): return
+	var size=randf_range(1.5,1.8) if j.boost else .8
+	for b in j.get_meta("burn"):
+		b.visible=j.hull.power()>0.
+		b.scale=Vector3.ONE*size
+# What the missile warning says, from the most urgent missile. Guests call it with their copies.
+func alarm(t):
+	threat=t
+	danger=t!=null
+	missile_type=t.kind if t else 0
+# Doors, reloads and weapons waiting for the doors. Host only.
+func munitions(j,dt):
+	var kit=j.stores
+	kit.doors(dt)
+	kit.tick(dt,g.rearm)
+	if kit.release and kit.bay>=1.:
+		let_go(j,kit.release[0],kit.release[1] if is_instance_valid(kit.release[1]) else null)
+		kit.release=null

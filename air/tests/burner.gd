@@ -51,6 +51,8 @@ func run():
 		g.pilot.light(g,true)
 		var t=0
 		while not j.cooked and t<2400:
+			# Slow enough that no rushing air cools it
+			j.linear_velocity=j.linear_velocity.limit_length(210.)
 			await physics_frame
 			t+=1
 		await steps(2)
@@ -63,6 +65,20 @@ func run():
 			await physics_frame
 			t+=1
 		check(absf(t/60.-(1.-j.REARM)*j.frame.burner_cool)<1.5,"ready again after %.1f s"%(t/60.))
+	# Faster than sound it lasts longer, but not for ever.
+	g.refit(j,0)
+	g.arena.revive(j)
+	j.position=Vector3(0,9000,12000)
+	j.linear_velocity=Vector3.FORWARD*400.
+	j.basis=Basis.IDENTITY
+	j.reset_physics_interpolation()
+	g.pilot.spawn_reset(j)
+	g.pilot.light(g,true)
+	var dash=0
+	while not j.cooked and dash<4800:
+		await physics_frame
+		dash+=1
+	check(dash/60.>j.frame.burner_time*2. and dash/60.<j.frame.burner_time*4.,"supersonic it lasts %.0f s instead of %.0f"%[dash/60.,j.frame.burner_time])
 	# Tapping: half on, half off can never beat the plain rates.
 	g.arena.revive(j)
 	j.instructor=true

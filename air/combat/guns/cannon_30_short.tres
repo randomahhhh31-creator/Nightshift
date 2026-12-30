@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="30 MM SHORT"
+brief="A thumper. One or two hits are enough, but the shell is slow and drops like a stone."
+kind=1
+muzzle_speed=540.0
+reach=550.0
+life=1.7
+damage=62.0
+far_damage=1.0
+spread=2.4
+delay=0.17
+size=1.7
+sound=2
+pitch=0.76
+tracer=Color(1, 0.86, 0.5, 1)

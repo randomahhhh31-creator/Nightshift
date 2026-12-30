@@ -1,0 +1,89 @@
+[gd_resource type="Resource" load_steps=12 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/wasp.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/wasp_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/mg_heavy.tres" id="g1"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_30_short.tres" id="g2"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-2.5, -0.65, -0.27)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(2.5, -0.65, -0.27)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-1.9, -0.73, -0.24)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(1.9, -0.73, -0.24)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(0, -0.88, 0)
+mount=2
+holds=4
+usual=3
+drop=0.0
+[resource]
+script=ExtResource("1")
+title="WASP"
+role="CLIMB FIGHTER"
+brief="Small wing, strong engine. Climbs away from trouble and punishes from above with a nose cannon."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.43, 0.43, 0.43, 1)
+era=0
+engine_name="INVERTED V12"
+mass=3150.0
+inertia=Vector3(8200, 9500, 5600)
+area=16.4
+span=9.9
+chord=1.75
+lift=4.6
+lift_max=1.56
+stall=17.5
+drag=0.0230
+induced=0.082
+wave=3.4
+propeller=true
+power=1000000.0
+pull=16000.0
+thrust=16000.0
+disc=Vector3(0, 0, -2.68)
+spool_up=2.4
+spool_down=2.4
+nozzles=Array[Vector3]([Vector3(-0.5, 0.05, -1.56), Vector3(0.5, 0.05, -1.56)])
+afterburner=1.08
+burner_time=45.0
+burner_cool=40.0
+max_g=8.0
+response=5.1
+roll_rate=1.95
+wheels=Array[Vector3]([Vector3(0, -1.66, -2.7), Vector3(-1.49, -1.66, 0.95), Vector3(1.49, -1.66, 0.95)])
+armor=0.72
+boxes=Array[AABB]([AABB(-0.5, -0.69, -2.56, 1, 1.67, 7.61), AABB(-4.95, -0.74, -1.16, 4.53, 0.87, 2.52), AABB(0.42, -0.74, -0.98, 4.53, 0.75, 2.34), AABB(-1.53, 0.5, 4.32, 1.48, 0.2, 1.13), AABB(0.05, 0.5, 4.32, 1.48, 0.2, 1.13), AABB(-0.12, 0.01, 4.11, 0.24, 1.31, 1.59), AABB(-0.44, -0.74, -2.56, 0.89, 1.26, 2.42), AABB(-0.45, -0.48, -0.4, 0.9, 0.88, 1.3)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4")])
+weapons=PackedInt32Array(11, 3)
+flares=5
+chaff=5
+radar_sign=0.5
+heat_sign=0.35
+engine_pitch=0.92
+gun=ExtResource("g1")
+gun_at=Array[Vector3]([Vector3(-0.25, 0.5, -2), Vector3(0.25, 0.5, -2)])
+gun_rounds=600
+cannon=ExtResource("g2")
+cannon_at=Array[Vector3]([Vector3(0, 0.1, -2.9)])
+cannon_rounds=65

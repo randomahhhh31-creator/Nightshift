@@ -12,11 +12,16 @@ func run():
 	j.linear_velocity=Vector3.FORWARD*270.
 	j.throttle=1.3
 	root.add_child(j)
+	# The airframe itself. Weapons on pylons cost a little speed until they are fired.
+	var loaded=j.stores.burden()
+	j.stores.loaded=0
+	print("weapon drag ",loaded," clean ",j.stores.burden())
+	ok=ok and loaded>0. and is_zero_approx(j.stores.burden())
 	for i in 18000:
 		for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 		await physics_frame
 		if i%3600==3599: print("alt %.0f true speed %.1f mach %.2f"%[j.position.y,j.speed,j.mach])
-	ok=ok and j.mach>1.85 and j.mach<2.12
+	ok=ok and absf(j.mach-j.frame.dash)<.08
 	j.queue_free()
 	for x in root.get_children(): if "heat" in x: x.heat=0. # Thrust only, burner.gd covers endurance
 	await physics_frame

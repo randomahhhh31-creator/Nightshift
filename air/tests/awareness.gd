@@ -47,7 +47,8 @@ func run():
 	a.lock=1.25
 	check(a.contacts()[0].locked,"selected lock")
 	p.hp=40.
-	a.ammo[2]=0
+	a.weapon=0
+	p.stores.rounds=[0,0]
 	p.stalled=true
 	p.position.y=g.terrain.ground(p.position.x,p.position.z)+50.
 	a.update_alerts(.01)
@@ -60,15 +61,15 @@ func run():
 	place(Vector3(0,0,9000))
 	check(think()=="APPROACHING","approach from 9 km")
 	place(Vector3(0,0,2000))
-	j.get_meta("arms")[1]=0
-	j.get_meta("arms")[2]=0
+	j.stores.empty(1)
+	j.stores.empty(2)
 	check(think()=="PURSUING","pursue without missiles")
 	place(Vector3(0,0,1700))
 	var said=think(4)
 	think(12)
-	check(said=="MISSILE ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind in [1,2] and s.target==p) and j.get_meta("arms")[1]+j.get_meta("arms")[2]==j.frame.heat+j.frame.radar-1,"missile attack, launch uses its own load")
+	check(said=="MISSILE ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind in [1,2] and s.target==p) and j.stores.count(1)+j.stores.count(2)==j.stores.room(1)+j.stores.room(2)-1,"missile attack, launch uses its own load")
 	place(Vector3(0,0,420))
-	check(think()=="GUN ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind==0) and j.get_meta("arms")[0]<j.frame.rounds,"gun attack from behind")
+	check(think()=="GUN ATTACK" and a.shots.any(func(s): return s.owner==j and s.kind==0) and j.stores.count(0)<j.stores.room(0),"gun attack from behind")
 	place(Vector3(0,0,-500))
 	check(think()=="REPOSITIONING" and j.aim.dot(Vector3.FORWARD)<.5,"turns at an enemy on its tail instead of defending")
 	check(think(26)=="DEFENSIVE" and j.aim.y<-.3,"dives away when the turn does not shake them off")
@@ -78,18 +79,18 @@ func run():
 	think(4)
 	check(j.brake and j.throttle<.5,"slows down behind a slower enemy instead of flying past")
 	place(Vector3(0,0,1800),0.,88.)
-	j.get_meta("arms")[1]=0
-	j.get_meta("arms")[2]=0
+	j.stores.empty(1)
+	j.stores.empty(2)
 	check(think()=="ENERGY RECOVERY" and j.aim.y<0. and j.aim.dot(Vector3.FORWARD)>.5,"very slow, gets speed back while still facing the enemy")
 	place(Vector3(0,0,900))
 	a.launch(p,2,j,Vector3.BACK)
 	a.shots.back().node.position=j.position+Vector3(0,0,-900)
 	a.shots.back().v=Vector3.BACK*600.
-	var had=j.get_meta("decoys")[1]
+	var had=j.stores.decoys[1]
 	var states=[]
 	for i in 11: states.append(think(1))
-	var fooled=a.shots.any(func(s): return s.kind==2 and s.fooled>0)
-	check((states.has("DEFENSIVE") or fooled) and j.get_meta("decoys")[1]<had and j.get_meta("decoys")[0]==10,"defends against a radar missile with chaff , fooled at once %s, states %s"%[fooled,states])
+	var fooled=a.shots.any(func(s): return s.kind==2 and s.lure!=null)
+	check((states.has("DEFENSIVE") or fooled) and j.stores.decoys[1]<had and j.stores.decoys[0]==j.frame.flares,"defends against a radar missile with chaff , fooled at once %s, states %s"%[fooled,states])
 	place(Vector3(0,0,900))
 	j.hp=10.
 	check(think()=="DISENGAGING","breaks off when nearly destroyed")

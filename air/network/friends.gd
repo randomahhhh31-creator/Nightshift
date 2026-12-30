@@ -94,14 +94,24 @@ func receive(row,now):
 	var id=aliases.get(row.id,row.id)
 	if contacts.get(id)!="friend": return
 	if row.get("kind")=="live": people[row.id]={"key":row.key,"until":now+15500}
-	elif row.get("kind")=="invite" and row.get("invite") is String and not p.g.net.started:
+	elif row.get("kind")=="invite" and row.get("invite") is String:
 		var cipher=Marshalls.base64_to_raw(row.invite)
 		if cipher.size()!=256: return
 		var code=p.identity.crypto.decrypt(p.identity.key,cipher).get_string_from_utf8()
 		if code.length()!=24 or not code.is_valid_hex_number(): return
+		if code==refused or (p.g.net.started and code==p.g.net.code): return
 		invite={"from":id,"code":code,"until":now+45000}
-		p.g.arena.say("DUEL INVITE   /   F2 → PILOTS")
+		p.g.comms.ring()
 		p.g.panel.update_board()
+var refused="" # The code of the last invite that was turned down
+func decline():
+	if invite: refused=invite.code
+	invite.clear()
+	p.g.panel.update_board()
+func called(id):
+	for row in p.board:
+		if row.get("id")==id: return p.clean(str(row.nick),12)
+	return p.clean(str(names.get(id,"Pilot "+str(id).left(5))),12)
 func send_invite(id):
 	var n=p.g.net
 	if not feed or not feed.online or contacts.get(id)!="friend":

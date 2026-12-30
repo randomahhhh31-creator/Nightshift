@@ -111,7 +111,7 @@ func run():
 	b.resize(Codec.JET)
 	Codec.put_jet(b,0,j,0.)
 	var v=Codec.get_jet(b,0)
-	check(v.size()==24 and int(v[17])==1+(j.frame_id<<2) and v.slice(17,21)==g.net.wire(j).slice(0,4),"LAN and direct formats agree")
+	check(v.size()==g.net.STRIDE and int(v[17])==1+(j.frame_id<<3) and v.slice(17,21)==g.net.wire(j).slice(0,4),"LAN and direct formats agree")
 	# The pilot who breaks a jet keeps the kill, also when a ground launcher or a crash finishes it.
 	for last in [a.sites[0],null]:
 		fresh()

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="37 MM"
+brief="Made for bombers. Slow to fire, terrible when it hits."
+kind=1
+muzzle_speed=690.0
+reach=1000.0
+life=2.1
+damage=80.0
+far_damage=1.0
+spread=2.0
+delay=0.4
+size=2.1
+sound=2
+pitch=0.62
+tracer=Color(0.35, 1, 0.6, 1)

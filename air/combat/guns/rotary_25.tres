@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="25 MM ROTARY"
+brief="Four barrels, heavier shell, little ammunition."
+kind=1
+muzzle_speed=1040.0
+reach=1600.0
+life=2.2
+damage=25.0
+far_damage=0.9
+spread=1.4
+delay=0.07
+size=1.25
+sound=3
+pitch=0.88
+tracer=Color(1, 0.36, 0.3, 1)

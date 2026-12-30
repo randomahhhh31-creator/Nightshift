@@ -7,15 +7,19 @@ const DEFAULTS={
 	"yaw_left":[KEY_Q,0,"b9"],"yaw_right":[KEY_E,0,"b10"],
 	"throttle_up":[KEY_SHIFT,0,"a5+"],"throttle_down":[KEY_CTRL,0,"a4+"],"boost":[0,0,"b1"],
 	"aim_left":[0,0,"a0-"],"aim_right":[0,0,"a0+"],"aim_up":[0,0,"a1-"],"aim_down":[0,0,"a1+"],
-	"fire":[KEY_SPACE,-1,"b0"],"target":[KEY_T,-2,"b3"],"weapon":[KEY_X,0,"b2"],
+	"fire":[-1,0,"b0"],"guns":[KEY_1,0,""],"target":[KEY_T,-2,"b3"],"weapon":[KEY_X,0,"b2"],
 	"flare":[KEY_F,0,"b13"],"chaff":[KEY_C,0,"b14"],
 	"gear":[KEY_G,0,""],"brake":[KEY_B,0,""],
 	"look":[KEY_ALT,0,"b8"],"track":[KEY_L,-3,""],"zoom":[KEY_Z,0,"b6"],
 	"view":[KEY_V,0,"b4"],"closer":[-4,0,"b11"],"farther":[-5,0,"b12"],
-	"mode":[0,0,"b7"],"scores":[KEY_TAB,0,""],"chat":[KEY_ENTER,0,""],
-	"reset":[KEY_R,0,""],"telemetry":[KEY_F1,0,""],"minds":[KEY_F3,0,""],"menu":[KEY_F2,0,""]
+	"vector":[KEY_SPACE,-8,""],"vectoring":[KEY_Y,0,""],
+	"mode":[0,0,"b7"],"scores":[KEY_TAB,0,""],"chat":[KEY_ENTER,0,""],"accept":[KEY_J,0,""],"decline":[KEY_N,0,""],
+	"reset":[KEY_R,0,""],"again":[KEY_BACKSPACE,0,""],"next_jet":[KEY_BRACKETRIGHT,0,""],"last_jet":[KEY_BRACKETLEFT,0,""],"next_kit":[KEY_K,0,""],"telemetry":[KEY_F1,0,""],"minds":[KEY_F3,0,""],"menu":[KEY_F2,0,""],"full_screen":[KEY_F11,0,""]
 }
-const VERSION=2
+const VERSION=4
+# Moved in version 3: Space now points the nozzles, so it no longer fires. A slot that still holds the old
+# default takes the new one.
+const MOVED={"fire":[KEY_SPACE,-1,"b0"]}
 # Defaults before version 2, for the actions that moved. A saved slot that still holds one of these was never
 # chosen by the player, so it takes the new default. Slots the player did change are kept.
 const BEFORE={
@@ -43,6 +47,7 @@ var wheel={}
 var invert_x=false
 var invert_y=false
 var touch=false
+var typing=false # Writing a message: the keyboard does not fly
 func reset():
 	invert_x=false
 	invert_y=false
@@ -83,7 +88,8 @@ func read_config(cfg):
 	invert_y=cfg.get_value("pointer","invert_y",false)
 	invert_keys=cfg.get_value("pointer","invert_keys",false)
 	invert_stick=cfg.get_value("pointer","invert_stick",false)
-	var old=int(cfg.get_value("controls","version",1))<VERSION
+	var saved=int(cfg.get_value("controls","version",1))
+	var old=saved<2
 	var legacy=cfg.get_value("pad","bindings",[])
 	var old_names=["fire","target","weapon","flare","chaff","boost","look"]
 	if legacy is Array and legacy.size()==old_names.size():
@@ -97,8 +103,17 @@ func read_config(cfg):
 		if old:
 			# Read against the old defaults, and swap with whatever now sits on a chosen input.
 			for i in 3:
-				if row[i]!=BEFORE.get(name,DEFAULTS[name])[i]: assign(name,i,row[i])
+				if row[i]!=BEFORE.get(name,MOVED.get(name,DEFAULTS[name]))[i]: assign(name,i,row[i])
+		elif saved<3:
+			if name in MOVED and row[0]==MOVED[name][0] and row[1]==MOVED[name][1]:
+				row=[DEFAULTS[name][0],DEFAULTS[name][1],row[2]]
+			map[name]=row.duplicate()
 		else: map[name]=row.duplicate()
+	# A control added since the file was saved must not share a key the player already uses.
+	for name in (["vector","guns"] if saved<3 else [])+(["accept","decline"] if saved<4 else []):
+		for i in 2:
+			for other in map:
+				if other!=name and map[name][i] and map[name][i] in map[other].slice(0,2): map[name][i]=0
 func valid_pad(code):
 	if code.begins_with("b"): return code.substr(1).is_valid_int() and int(code.substr(1)) in range(JOY_BUTTON_MAX)
 	return code.length()==3 and code[0]=="a" and code[1] in "012345" and code[2] in "+-"
@@ -130,7 +145,7 @@ func detect(e):
 func source(code):
 	if not code: return 0.
 	if code is int:
-		if code>0: return float(Input.is_key_pressed(code))
+		if code>0: return float(Input.is_key_pressed(code) and not typing)
 		if -code in [4,5,6,7]: return float(wheel.has(code))
 		if touch: return 0.
 		return float(Input.is_mouse_button_pressed(-code))

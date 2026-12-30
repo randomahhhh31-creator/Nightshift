@@ -1,23 +1,42 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
+
 [application]
-config/icon="res://assets/flare_01.png"
+
 config/name="Nightshift Air"
-config/version="1.10.1"
+config/version="1.11.0"
 run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5")
+config/icon="res://assets/flare_01.png"
+config/use_custom_user_dir.editor=true
+config/custom_user_dir_name.editor="NightshiftAirStudio"
+
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=720
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+
 [physics]
-common/physics_ticks_per_second=60
-common/physics_interpolation=true
+
 3d/default_gravity=9.81
+common/physics_interpolation=true
+
 [rendering]
-textures/vram_compression/import_etc2_astc=true
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+
 [shader_globals]
+
 sky_field={
 "type": "sampler2D",
 "value": ""
@@ -29,6 +48,10 @@ sky_shape={
 sky_sun={
 "type": "vec4",
 "value": Vector4(-0.57, 0.4, -0.71, 0.7)
+}
+sky_size={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
 }
 sky_clock={
 "type": "float",

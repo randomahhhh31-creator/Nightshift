@@ -5,46 +5,48 @@ extends RefCounted
 # ammunition and missile rules of a player. Levels differ in how well it thinks and aims.
 enum {SEARCH,APPROACH,PURSUE,GUNS,MISSILE,DEFEND,REPOSITION,ENERGY,DISENGAGE,RETURN,STALL,DAMAGED,TERRAIN}
 const LABEL=["SEARCHING","APPROACHING","PURSUING","GUN ATTACK","MISSILE ATTACK","DEFENSIVE","REPOSITIONING","ENERGY RECOVERY","DISENGAGING","RETURNING","STALL RECOVERY","DAMAGED RECOVERY","TERRAIN AVOIDANCE"]
-const BEAR=[99.,6.,4.,3.] # Seconds with an enemy behind before it tries to shake them off
-const BREAK=5.5 # Seconds that takes
+const TUNE=preload("res://tuning/ai.tres")
+var BEAR=TUNE.tailed_seconds # Seconds with an enemy behind before it tries to shake them off
+var BREAK=TUNE.break_seconds # Seconds that takes
 const URGENT=[DEFEND,STALL,TERRAIN]
-var skill=2
+var skill=TUNE.default_level
 const LEVELS=["PASSIVE","CADET","REGULAR","ACE"]
 const Shot=preload("res://combat/ballistics.gd")
 const Hull=preload("res://flight/hull.gd")
 # Per level, passive first.
-const THINK=[1.,.5,.25,.12] # Seconds between decisions
-const REACT=[9.,1.4,.7,.3] # Seconds before a new threat is noticed
-const WOBBLE=[0.,.026,.010,.0045] # Aiming error in radians
-const TRIGGER=[0.,.034,.040,.046] # How close to on target before firing
-const RANGE=[0.,750.,1000.,1250.] # Longest cannon shot
-const STEADY=[0.,.2,.42,.7] # Share of the remaining error taken out, like the player's own cannon help
-const BURST=[0.,.45,.8,1.2]
-const PAUSE=[9.,1.9,.8,.35]
-const SIGHT=[0.,7000.,10000.,15000.]
-const RELOAD=[99.,17.,10.,6.5] # Seconds between missile launches
-const SLOW=[9.,1.7,1.25,1.] # Lock time compared with a player
-const GRIT=[0.,38.,26.,16.] # Hull at which it gives up the attack
-const TEMPER=[0.,.8,1.,1.15] # Weight on attacking
+# Values live in tuning/ai.tres.
+var THINK=TUNE.think_seconds # Seconds between decisions
+var REACT=TUNE.reaction_seconds # Seconds before a new threat is noticed
+var WOBBLE=TUNE.aim_wobble # Aiming error in radians
+var TRIGGER=TUNE.trigger_angle # How close to on target before firing
+var RANGE=TUNE.gun_range # Longest cannon shot
+var STEADY=TUNE.aim_help # Share of the remaining error taken out, like the player's own cannon help
+var BURST=TUNE.burst_seconds
+var PAUSE=TUNE.pause_seconds
+var SIGHT=TUNE.sight_range
+var RELOAD=TUNE.missile_reload_seconds # Seconds between missile launches
+var SLOW=TUNE.lock_time_scale # Lock time compared with a player
+var GRIT=TUNE.retreat_hull # Hull at which it gives up the attack
+var TEMPER=TUNE.attack_weight # Weight on attacking
 var locks={}
 var tracking={}
 func label(j): return LABEL[clampi(j.get_meta("state",0),0,LABEL.size()-1)]
 func reset(unit):
 	tracking.erase(unit)
 	if not unit is RigidBody3D: return
-	unit.set_meta("mind",{"state":SEARCH,"since":0.,"think":0.,"why":"","scores":[],"way":Vector3.ZERO,"lit":false,"noticed":-1.,"quit":0.,"launch":0.,"foe":null,"side":0.,"tailed":0.,"broke":-99.})
+	unit.set_meta("mind",{"state":SEARCH,"since":0.,"think":0.,"why":"","scores":[],"way":Vector3.ZERO,"lit":false,"noticed":-1.,"quit":0.,"launch":0.,"foe":null,"side":0.,"tailed":0.,"broke":-99.,"seed":fmod(unit.deaths*.37+unit.get_index()*.61,1.)})
 	unit.set_meta("state",SEARCH)
-	unit.set_meta("arms",[unit.frame.rounds,unit.frame.heat,unit.frame.radar])
-	unit.set_meta("decoys",[10,10])
+	unit.stores.refill()
 	unit.set_meta("decoy_wait",0.)
 	unit.set_meta("trigger",0.)
 	unit.set_meta("gun_wait",0.)
-# Ground launchers are on the AI side. They only look for players.
-func nearest(a,owner,limit,players=false):
+# Ground launchers side with the enemy team, or with the AI when there are no teams. A small radar
+# signature works like extra distance, so stealth aircraft are noticed late but never missed.
+func nearest(a,owner,limit,launcher=false):
 	var best=null
 	for j in a.g.actors:
-		if not j.visible or j==owner or (players and j.get_meta("ai",false)): continue
-		var dist=j.position.distance_to(owner.position)
+		if not j.visible or not a.hostile(owner,j) or a.hidden(owner,j) or (launcher and (j.team!=1 if j.team>=0 else j.get_meta("ai",false))): continue
+		var dist=j.position.distance_to(owner.position)/clampf(sqrt(j.stores.echo()),.45,1.1)
 		if dist<limit:
 			best=j
 			limit=dist
@@ -53,8 +55,8 @@ func nearest(a,owner,limit,players=false):
 func choose(a,j,m,limit):
 	var foe=m.foe
 	var near=nearest(a,j,limit)
-	if j.hull.by and is_instance_valid(j.hull.by) and j.hull.by.visible and j.hull.by!=j and a.g.scenario-j.hull.by_at<3.: near=j.hull.by
-	if not is_instance_valid(foe) or not foe.visible or j.position.distance_to(foe.position)>limit*1.2: foe=near
+	if j.hull.by and is_instance_valid(j.hull.by) and j.hull.by.visible and a.hostile(j,j.hull.by) and a.g.scenario-j.hull.by_at<3.: near=j.hull.by
+	if not is_instance_valid(foe) or not foe.visible or a.hidden(j,foe,1.15) or j.position.distance_to(foe.position)>limit*1.2: foe=near
 	elif near and near!=foe and j.position.distance_to(near.position)<.6*j.position.distance_to(foe.position): foe=near
 	m.foe=foe
 	return foe
@@ -83,11 +85,12 @@ func corner(j):
 	var rho=1.225*exp(-maxf(0.,j.position.y)/8800.)
 	return sqrt(j.tune.max_g*j.mass*9.81/(.5*rho*j.frame.lift_max*j.tune.area))
 func level(j): return j.get_meta("skill",skill)
+func sight(j,lv): return SIGHT[lv]*(.75 if j.frame.era==0 else 1.)
 
 # Everything the decision needs, measured once.
 func look(a,j,m,lv):
 	var g=a.g
-	var s={"nose":-j.basis.z,"corner":corner(j),"room":ahead(g,j,lv),"foe":choose(a,j,m,SIGHT[lv]) if lv>0 else null,"dist":INF,"off":PI,"tail":0.,"closing":0.,"missile":null,"tti":INF}
+	var s={"nose":-j.basis.z,"corner":corner(j),"room":ahead(g,j,lv),"foe":choose(a,j,m,sight(j,lv)) if lv>0 else null,"dist":INF,"off":PI,"tail":0.,"closing":0.,"missile":null,"tti":INF}
 	var foe=s.foe
 	if foe:
 		var gap=foe.position-j.position
@@ -98,10 +101,8 @@ func look(a,j,m,lv):
 		s.closing=(j.linear_velocity-foe.linear_velocity).dot(s.to)
 		s.aimed=(-foe.basis.z).angle_to(-s.to) # How far its nose is from us
 	for shot in a.shots:
-		if shot.target!=j or shot.kind not in [1,2]: continue
-		var away=j.position-shot.node.position
-		var speed=(shot.v-j.linear_velocity).dot(away.normalized())
-		var tti=away.length()/maxf(60.,speed)
+		if shot.target!=j or not shot.m: continue
+		var tti=a.seekers.tti(shot,j)
 		if tti<s.tti:
 			s.tti=tti
 			s.missile=shot
@@ -111,7 +112,7 @@ func look(a,j,m,lv):
 func score(a,j,m,s,lv):
 	var time=a.g.scenario
 	var h=j.hull
-	var arms=j.get_meta("arms")
+	var arms=j.stores.counts()
 	var v=[]
 	v.resize(LABEL.size())
 	v.fill(0.)
@@ -146,10 +147,12 @@ func score(a,j,m,s,lv):
 	if h.fire(): v[DAMAGED]=.98 if s.dist>700. or s.off>1.2 else .6
 	elif h.part[Hull.ENGINE]<.3: v[DAMAGED]=.72 if s.dist>1200. else .4
 	if s.dist>9000. and Vector2(j.position.x,j.position.z).length()>7000.: v[RETURN]=.7
-	if maxf(absf(j.position.x),absf(j.position.z))>12600.: v[RETURN]=2.
+	# Judged a few seconds ahead: a fast jet needs kilometres to turn round.
+	var soon=j.position+j.linear_velocity*3.
+	if maxf(absf(soon.x),absf(soon.z))>13400. or maxf(absf(j.position.x),absf(j.position.z))>12600.: v[RETURN]=2.
 	if m.state==RETURN and maxf(absf(j.position.x),absf(j.position.z))>11200.: v[RETURN]=2.
-	if j.stalled or j.speed<82.: v[STALL]=3.
-	elif m.state==STALL and j.speed<118.: v[STALL]=2.4
+	if (j.stalled and j.loose()<.2) or j.speed<(82. if not j.hold else 60.)*j.pace: v[STALL]=3.
+	elif m.state==STALL and j.speed<118.*j.pace: v[STALL]=2.4
 	if s.room<240.: v[TERRAIN]=2.6
 	elif m.state==TERRAIN and s.room<330.: v[TERRAIN]=2.2
 	if lv==0:
@@ -171,14 +174,24 @@ func reason(s,j,state):
 		STALL: return "stalled"
 		DAMAGED: return "on fire" if j.hull.fire() else "engine failing"
 	return "ground ahead"
-# Which missile fits now: 1 heat, 2 radar, 0 neither.
+# Which missile fits now: 1 heat, 2 radar, 0 neither. Each missile brings its own limits, and the
+# pilot leaves some margin so that the target cannot simply fly out of reach.
 func weapon(a,j,s,time,m):
-	if time<j.get_meta("next",0.) or time<m.launch or not s.foe or s.off>.48: return 0
-	var arms=j.get_meta("arms")
-	if a.shots.any(func(x): return x.owner==j and x.kind in [1,2] and x.target==s.foe): return 0
-	if arms[1]>0 and s.dist>320. and s.dist<2600. and a.g.weather.bank(j.position,a.g.scenario)<.7: return 1
-	if arms[2]>0 and s.dist>1100. and s.dist<6200.: return 2
-	return 0
+	if time<j.get_meta("next",0.) or time<m.launch or not s.foe or j.stores.release: return 0
+	if a.shots.any(func(x): return x.owner==j and x.m and x.target==s.foe): return 0
+	var best=0
+	var fit=0.
+	for slot in [1,2]:
+		if j.stores.count(slot)<=0 or a.why(j,slot,s.foe)!="": continue
+		var kind=j.stores.missile(slot)
+		var far=s.dist/a.reach(j,slot,s.foe)
+		if far>(.62 if s.closing>-20. else .42) or s.dist<kind.nearest*1.35: continue
+		# Best in the middle of its range. Do not start guiding an old radar missile while under attack.
+		var value=1.-absf(far-.3)+(.12 if kind.guidance!=1 else (-.6 if s.missile else 0.))+.1*kind.grip
+		if value>fit:
+			fit=value
+			best=slot
+	return best
 func step(a,j,dt):
 	var g=a.g
 	var time=g.scenario
@@ -188,7 +201,7 @@ func step(a,j,dt):
 	var tailed=s.foe and s.off>1.5 and s.dist<1300. and s.aimed<.6
 	m.tailed=m.tailed+dt if tailed else maxf(0.,m.tailed-dt*2.)
 	m.think-=dt
-	if m.think<=0. or (not s.foe and m.state not in [SEARCH,RETURN,STALL,TERRAIN,DAMAGED,DEFEND]) or (s.room<240. and m.state!=TERRAIN) or (j.stalled and m.state!=STALL):
+	if m.think<=0. or (not s.foe and m.state not in [SEARCH,RETURN,STALL,TERRAIN,DAMAGED,DEFEND]) or (s.room<240. and m.state!=TERRAIN) or (j.stalled and j.loose()<.2 and m.state!=STALL):
 		m.think=THINK[lv]
 		var v=score(a,j,m,s,lv)
 		m.scores=v
@@ -219,9 +232,20 @@ func step(a,j,dt):
 	j.throttle=1.3 if m.lit else minf(1.,o.throttle if not o.burn else 1.)
 	j.brake=o.brake
 	j.gear=false
+	swing(j,m,s,lv,time)
 	defend(a,j,m,s,lv,time)
 	trigger(a,j,s,lv,o.shoot,dt)
 	arm(a,j,m,s,lv,time,dt)
+# With thrust vectoring, a good pilot now and then trades speed for a quick shot at a close enemy that
+# is well off the nose. Not again until that speed is back.
+func swing(j,m,s,lv,time):
+	if not j.vectored(): return
+	var last=m.get("swung",-99.)
+	var fits=lv>1 and s.foe and not s.missile and m.state in [PURSUE,GUNS,MISSILE,REPOSITION] and s.room>600. and s.dist<1100. and s.off>.3 and s.off<1.7 and j.speed>90. and minf(j.hull.tail(5),minf(j.hull.tail(3),j.hull.tail(4)))>.5
+	if j.hold: j.hold=fits and time-last<1.6 and time>=last
+	elif fits and j.reach>.1 and (time-last>14. or time<last):
+		m.swung=time
+		j.hold=true
 # One maneuver per state.
 func fly(a,j,m,s,lv,o,time,dt):
 	var g=a.g
@@ -235,6 +259,11 @@ func fly(a,j,m,s,lv,o,time,dt):
 			var phase=maxf(0.,time-8.)*.034+g.actors.find(j)*.5
 			o.aim=pos.direction_to(Vector3(4830.*(1.-cos(phase)),1550.+sin(phase*3.)*185.,4010.-sin(phase)*4830.))
 			o.throttle=.65
+			# Nothing on radar, but someone hidden is up there. It searches roughly where they must be.
+			var guess=suspect(a,j)
+			if guess!=null:
+				o.aim=pos.direction_to(guess)
+				o.throttle=.9
 		APPROACH:
 			o.aim=pos.direction_to(foe.position+foe.linear_velocity*minf(5.,s.dist/750.))
 			# Arrive a little higher than the enemy, and fast.
@@ -272,7 +301,7 @@ func fly(a,j,m,s,lv,o,time,dt):
 			var base=s.to if foe and s.off<1.2 else flat
 			o.aim=(base*Vector3(1,.3,1)+Vector3.DOWN*(.45 if j.hull.fire() and s.room>800. else 0.)).normalized()
 			o.throttle=1.
-			o.burn=j.hull.fire() and j.speed<275.
+			o.burn=j.hull.fire() and j.speed<275.*minf(1.,j.pace)
 		TERRAIN:
 			# Keep turning toward the enemy while climbing out, unless it is really close.
 			var over=flat
@@ -281,8 +310,14 @@ func fly(a,j,m,s,lv,o,time,dt):
 				var swing=flat.angle_to(to)
 				if swing<3.: over=flat.slerp(to,minf(1.,.7/maxf(.01,swing)))
 			o.aim=(over+Vector3.UP*lerpf(1.2,.35,clampf(s.room/300.,0.,1.))).normalized()
-			o.burn=j.speed<230.
+			o.burn=j.speed<230.*minf(1.,j.pace)
 			o.shoot=false
+# The middle of the 4 km square a hidden enemy is in, never the exact place.
+func suspect(a,j):
+	var best=null
+	for t in a.g.actors:
+		if t.visible and a.hidden(j,t) and (not best or t.position.distance_squared_to(j.position)<best.position.distance_squared_to(j.position)): best=t
+	return (best.position/Vector3(4000.,1000.,4000.)).round()*Vector3(4000.,1000.,4000.)+Vector3.UP*500. if best else null
 # Turn hard at the enemy and lead it, all the time. Easing off here loses the turning fight.
 func chase(a,j,s,lv,o,time):
 	var foe=s.foe
@@ -310,10 +345,10 @@ func evade(j,m,s,lv,o,time):
 		o.aim=(across*m.side+Vector3.UP*(-.18 if room else .1)).normalized()
 		# Last second: pull as hard as it can, the missile has to turn harder.
 		if lv>1 and s.tti<1.1: o.aim=(across*m.side*.4+line.cross(across)*(1. if line.cross(across).y>0. else -1.)).normalized()
-		# An ace cools the engine before dropping flares. Others just light everything.
-		var cool=lv>2 and s.missile.kind==1 and s.tti>.9
+		# Good pilots shut the burner before dropping flares, aces in time for it to matter. Cadets light everything.
+		var cool=lv>1 and s.missile.kind==1 and s.tti>s.missile.m.window.x and s.tti<s.missile.m.window.y+[0.,0.,.1,.9][lv]
 		o.burn=not cool
-		o.throttle=.6 if cool else 1.
+		o.throttle=.5 if cool else 1.
 		return
 	var age=time-m.since
 	var level_nose=(nose*Vector3(1,0,1)).normalized() if absf(nose.y)<.98 else Vector3.FORWARD
@@ -321,12 +356,16 @@ func evade(j,m,s,lv,o,time):
 	else: o.aim=(s.to+Vector3.UP*1.4).normalized()
 	o.throttle=1.
 	o.burn=true
-# Decoys, one at a time and only once the missile is close enough for them to work.
+# Decoys, one at a time, by the same rules as the player. Skill is timing: an ace waits for the
+# missile's window, a cadet drops far too early and wastes them.
 func defend(a,j,m,s,lv,time):
 	if not s.missile or m.noticed<0. or time-m.noticed<REACT[lv] or time<j.get_meta("decoy_wait",0.): return
-	if s.tti>[0.,2.,3.,2.8][lv] or s.missile.node.position.distance_to(j.position)<140.: return
+	var kind=s.missile.m
+	# Steady error for this pilot and this missile, so equal moments give equal results.
+	var slip=sin(s.missile.id*2.4+m.seed*TAU)*TUNE.decoy_error[lv]
+	if s.tti>kind.window.y+TUNE.decoy_haste[lv]+slip or s.tti<.25: return
 	var what=s.missile.kind-1
-	var left=j.get_meta("decoys")
+	var left=j.stores.decoys
 	if left[what]<=0: return
 	left[what]-=1
 	j.set_meta("decoy_wait",time+maxf(a.Seekers.WAIT,[9.,1.9,1.1,.75][lv]))
@@ -335,15 +374,11 @@ func defend(a,j,m,s,lv,time):
 func trigger(a,j,s,lv,allowed,dt):
 	var held=j.get_meta("trigger",0.)
 	var wait=j.get_meta("gun_wait",0.)-dt
-	var arms=j.get_meta("arms")
-	if allowed and s.foe and lv>0 and s.dist<RANGE[lv] and wait<=0. and arms[0]>0:
+	if allowed and s.foe and lv>0 and s.dist<minf(RANGE[lv],j.stores.main_gun().reach*1.1) and wait<=0. and j.stores.count(0)>0:
 		var mark=(j.position.direction_to(Shot.aim_point(j,s.foe))+wobble(a,j,lv,a.g.scenario)).normalized()
 		if s.nose.angle_to(mark)<TRIGGER[lv]*(1.+400./s.dist):
 			held+=dt
-			a.launch(j,0,s.foe,s.nose.slerp(mark,STEADY[lv]).normalized())
-			arms[0]-=1
-			wait=a.DELAY[0]
-			held+=a.DELAY[0]
+			a.shoot(j,0,s.foe,s.nose.slerp(mark,STEADY[lv]).normalized())
 			if held>BURST[lv]:
 				held=0.
 				wait=PAUSE[lv]
@@ -358,10 +393,9 @@ func arm(a,j,m,s,lv,time,dt):
 	if not tracking.has(j) or tracking[j][0]!=s.foe or tracking[j][2]!=k: tracking[j]=[s.foe,0.,k]
 	tracking[j][1]+=dt
 	locks[s.foe]=k
-	if tracking[j][1]<a.LOCK[k]*SLOW[lv]: return
-	a.launch(j,k,s.foe,s.nose)
-	j.get_meta("arms")[k]-=1
-	m.launch=time+RELOAD[lv]
+	if tracking[j][1]<a.lock_time(j,k)*SLOW[lv]: return
+	a.shoot(j,k,s.foe,s.nose)
+	m.launch=time+RELOAD[lv]*TUNE.reload_scale
 	tracking.erase(j)
 func ground(a,dt):
 	for site in a.sites:

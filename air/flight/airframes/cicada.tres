@@ -1,0 +1,89 @@
+[gd_resource type="Resource" load_steps=12 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/cicada.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/cicada_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/mg_light.tres" id="g1"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_20.tres" id="g2"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-2.6, -1.07, -0.34)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(2.6, -1.07, -0.34)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-2, -1.13, -0.34)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(2, -1.13, -0.34)
+holds=4
+usual=3
+drop=0.12
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(0, -1.33, 0)
+mount=2
+holds=4
+usual=3
+drop=0.0
+[resource]
+script=ExtResource("1")
+title="CICADA"
+role="TURN FIGHTER"
+brief="Feather light. Nothing turns inside it below 400 km/h, and nothing breaks as easily."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.43, 0.43, 0.43, 1)
+era=0
+engine_name="AIR-COOLED RADIAL"
+mass=2650.0
+inertia=Vector3(8400, 9800, 7000)
+area=22.4
+span=12.0
+chord=2.05
+lift=4.7
+lift_max=1.72
+stall=19.0
+drag=0.0204
+induced=0.072
+wave=3.4
+propeller=true
+power=770000.0
+pull=13500.0
+thrust=13500.0
+disc=Vector3(0, 0, -2.59)
+spool_up=2.4
+spool_down=2.4
+nozzles=Array[Vector3]([Vector3(-0.5, 0.05, -1.47), Vector3(0.5, 0.05, -1.47)])
+afterburner=0.55
+burner_time=45.0
+burner_cool=40.0
+max_g=7.5
+response=5.6
+roll_rate=2.0
+wheels=Array[Vector3]([Vector3(0, -2.17, -2.7), Vector3(-1.8, -2.17, 0.95), Vector3(1.8, -2.17, 0.95)])
+armor=0.52
+boxes=Array[AABB]([AABB(-0.5, -1.18, -2.47, 1, 2.21, 9.15), AABB(-6, -1.01, -1.24, 5.38, 0.72, 2.87), AABB(0.62, -1.01, -1.24, 5.38, 0.73, 2.85), AABB(-2.53, -0.38, 3.73, 2.41, 0.22, 2.1), AABB(0.12, -0.37, 3.75, 2.4, 0.21, 2.05), AABB(-0.09, -0.08, 4.07, 0.2, 1.53, 2.36), AABB(-0.64, -1.25, -2.47, 1.27, 1.52, 1.37), AABB(-0.45, -0.83, -0.4, 0.9, 1.23, 1.3)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4")])
+weapons=PackedInt32Array(11, 3)
+flares=5
+chaff=5
+radar_sign=0.5
+heat_sign=0.3
+engine_pitch=1.12
+gun=ExtResource("g1")
+gun_at=Array[Vector3]([Vector3(-0.22, 0.55, -1.9), Vector3(0.22, 0.55, -1.9)])
+gun_rounds=900
+cannon=ExtResource("g2")
+cannon_at=Array[Vector3]([Vector3(-2.1, -0.6, -1.4), Vector3(2.1, -0.6, -1.4)])
+cannon_rounds=200

@@ -1,7 +1,34 @@
-[gd_resource type="Resource" load_steps=4 format=3]
+[gd_resource type="Resource" load_steps=11 format=3]
 [ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/gnat.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/gnat_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_23.tres" id="g1"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_37.tres" id="g2"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-2.7, -0.81, -1.91)
+holds=5
+usual=1
+drop=0.3
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(2.7, -0.81, -1.91)
+holds=5
+usual=1
+drop=0.3
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-1.9, -0.84, -2.36)
+holds=5
+usual=3
+drop=0.3
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(1.9, -0.84, -2.36)
+holds=5
+usual=3
+drop=0.3
 [resource]
 script=ExtResource("1")
 burner_time=12.0
@@ -23,8 +50,8 @@ stall=19.0
 drag=0.019
 induced=0.105
 wave=3.0
-thrust=31500.0
-afterburner=1.1
+thrust=27500.0
+afterburner=0.93
 spool_up=1.9
 spool_down=2.8
 nozzles=Array[Vector3]([Vector3(0, 0, 3.6)])
@@ -34,9 +61,18 @@ roll_rate=2.9
 wheels=Array[Vector3]([Vector3(0, -1.75, -3.9), Vector3(-1.6, -1.75, 0.7), Vector3(1.6, -1.75, 0.7)])
 armor=0.85
 boxes=Array[AABB]([AABB(-0.8, -1.1, -6, 1.6, 2.1, 7.4), AABB(-5.9, -1.1, -3.85, 5, 1.1, 4.9), AABB(0.9, -1.1, -3.85, 5, 1.1, 4.9), AABB(-1.6, 1.2, 3.4, 1.5, 0.4, 1.4), AABB(0.1, 1.2, 3.4, 1.5, 0.4, 1.4), AABB(-0.2, 0.3, 2.1, 0.4, 2, 2.5), AABB(-0.7, -0.8, 0.8, 1.4, 1.5, 3), AABB(-0.7, -0.8, -2.4, 1.4, 1.5, 2.6)])
-rounds=300
-gun_damage=1.9
-guns=Array[Vector3]([Vector3(-0.35, -0.95, -5.4), Vector3(0.35, -0.95, -5.4)])
-heat=6
-radar=0
-bombs=4
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3")])
+weapons=PackedInt32Array(4, 11, 3)
+era=1
+engine_name="EARLY TURBOJET"
+radar_sign=0.7
+heat_sign=0.75
+flares=6
+chaff=6
+engine_pitch=1.14
+gun=ExtResource("g1")
+gun_at=Array[Vector3]([Vector3(-0.4, -0.95, -5.4), Vector3(-0.25, -1, -5.3)])
+gun_rounds=160
+cannon=ExtResource("g2")
+cannon_at=Array[Vector3]([Vector3(0.35, -0.95, -5.4)])
+cannon_rounds=40

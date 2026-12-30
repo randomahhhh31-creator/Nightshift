@@ -1,0 +1,23 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/pike.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="PIKE"
+era="MODERN RADAR"
+brief="Has its own radar. Fire it and turn away."
+good="Fire and forget at long range"
+bad="Slow lock, wide turns"
+slot=2
+guidance=2
+launch=1
+turn=0.95
+reach=8200.0
+nearest=500.0
+lock=1.25
+view=49.0
+life=16.0
+damage=90.0
+delay=1.0
+window=Vector2(1.0, 2.9)

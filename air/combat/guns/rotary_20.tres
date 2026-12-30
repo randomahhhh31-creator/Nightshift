@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="20 MM ROTARY"
+brief="Six barrels and a wall of shells. Fast and flat."
+kind=1
+muzzle_speed=1030.0
+reach=1500.0
+life=2.1
+damage=17.0
+far_damage=0.85
+spread=1.6
+delay=0.055
+size=1.0
+sound=3
+pitch=1.0
+tracer=Color(1, 0.5, 0.26, 1)
+tracer_every=2

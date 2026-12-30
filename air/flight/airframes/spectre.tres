@@ -1,0 +1,111 @@
+[gd_resource type="Resource" load_steps=14 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/spectre.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/spectre_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/rotary_20.tres" id="g1"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-1.95, -0.36, -2.4)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(1.95, -0.36, -2.4)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-0.35, -0.95, -1.5)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(0.35, -0.95, -1.5)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(-0.95, -0.95, -1.5)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s5"]
+script=ExtResource("4")
+at=Vector3(0.95, -0.95, -1.5)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s6"]
+script=ExtResource("4")
+at=Vector3(-3.6, -0.6, 0.16)
+holds=7
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s7"]
+script=ExtResource("4")
+at=Vector3(3.6, -0.6, 0.16)
+holds=7
+usual=1
+drop=0.36
+[resource]
+script=ExtResource("1")
+title="SPECTRE"
+role="STEALTH AIR SUPERIORITY"
+brief="Hard to see and hard to follow. Weapons stay inside until you fire. Slow it down and it still points its nose."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.43, 0.43, 0.43, 1)
+era=4
+engine_name="TWIN TURBOFAN"
+voice=true
+mass=20500.0
+inertia=Vector3(279300, 324000, 69100)
+area=65.0
+span=13.6
+chord=5.3
+lift=4.2
+lift_max=1.62
+stall=28.0
+drag=0.0205
+induced=0.12
+brake=0.085
+thrust=191000.0
+spool_up=2.4
+spool_down=3.6
+nozzles=Array[Vector3]([Vector3(-0.85, -0.1, 6.3), Vector3(0.85, -0.1, 6.3)])
+vector_pitch=20.0
+vector_hinge=5.35
+afterburner=1.09
+burner_time=20.0
+burner_cool=30.0
+max_g=9.0
+response=4.7
+roll_rate=2.9
+wheels=Array[Vector3]([Vector3(0, -1.84, -6.34), Vector3(-2.18, -1.84, 0.9), Vector3(2.18, -1.84, 0.9)])
+armor=1.1
+boxes=Array[AABB]([AABB(-1.5, -1.12, -12.19, 3, 2.19, 15.37), AABB(-6.8, -0.15, -3.49, 4.7, 0.35, 8.09), AABB(2.1, -0.15, -3.49, 4.7, 0.35, 8.09), AABB(-4.71, -0.22, 4.42, 2.88, 0.2, 3.37), AABB(1.83, -0.22, 4.42, 2.88, 0.2, 3.37), AABB(-3.25, 0.09, 0.89, 6.5, 3.03, 5), AABB(-2.74, -0.95, 0.89, 5.48, 1.33, 5.85), AABB(-1.2, -0.9, -5.9, 2.4, 1.4, 2.4)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7")])
+weapons=PackedInt32Array(6, 1, 2, 10, 3)
+flares=10
+chaff=10
+radar_sign=0.25
+heat_sign=0.75
+engine_pitch=0.88
+cannon=ExtResource("g1")
+cannon_at=Array[Vector3]([Vector3(1.25, 0.75, -4.5)])
+cannon_rounds=480
+dash=1.92
+dash_low=1.20
+cruise=1.50
+stealth_range=3000.0

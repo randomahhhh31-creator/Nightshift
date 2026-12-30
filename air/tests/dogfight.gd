@@ -30,7 +30,6 @@ func run():
 	g.sams=o.has("sams")
 	g.duration=100000.
 	a=g.arena
-	a.seekers.dice.seed=7
 	g.set_physics_process(false)
 	if o.part=="ai" or o.part=="": await crowd()
 	for style in (["hunt","weave"] if o.part=="" else ([o.part] if o.part!="ai" else [])): await human(style)
@@ -175,7 +174,7 @@ func human(style):
 						goal=(-p.basis.z).rotated(Vector3.UP,randf_range(.9,2.2)*(1. if randf()<.5 else -1.))
 						goal=(goal*Vector3(1,.3,1)+Vector3.UP*randf_range(-.35,.45)).normalized()
 				"fight","hunt","tail":
-					var lead=a.Shot.lead(p.position,p.linear_velocity,old[0]+old[1]*.33,old[1])
+					var lead=a.Shot.lead(p.stores.main_gun(),p.position,p.linear_velocity,old[0]+old[1]*.33,old[1])
 					goal=p.position.direction_to(lead)
 					goal=(goal+Vector3(sin(i*.031),cos(i*.043),sin(i*.027))*.022).normalized()
 					if (-p.basis.z).angle_to(goal)<.05 and gap.length()<1000. and a.delay<=0. and a.ammo[0]>0:

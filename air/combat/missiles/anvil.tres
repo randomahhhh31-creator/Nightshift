@@ -1,0 +1,22 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/anvil.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="ANVIL"
+era="BOMB"
+brief="Free-fall bomb. Follow the ring on the ground."
+good="Huge blast"
+bad="Useless against aircraft"
+slot=3
+guidance=3
+launch=1
+reach=3600.0
+lock=0.0
+life=24.0
+damage=180.0
+delay=0.4
+blast=145.0
+burn=0.0
+acceleration=0.0

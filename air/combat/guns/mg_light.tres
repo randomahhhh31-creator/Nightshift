@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="7.7 MM"
+brief="Rifle bullets. Hardly scratch a jet, good for finding the range."
+kind=0
+muzzle_speed=760.0
+reach=600.0
+life=1.7
+damage=4.0
+far_damage=0.35
+spread=2.6
+delay=0.1
+size=0.55
+sound=0
+pitch=1.22
+tracer=Color(1, 0.95, 0.72, 1)
+tracer_every=3

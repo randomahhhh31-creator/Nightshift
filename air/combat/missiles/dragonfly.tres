@@ -1,0 +1,28 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/dragonfly.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="DRAGONFLY"
+era="LONG HEAT"
+brief="Heat seeker with a large motor for shots past the merge."
+good="Radar warning stays silent at long range"
+bad="Slow lock, average turn, loses you in cloud"
+slot=1
+guidance=0
+acceleration=360.0
+top_speed=840.0
+burn=3.2
+turn=1.05
+reach=6800.0
+nearest=500.0
+lock=1.1
+cone=24.0
+view=50.0
+life=13.0
+damage=100.0
+delay=0.9
+grip=1.1
+front=0.5
+sun=8.0

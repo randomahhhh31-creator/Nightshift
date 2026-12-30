@@ -1,0 +1,23 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/hornet.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="HORNET"
+era="ROCKET"
+brief="Unguided rocket that flies where the nose points."
+good="Nothing can decoy it"
+bad="You have to lead and hit"
+slot=3
+guidance=3
+acceleration=620.0
+top_speed=640.0
+burn=0.8
+reach=1600.0
+lock=0.0
+life=4.0
+damage=74.0
+delay=0.22
+blast=26.0
+smoke=0.7

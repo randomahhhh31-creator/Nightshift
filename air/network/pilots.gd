@@ -12,7 +12,7 @@ var rename_pending=false
 var best=0
 var board=[]
 var history=[]
-var visible_until=0
+
 var status="Connecting"
 var pairing=""
 var names={}
@@ -90,7 +90,7 @@ func _process(_dt):
 		if g.net.server: roster()
 		else:
 			send(1,30,encode_text(nick))
-			send(1,37,[g.airframe])
+			send(1,37,[g.airframe,g.kit_of(g.airframe)])
 func send(id,op,v):
 	var n=g.net
 	if n.room: n.send_to(id,op,v)
@@ -111,7 +111,7 @@ func roster():
 func log_line(text):
 	history.append(text)
 	if history.size()>30: history.pop_front()
-	visible_until=Time.get_ticks_msec()+6000
+	g.comms.hear(text)
 	if g.panel.visible: g.panel.update_chat()
 func post(text):
 	var line=clean(text,100)
@@ -134,11 +134,14 @@ func handle(id,op,v):
 			if name_clean!="" and j.callsign!=name_clean:
 				j.callsign=name_clean
 				sync_at=0
-		elif op==37 and v.size()==1 and v[0]>=0 and v[0]<g.Jet.FRAMES.size():
+		elif op==37 and v.size()==2 and v[1]>=0 and v[1]<32768 and v[0]>=0 and v[0]<g.Jet.FRAMES.size():
+			var kit=g.Jet.Stores.clean(g.Jet.FRAMES[int(v[0])],int(v[1])) # Never trust what a guest says it can carry
 			j.set_meta("frame",int(v[0]))
-			if j.frame_id!=int(v[0]) and (g.net.waiting or g.scenario<j.get_meta("fresh",0.)): # Too late once it has flown a while
-				g.refit(j,int(v[0]))
-				g.net.slots[id].ammo=g.arena.loadout(j)
+			j.set_meta("kit",kit)
+			if (j.frame_id!=int(v[0]) or j.stores.kit!=kit) and (g.net.waiting or g.scenario<j.get_meta("fresh",0.)): # Too late once it has flown a while
+				if j.frame_id!=int(v[0]): g.refit(j,int(v[0]))
+				j.stores.fit(j.frame,j.hull,kit)
+				j.skin.hang()
 		elif op==32: deliver(id,j.callsign,decode_text(v,100))
 	elif (g.net.relay or id==1) and v.size()>0:
 		if op==31 and v[0]>=0 and v[0]<12: names[int(v[0])]=decode_text(v.slice(1),12)

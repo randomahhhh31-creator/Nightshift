@@ -97,6 +97,18 @@ func run():
 		up=g.cam.global_basis.y
 	check(deg(p.aim,Vector3.FORWARD)<20. and jump<12.,"loop with the mouse, view never jumps more than %.1f deg in a frame"%jump)
 	check(up.y>.95,"horizon level again")
+	# Straight down, past it, then a shaking hand, a swipe back or sideways: the view never stays upside down.
+	for c in [["then a shaking hand",0],["then back up",1],["then sideways",2]]:
+		await fresh()
+		var upside=0
+		for i in 160:
+			var move=Vector2(0,3.25)
+			if i>=40: move=[Vector2(sin(i*1.3),cos(i*1.7))*.5,Vector2(0,-2.) if i<70 else Vector2.ZERO,Vector2(1.2,sin(i*.7)*.2)][c[1]]
+			p.aim_motion(move*px)
+			await physics_frame
+			await process_frame
+			if g.cam.global_basis.y.y<0.: upside+=1
+		check(upside<70 and g.cam.global_basis.y.y>.2,"mouse 130 deg down %s: upside down for %.2f s"%[c[0],upside/60.])
 	# Settling: no swinging round the mark.
 	await fresh()
 	p.aim_motion(Vector2(35.*px,-8.*px))
@@ -112,7 +124,8 @@ func run():
 			if sign_was!=0. and s!=sign_was: crossings+=1
 			sign_was=s
 	check(deg(-j.basis.z,p.aim)<1.6 and crossings<=1,"settles on a 35 deg aim, %d overshoots, %.1f deg after 2.5 s"%[crossings,worst])
-	# Keys take over one axis. The instructor must not work against them, and returns gently.
+	# Keys take over one axis. The instructor must not work against them, and takes back gently. A roll leaves
+	# the aim where it was. A pull or rudder takes it along, so the nose stays where it was left (hands.gd).
 	for key in [[KEY_W,0,1.],[KEY_A,2,1.],[KEY_Q,1,1.]]:
 		await fresh()
 		for i in 30: await physics_frame
@@ -127,6 +140,7 @@ func run():
 			rate=maxf(rate,(j.basis.transposed()*j.angular_velocity)[key[1]]*key[2])
 			if key[1]==0: bank=maxf(bank,absf(j.basis.x.y))
 		var free=p.aim
+		var left_at=-j.basis.z
 		e=e.duplicate()
 		e.pressed=false
 		Input.parse_input_event(e)
@@ -137,5 +151,5 @@ func run():
 			if i<12: kick=maxf(kick,(j.angular_velocity-old).length()*60.)
 			old=j.angular_velocity
 		check(rate>[.2,.1,1.2][key[1]] and bank<.12,"key %s turns its axis at %.2f rad/s, bank stays %.2f"%[OS.get_keycode_string(key[0]),rate,bank])
-		check(p.aim==free and deg(-j.basis.z,p.aim)<4. and kick<26.,"instructor returns to the aim, %.1f deg left, strongest kick %.1f rad/s2"%[deg(-j.basis.z,p.aim),kick])
+		check((p.aim==free if key[1]==2 else deg(-j.basis.z,left_at)<12.) and deg(-j.basis.z,p.aim)<4. and kick<26.,"instructor takes back, %.1f deg from the aim, %.1f from where the key left it, strongest kick %.1f rad/s2"%[deg(-j.basis.z,p.aim),deg(-j.basis.z,left_at),kick])
 	quit(0 if ok else 1)

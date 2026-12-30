@@ -1,0 +1,74 @@
+<!doctype html><meta charset="utf-8"><title>Nightshift Studio Guide</title>
+<style>
+body{font:15px/1.55 Segoe UI,system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:28px;background:#0d1412;color:#d5e6da}
+h1,h2{color:#ffb058;line-height:1.2}h2{margin-top:34px;border-bottom:1px solid #35503f;padding-bottom:6px}h3{color:#b9f5c4;margin-bottom:4px}
+code,pre{font-family:Consolas,monospace;color:#b9f5c4}pre{background:#060b0a;border:1px solid #35503f;padding:14px;overflow:auto;border-radius:6px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #35503f;padding:6px 9px;text-align:left;vertical-align:top}th{color:#ffb058}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.box{border:1px solid #4a6b55;border-radius:6px;padding:8px 12px;background:#12201b}a{color:#86cdf2}
+</style>
+<h1>Nightshift Studio Guide</h1>
+<p>Your editing copy: <code>the NightshiftStudio folder</code> (branch <code>editor/studio</code>). Godot 4.5 stable. Paths below are inside that copy; <code>res://</code> in the Air project means the <code>air\</code> folder.</p>
+
+<h2>Daily use</h2>
+<table>
+<tr><th>To do this</th><th>Do this</th></tr>
+<tr><td>Open the project</td><td>Desktop shortcut <b>Nightshift Air (Godot)</b> or <b>Nightshift Racing (Godot)</b>.</td></tr>
+<tr><td>Play the game</td><td><b>F5</b>. Stop with <b>F8</b>. Esc opens the in-game menu.</td></tr>
+<tr><td>Jump straight into the air</td><td>Open <code>studio/flight_test.tscn</code> or <code>studio/dogfight.tscn</code>, click the root node <b>Air</b>, set aircraft / weather / runway / AI level in the Inspector, press <b>F6</b>.</td></tr>
+<tr><td>Change a number</td><td>FileSystem dock (bottom left) → open a <code>.tres</code> in <code>tuning/</code> or <code>flight/airframes/</code> → edit in the Inspector (right) → <b>Ctrl+S</b> → F5. Hover a name for help; the curved arrow restores the default.</td></tr>
+<tr><td>Edit code</td><td>Open a <code>.gd</code> file; save with <b>Ctrl+Alt+S</b>.</td></tr>
+<tr><td>See objects created while playing</td><td>While the game runs, Scene dock → <b>Remote</b>. Changes there are temporary. Note the value, stop, and type it into the <code>.tres</code>.</td></tr>
+<tr><td>Find something</td><td>Ctrl+Shift+F searches all scripts. Ctrl+Shift+O opens a scene by name. Ctrl+Alt+O opens a script.</td></tr>
+</table>
+<p><b>Values apply on the next run.</b> Saving a resource does not change a game already running.</p>
+<p><b>Editor settings are separate.</b> Runs from the editor save to <code>%APPDATA%\NightshiftAirStudio</code>, not to your installed game. While <code>tuning/editor_play.tres</code> → <i>Inspector Overrides Saved Settings</i> is on, your resources beat saved menu settings for flight tuning, camera, controls, volumes, AI level and the screen effect. Exported builds are not affected.</p>
+<p><b>Online play:</b> both players need the same flight, weapon and weather values. Test tuning offline; do not join released builds with a tuned copy.</p>
+
+<h2>Scenes and hierarchy</h2>
+<p>The game has one small scene, <code>main.tscn</code>. Almost everything is created by <code>main.gd</code> when it starts, so there is no hand-placed level to drag around.</p>
+<pre>Air (Node3D, main.gd)                 main.tscn
+├─ terrain        world/range.gd       ground, sea, airbase, plant, radar, forests
+├─ SubViewport    ── Camera3D ── sky   world/weather.gd (full-screen cloud and fog pass)
+├─ TextureRect                         shows the viewport through ui/tube.gdshader
+├─ Jet (player)   flight/jet.gd        RigidBody3D
+│   └─ Skin       flight/skin.gd       model, control surfaces, gear, flames, missing parts
+├─ DirectionalLight3D (sun)            colored by the weather preset
+├─ CanvasLayer    ── HUD ui/hud.gd ── Menu ui/panel.gd
+├─ audio          combat/radio.gd
+├─ arena          combat/arena.gd      AI jets, launchers, targets, shots, effects
+└─ pilots         network/pilots.gd    profile, friends, scores</pre>
+<h3>One physics tick (60 per second)</h3>
+<div class="flow"><span class="box">Input<br><code>flight/pilot.gd</code></span>→<span class="box">Instructor<br><code>jet.gd command()</code></span>→<span class="box">Forces<br><code>jet.gd _integrate_forces</code></span>→<span class="box">AI, weapons, damage<br><code>arena.gd tick()</code></span></div>
+
+<h2>Systems: what to open</h2>
+<table>
+<tr><th>System</th><th>Edit values</th><th>Code (under <code>air\</code>)</th></tr>
+<tr><td><b>Aircraft physics</b>: two half-wings, tail, fin, engine, wheels</td><td><code>flight/airframes/*.tres</code>, one per aircraft (16): <i>Wing</i> (lift), <i>Drag</i>, <i>Engine</i> (thrust), <i>Maneuverability</i>, <i>Afterburner</i> (duration, cooldown), <i>Thrust vectoring</i>, <i>Top Speed</i>, <i>Mass</i></td><td><code>flight/jet.gd</code>, <code>flight/airframe.gd</code>. Background: <code>docs/AIR_FLIGHT_MODEL.md</code></td></tr>
+<tr><td><b>Flight instructor and controls</b></td><td><code>tuning/controls.tres</code>: sensitivity, sticks, limiter, auto gear, instructor gains, burner relight</td><td><code>jet.gd</code> <code>command()</code> / <code>instruct()</code>, <code>flight/pilot.gd</code>, key bindings in <code>flight/controls.gd</code></td></tr>
+<tr><td><b>Camera</b></td><td><code>tuning/camera.tres</code></td><td><code>flight/pilot.gd</code> <code>camera()</code></td></tr>
+<tr><td><b>AI</b>: scores states, then flies the best one</td><td><code>tuning/ai.tres</code> (arrays are Passive, Cadet, Regular, Ace). Aggression = <i>Attack Weight</i>, burst, pause, reload</td><td><code>combat/tactics.gd</code>: <code>score()</code> chooses, <code>fly()</code> maneuvers. F3 in game shows decisions.</td></tr>
+<tr><td><b>Weapons and projectiles</b></td><td><code>combat/missiles/*.tres</code>, one per missile, bomb or rocket; <code>combat/guns/*.tres</code>, one per gun (range, speed, damage, rate, sound); <code>tuning/weapons.tres</code> (shell drop, stealth, launch, reload, decoys); per-aircraft <i>Arms</i> and <i>Stations</i> groups</td><td><code>combat/arena.gd</code> (<code>launch</code>, <code>step_shot</code>), <code>ballistics.gd</code> (lead, drop, hit test), <code>seekers.gd</code> (countermeasures), <code>stores.gd</code> (what hangs where), <code>battle.gd</code> (custom battles)</td></tr>
+<tr><td><b>Damage and detachable parts</b></td><td>Airframe <i>Toughness</i>: armor, hit boxes. Part strengths: <code>flight/hull.gd</code></td><td><code>hull.gd</code> (8 parts), <code>arena.gd</code> <code>damage</code>/<code>condition</code>/<code>shed</code>, <code>skin.gd</code>, <code>combat/wreck.gd</code></td></tr>
+<tr><td><b>Clouds, lighting, fog</b></td><td><code>tuning/weather.tres</code>: cloud size, thickness, density, altitude offset, sun, haze, mist. Expand <i>Skies</i> for each weather's colors, cover, base and sun angle</td><td><code>world/weather.gd</code>, <code>world/sky.gdshaderinc</code> (cloud shape; keep in step with <code>bank()</code>), <code>world/air.gdshader</code></td></tr>
+<tr><td><b>Terrain and test grounds</b></td><td>Constants at the top of <code>world/range.gd</code>. Trucks and boards: <code>arena.gd</code> <code>range_targets()</code></td><td><code>world/range.gd</code>; buildings are generated by <code>tools/build_base.gd</code> into <code>assets/world/*.res</code></td></tr>
+<tr><td><b>HUD and menus</b></td><td><code>tuning/hud.tres</code>: colors, opacity, screen effect</td><td><code>ui/hud.gd</code> (drawn in code, 1280×720 grid), <code>ui/layout.gd</code> (window sizes, which edge things stick to), <code>ui/panel.gd</code> (menus, hangar, test range)</td></tr>
+<tr><td><b>Audio</b></td><td><code>tuning/audio.tres</code>: music, engine, effects, each sound</td><td><code>combat/radio.gd</code>; files in <code>assets/</code></td></tr>
+<tr><td><b>Shaders</b></td><td>Open in the shader editor</td><td><code>world/*.gdshader</code>, <code>vendor/aircraft.gdshader</code>, <code>vendor/exhaust.gdshader</code>, <code>combat/puff_*.gdshader</code></td></tr>
+</table>
+
+<h2>Multiplayer</h2>
+<div class="flow"><span class="box">Guest: inputs only</span>→<span class="box">Host: simulates everything</span>→<span class="box">Snapshots back</span>→<span class="box">Guest: blends own jet, predicts others</span></div>
+<p>Online rooms: WebRTC, set up through MQTT. <code>network/p2p_session.gd</code> (extends <code>network/session.gd</code>, which also serves LAN and old codes) · shared transport <code>p2p/</code> · packet format <code>network/p2p_codec.gd</code> · checks <code>network/net_guard.gd</code> · native library <code>addons/webrtc_native/</code>. <code>air\p2p</code> must stay identical to the root <code>p2p</code>. See <code>NETWORK_SECURITY.md</code>.</p>
+
+<h2>Racing and the launchers</h2>
+<p><b>Racing</b> is the Godot project at the folder root: <code>main.tscn</code> → <code>race.gd</code>; physics <code>drive.gd</code>, <code>chassis.gd</code>; cars <code>cars.gd</code>; tracks <code>course.gd</code>, <code>world.gd</code>; menus <code>garage_ui.gd</code>; sound <code>sound.gd</code>; multiplayer <code>duel.gd</code>, <code>p2p_grid.gd</code>. F5 runs it.</p>
+<p><b>The launchers are not Godot projects.</b> Windows: <code>launcher\</code> (C# / WPF). Android: <code>android-launcher\</code> (Java). The launcher shortcut opens the source folder.</p>
+
+<h2>Working alongside Claude and Codex</h2>
+<ol>
+<li>Save everything first: <b>Ctrl+Shift+Alt+S</b> (scenes), <b>Ctrl+Alt+S</b> (script), <b>Ctrl+S</b> (resource).</li>
+<li>Ask the agent to work in <code>the NightshiftStudio folder</code>. It is told (in <code>AGENTS.md</code>) to commit your saved changes before editing and never to discard them.</li>
+<li>Do not edit the same file while an agent is working. If Godot says a file changed on disk, choose <b>Reload</b> only if you have no unsaved edits in it.</li>
+<li>To keep your own changes: in a terminal there, <code>git add -A</code> then <code>git commit -m "Tuning"</code>.</li>
+<li>Other folders (<code>NightshiftSimcade</code> and the rest) are other branches; leave them alone.</li>
+</ol>

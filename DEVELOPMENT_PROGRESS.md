@@ -4,6 +4,90 @@ Branch `gameplay/air-simcade-overhaul`, from main at 1.9.0. Only `air/`, the Doc
 
 Read [the flight model](docs/AIR_FLIGHT_MODEL.md) first. Pictures: [before and after](docs/air/before_after.jpg), [scenes](docs/air/scenes.jpg).
 
+## Owner's playtest list, 2026-12-30 (branch `editor/studio`, Air 1.11.0)
+Room build 26. Flight changed, so older builds cannot join.
+
+- **Aim ring while tracking**: when tracking ended, the ring was held to each edge of the screen separately, which put it into a corner, and the camera whipped round. It now glides along an oval, also straight behind the camera. The view turns to a target and back at `track_turn_rate` at most, and the mouse directions no longer turn over when the aim is steep. Mouse movement is ignored for 60 ms after the menu or another window. Test: `tests/tracking.gd`.
+- **Racing 1.9.1**: the IP notice ignored fingers on Android, because Racing turns mouse emulation off there and dialog buttons only listen to a mouse. Test: `notice_test.gd` in a window.
+- The Docker allow list missed the gun, missile, engine and warning sound folders. Check it whenever Air gets a new folder.
+
+- **Target key** takes the enemy nearest to the pointer. Again within 2.2 s: the next nearest (`next_target_seconds`).
+- **Thrust to weight** from the real aircraft, lift drag refitted to the published F-16 turns. Details and which numbers are estimates: flight model document.
+- **Fixed**: past Mach 0.98 the throttle did nothing. SPECTRE sped up at idle.
+- **Vertical**: over the top with the mouse as quick as with the stick. DART from straight up at 360 km/h: 12.1 s before, 5.6 s now.
+- **Hand flying** takes the aim along, also in free look and while vectoring.
+- **Vectoring**: a flip goes round in about 5 s without a stop (before 7 to 11 s, 3 s of it standing still). Locked with a message where it would break the g limit.
+- **Chat and invites** over the flight picture (`ui/comms.gd`): Enter writes, J and N answer an invite.
+- Propeller aircraft lift their nose properly on takeoff, and the gear comes up on a positive climb.
+- Tests added: `pointing`, `hands`, `power`, `comms`. Changed because the wanted behaviour changed: `cursor_flight` (nose stays), `energy` and `aero` (thrust), `landing` (steadier test pilot).
+- Not tested: a real online match, a physical phone, a physical controller, Docker and Android builds.
+
+## Combat sandbox, 2026-12-29 (branch `editor/studio`, not released)
+Sixteen aircraft, weapons that hang on the aircraft, custom battles and new countermeasure rules. How to reuse the parts: [REUSABLE_SYSTEMS.md](REUSABLE_SYSTEMS.md). Rooms use build 25 and cannot be joined by any earlier version.
+
+- **Aircraft**: 13 new, from propeller fighters to stealth, each with its own flight file. Propellers have their own thrust model. Clean Raven, Warden and Gnat fly exactly as before (same test, same numbers). Weapons outside add a little drag.
+- **Weapons**: ten carried types in `combat/missiles/`. They hang on real stations, leave from there by rail or drop, come out of bays on stealth aircraft, and are lost with the wing. Stations reload slowly in flight.
+- **Countermeasures**: no chance any more. Timing windows, engine heat, crossing the path and a last-moment turn fill a meter. The HUD shows seconds, window and meter, and says why a defence worked or failed.
+- **Custom battle** page: 12 ready-made fights and every setting. In flight: Backspace starts again, `[` `]` change aircraft, K changes weapons.
+- **Hangar**: by generation, turning model with its weapons, ratings, weapon choice.
+- **AI**: handles every type, picks weapons, uses the same countermeasure rules, knows teams.
+- **Sound**: separate propeller, turbojet and turbofan recordings, rotary gun, launches, metal stress, hangar music. All new recordings are CC0.
+
+| Same-skill fight, 3 against 3, 60 s | Kills | Attacking | Leaving |
+|---|---|---|---|
+| BRONCO v WASP | 4 / 7 | 70% | 4% |
+| SABLE v DART, cannon | 4 / 5 | 67% | 0% |
+| MULE v DART, early missiles | 4 / 5 | 68% | 3% |
+| RAVEN v FALCHION | 11 / 5 | 73% | 5% |
+| SPECTRE v BOREAL | 5 / 3 | 63% | 9% |
+| Ace v Cadet, BRONCO, cannon | 15 / 0 | 97% | 1% |
+| Ace v Cadet, RAVEN, missiles | 5 / 3 | 76% | 0% |
+
+One run each (`tests/eras.gd`). Another starting distance moves these by several kills: RAVEN v FALCHION also ended 6 / 8.
+
+### Screen sizes and thrust vectoring, 2026-12-29 (room build 23)
+- **Any window from 640 × 360 to 2560 × 1440, any shape.** Settings > Screen has window, full screen and a resolution list; F11 switches. The choice is saved at once. The 3D view now has the window's own shape and pixels times *3D sharpness*. Before, it was always 1280 × 720 or less. HUD groups, menu and touch buttons keep to their edges (`ui/layout.gd`). Screens above 2K are filled, with the 3D view held at 2K pixels. Phones keep the old pixel count.
+- **Thrust vectoring** on SPECTRE and BOREAL, with post-stall, manual nozzles and off. See [the flight model](docs/AIR_FLIGHT_MODEL.md). Other aircraft are unchanged.
+- At 125 m/s SPECTRE and BOREAL point at a target overhead in 1.2 s with post-stall. Without it BOREAL needs 3.1 s, and SPECTRE did not get there in 3.3 s.
+- GPU time on the development PC: 1920 × 1080 HIGH 1.0 ms, 2560 × 1440 HIGH 1.4 ms, 2560 × 1440 ULTRA 3.0 ms.
+- Tested: `vectoring`, `look_screens` (seven window sizes, with pictures), full screen on a 1920 × 1200 display, the windowless flight, input, menu and AI tests, `combat_net`, `damage_net`, `versions`, `capacity`, `p2p_rooms`. Not tested: Android (including camera notches), a physical controller, a real 2K monitor (the 2K window was larger than the display).
+
+### Stealth, guns, nozzles by stick, warnings and speed, 2026-12-29 (room build 24)
+From the owner's list after trying the build. Details: [the flight model](docs/AIR_FLIGHT_MODEL.md).
+- **Camera** no longer stays upside down after pointing down past vertical and back up. It waited until the mouse was completely still.
+- **Stealth aircraft** cannot be marked, locked or seen on radar beyond 3 to 4 km until a bay opens or a missile leaves.
+- **Thrust vectoring**: hold Space (LB and RB) and pitch and roll point the engines. This replaces U, J, I and MANUAL. Space no longer fires; the left mouse button does. Saved bindings move only where they still had the old default.
+- **Guns**: nine kinds in `combat/guns/`, two kinds on GNAT, KESTREL, WASP and CICADA. Key 1 chooses both, first or second. Shells burst.
+- **Sound**: growl, radar tones, four warning tones, PULL UP voice, new machine gun, cannon, rotary and shell recordings, all CC0.
+- **Speed**: up to 2240 km/h, about 85 percent of the real aircraft. Map size unchanged.
+- **LAN**: a single press of flare, chaff or missile was sometimes lost with its packet. It is now sent four times.
+- Flight tests with new limits because of the speed: `energy` (terminal dive 440 m/s), `envelope` (top Mach follows `dash`), `burner` (endurance measured below 210 m/s, plus a supersonic check).
+- Tested: every windowless and LAN test, `p2p_rooms` with four pilots, pictures of the HUD. Not tested: by ear or by a player, a physical controller, Android, the network lab, the Docker build.
+
+### Second playtest list, 2026-12-29 (room build 25)
+- **Tracking**: the aim ring no longer sticks to the screen edge. It slides on an oval around the middle.
+- **Heat tones**: four fifths of the growl lay below 150 Hz, where small speakers play nothing. Both heat tones are remade higher and louder (`tools/growl.gd`).
+- **Airstrip**: the black streaks were paving layers 3 cm apart fighting in the depth buffer. Fixed in `world/structure.gdshader`, the mesh is unchanged.
+- **Stealth plate** with who sees you, and a ring on the radar.
+- **PULL UP voice** only on RAVEN, SPECTRE and SHRIKE. No source was found that confirms the exact words for each type, so this is a judgement.
+- **Guns**: own tracers per gun, own barrels per kind. Before, both kinds shared one counter and fired from the wrong side. KESTREL has four machine guns, so twice the machine gun rate.
+- **Heat missiles**: shorter range at a cold nose, blinded by the sun, lost in cloud.
+- AI fights over five seeds stay even. SPECTRE v BOREAL has fewer kills, 52 against 69, RAVEN v FALCHION more, 59 against 48.
+- Tested: the windowless tests, the LAN tests, `p2p_rooms`, `traverse` in a window, pictures. `duel_ui` fails, and did before these changes. `invites` and `profile` were not run because they use the public relay. Not tested: by ear, by a player, Android, the network lab, the Docker build.
+
+**Tested**: all windowless tests in `air/tests`, the LAN tests, `p2p_rooms` with four pilots and `combat_net`. Nine aircraft in one fight: 1.2 ms GPU, 3.5 ms physics on the development PC. Video memory at the menu 73 MB (54 before).
+
+**Not tested**: Android, a physical controller or phone, two homes, the Docker build, the network lab. Sounds were checked by numbers, not by ear. Nobody has played this yet, so balance is a first guess.
+
+**Known limits**
+- `.dockerignore` does not yet list the folders added in this sandbox, so a Docker build would leave files out, as in 1.10.0. Complete it before any release build.
+- Restart and the aircraft and weapon shortcuts have no touch button. Touch uses the menu.
+- The new models keep their authors' markings, including national ones and `U.S. AIR FORCE` on the SABLE. Decide before a release.
+- Custom battles are solo only. A room uses each pilot's own aircraft and weapons.
+- `assets/launch.wav` is no longer used.
+
+**Next**: the owner's playtest (countermeasure windows, propeller feel, balance), then Android, then the rest of the list under Next below.
+
 ## After the first playtest
 The owner liked the flight feel, clouds and visuals, so those are unchanged. Changed: mouse aim and camera, bindings, afterburner endurance, AI, shell drop and HUD marks, decoys and missiles, combat sound. [The flight model document](docs/AIR_FLIGHT_MODEL.md) explains each.
 

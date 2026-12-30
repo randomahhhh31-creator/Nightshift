@@ -5,6 +5,7 @@ func check(cond,title):
 	ok=ok and cond
 func _initialize(): call_deferred("run")
 func run():
+	root.size=Vector2i(1280,720) # A headless window starts square
 	var g=preload("res://main.tscn").instantiate()
 	root.add_child(g)
 	var p=g.pilot
@@ -65,6 +66,14 @@ func run():
 	p.event(g,e)
 	for i in 85: p.camera(g,dt)
 	check(p.locked and (-g.cam.global_basis.z).dot(g.cam.position.direction_to(t.position))>.99 and j.aim==before,"track behind without steering")
+	var full=Vector2(1280,720)
+	var ok_oval=true
+	for i in 24:
+		p.aim=g.cam.global_basis*Vector3(sin(i*TAU/24.),cos(i*TAU/24.),.3).normalized()
+		for n in 90: p.mark(g,dt,false)
+		ok_oval=ok_oval and p.mark_at[1] and Rect2(Vector2.ZERO,full).grow(-110.).has_point(p.mark_at[0])
+	p.aim=before
+	check(ok_oval,"the aim ring stays off the screen edges while tracking")
 	t.hide()
 	p.camera(g,dt)
 	check(not p.locked,"loss of target")

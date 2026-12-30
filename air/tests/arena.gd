@@ -22,7 +22,7 @@ func run():
 	for i in 60: await physics_frame
 	print("lock ",a.lock," density ",a.vis)
 	g.action("fire")
-	check(a.ammo[1]==7,"heat launch")
+	check(a.ammo[1]==a.loadout(p)[1]-1,"heat launch")
 	for i in 210: await physics_frame
 	check(ai.deaths==1 and p.kills==1,"air intercept, hull %.0f shots %s parts %s"%[ai.hp,a.shots.map(func(s): return [s.kind,s.life,s.target!=null,s.node.position.distance_to(ai.position)]),ai.hull.part])
 	for i in 240: await physics_frame
@@ -34,7 +34,7 @@ func run():
 	s.node.position=site.position+Vector3.UP*110
 	s.v=Vector3.DOWN*80
 	for i in 100: await physics_frame
-	check(not site.visible,"bomb splash")
+	check(not site.visible,"bomb splash %s"%[[s.node.position if is_instance_valid(s.node) else null,site.position,s.life,s.v,s.m.title]])
 	a.launch(ai,2,p,-ai.basis.z)
 	g.action("chaff")
 	g.action("flare")

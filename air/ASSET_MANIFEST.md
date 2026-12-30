@@ -8,6 +8,28 @@ Acquired files. Runtime wiring verified separately in TEST_RESULTS. All paths re
 - hud.ttf · [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) by Carrois Type Design, SIL OFL 1.1, unchanged. License in vendor/ShareTechMono-OFL.txt.
 - sam.glb · [Missile Launcher Tank](https://opengameart.org/content/missile-launcher-tank) by mutantleg, CC0. [OBJ archive](https://opengameart.org/sites/default/files/launcher_tank.zip). Combined launcher and hull, rotated and scaled to 38 m, textures repacked.
 - rock.jpg · Rocky Terrain 02 by Amal Kumar, [Poly Haven](https://polyhaven.com/a/rocky_terrain_02) [1K JPEG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg), CC0, unchanged.
+## Aircraft and weapons added for the combat sandbox
+All [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from Sketchfab. Attribution required. The in-game names are fictional and no endorsement is implied. Built by tools/roster.py and tools/roster.json. Changed: cut into parts that can break off, control surfaces and propellers separated, decimated, scaled, repainted into one reduced atlas, and a far model made. The .jpg files beside the models come from them and follow the same license.
+- spectre.glb and spectre_far.glb · [F22 Raptor](https://sketchfab.com/3d-models/f22-raptor-746d5c554785437cbf5b63e3552856ef) by PedroRB.
+- shrike.glb and shrike_far.glb · [Low poly 1:1 USAF F35A](https://sketchfab.com/3d-models/low-poly-11-usaf-f35a-dc727cb5c1404f26b3a29a7e2d50bb2b) by Yi Tsung Lee.
+- boreal.glb and boreal_far.glb · [SUKHOI Su-57 PAK FA Low poly](https://sketchfab.com/3d-models/sukhoi-su-57-pak-fa-low-poly-f2364eca8001435b92a9e2e463e17aba) by Med_Mercenary.
+- longbow.glb and longbow_far.glb · [J20 V1](https://sketchfab.com/3d-models/j20-v1-860942b0faaa4ec693f7bda7fb4fb2da) by user 56665793.
+- orca.glb and orca_far.glb · [Su34](https://sketchfab.com/3d-models/su34-1c94f436be51453fa598e9eab50eb0a7) by manilov.ap.
+- falchion.glb and falchion_far.glb · [Mig29](https://sketchfab.com/3d-models/mig29-824b341826474fa483dcbc0fa3b15fb0) by manilov.ap.
+- mule.glb and mule_far.glb · [F4](https://sketchfab.com/3d-models/f4-f7d8189af9fb40db9b4968830aabe29e) by manilov.ap.
+- dart.glb and dart_far.glb · [MIG-21 Fishbed - cold war era fighter - free](https://sketchfab.com/3d-models/mig-21-fishbed-cold-war-era-fighter-free-18927e007c3b47ed9e676f88b4adb578) by NETRUNNER_pl.
+- sable.glb and sable_far.glb · [F86](https://sketchfab.com/3d-models/f86-e1cd8975123a47599423e4da19a8910b) by manilov.ap.
+- bronco.glb and bronco_far.glb · [P-51 Mustang](https://sketchfab.com/3d-models/p-51-mustang-36f0f3e71d2a4c18b479db1ae8f9e7a7) by UlissesVinicios.
+- kestrel.glb and kestrel_far.glb · [Low Poly Spitfire](https://sketchfab.com/3d-models/low-poly-spitfire-a0d1630c64fc4b808347d7058d85aede) by Daniel Campos.
+- wasp.glb and wasp_far.glb · [Bf109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) by manilov.ap.
+- cicada.glb and cicada_far.glb · [A6m3](https://sketchfab.com/3d-models/a6m3-5db42f9a1fda4c5492561b61f87a9058) by manilov.ap.
+
+Weapon models are in assets/weapons, built by tools/stores.py. Changed: single weapons taken from the packs, decimated where needed, scaled and repainted.
+- weapons: ember, scorpion, dragonfly, anvil and heron · [Simple GameReady Weapons for Fighter Jet Games](https://sketchfab.com/3d-models/simple-gameready-weapons-for-fighter-jet-games-4c231dda5e8a4db39c2f53c3e16f57e9) by ekmekarasikodlamaytb.
+- weapons: adder · [AIM-9 missile](https://sketchfab.com/3d-models/aim-9-missile-caaf15b49bac4144b6c6be577c2b872a) by rickslash.
+- weapons: beagle · [Game Ready Low Poly R-33](https://sketchfab.com/3d-models/game-ready-low-poly-r-33-1f9108d505b245bfa225a44af41e554e) by Mustafa Garip.
+- weapons: lance and hornet · [AIM-120 AMRAAM missile](https://sketchfab.com/3d-models/aim-120-amraam-missile-e52d37a110004e1480465bc6b0943ebc) by rickslash.
+- weapons: pike · [AIM-120C AMRAAM](https://sketchfab.com/3d-models/aim-120c-amraam-62b79b0f76e44684ad43adcc2ae3cdb9) by Pippa.
 ## Audio
 Files unchanged except renaming and engine import. Playback levels and pitch adjusted in game.
 - music_patrol.ogg · [Morbid Technology](https://opengameart.org/content/morbid-technology) by Tsorthan Grove, CC0.
@@ -27,6 +49,25 @@ Files unchanged except renaming and engine import. Playback levels and pitch adj
 - boom/kill_1.mp3 · [Chunky Explosion](https://opengameart.org/content/chunky-explosion) by Joth, CC0.
 - boom/kill_2.wav, kill_3.wav, ground_1.wav, ground_2.wav and far_2.wav · [9 Explosion Sounds](https://opengameart.org/content/9-explosion-sounds) by Unnamed (Viktor.Hahn@web.de), CC BY-SA 3.0. Originals explosion08, 02, 07, 03 and 06. Keep these recordings under that license, like blast.wav.
 - lock.wav and switch.wav · [Interface Beeps](https://opengameart.org/content/interface-beeps) by Bart, [beep-15 and beep-07](https://opengameart.org/sites/default/files/beeps.zip), CC0.
+### Recordings added for the combat sandbox
+All CC0 from Freesound, taken from the MP3 previews. Cut, looped and levelled by tools/cut_sounds.py.
+- engines/prop.ogg · [merlin engine](https://freesound.org/s/276597/) by squashy555.
+- engines/turbojet.ogg · [Afterburner sound](https://freesound.org/s/104883/) by StoneyJ.
+- music_hangar.ogg · [Eerie Sci-Fi Industrial Ambience](https://freesound.org/s/401588/) by DeVern.
+- boom/rotary_1.ogg to rotary_4.ogg, rotary_loop.ogg and rotary_end.ogg · [M61A2 Minigun](https://freesound.org/s/611449/) by Seidhepriest.
+- boom/mg_1.ogg to mg_3.ogg · [50 Cal Machine Gun](https://freesound.org/s/239138/) by qubodup, who asks for a link to the page.
+- boom/cannon_1.ogg to cannon_3.ogg · [Autocannon Three Shot Burst](https://freesound.org/s/854186/) by qubodup.
+- boom/shell_1.ogg to shell_3.ogg · [explosion_near](https://freesound.org/s/587180/) by derplayer.
+- warn/growl.wav · [SideWinderGrowl](https://freesound.org/s/569666/) by FrazierWing. Raised and sharpened by `tools/growl.gd` so that small speakers can play it. Recording: tools/kit/growl.ogg.
+- warn/pull_up.ogg · [Pull Up Warn](https://freesound.org/s/203541/) by KIZILSUNGUR.
+- warn/radar_on_you.ogg · [missile lock on sound](https://freesound.org/s/189327/) by Alxy.
+- warn/radar_launch.ogg · [Missile Lock Warning](https://freesound.org/s/882940/) by Qvantor.
+- warn/heat_on_you.wav · made by `tools/growl.gd` from the same growl and [lock on](https://freesound.org/s/467881/) by SamsterBirdies. Recordings: tools/kit/growl.ogg and heat_on_you.ogg.
+- warn/radar_ping.ogg · [Radar Contact Alert](https://freesound.org/s/883518/) and warn/radar_lock.ogg, radar_hold.ogg · [Target Acquired Lock Beeps](https://freesound.org/s/883522/) by Qvantor.
+- boom/launch_1.ogg · [Rocket Launch](https://freesound.org/s/521377/) by Jarusca.
+- boom/launch_2.ogg · [Rocket Launch](https://freesound.org/s/840511/) and boom/launch_big.ogg · [M142 HIMARS Rocket Launch 8](https://freesound.org/s/854476/) by qubodup.
+- boom/rocket.ogg · [missile-launch](https://freesound.org/s/458669/) by jorgerosa.
+- boom/stress_1.ogg to stress_3.ogg · [Long Metal creaking](https://freesound.org/s/878048/) by AyaDrevis.
 ## Effects
 - fire_01.png, flare_01.png, smoke_02.png, trace_01.png · [Particle Pack](https://opengameart.org/content/particle-pack-80-sprites) by Kenney Vleugels (Kenney.nl), [archive](https://opengameart.org/sites/default/files/kenney_particlePack.zip), CC0. Source PNGs unchanged. Attribution optional. Filter credits in vendor/Kenney-LICENSE.txt.
 

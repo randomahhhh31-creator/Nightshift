@@ -8,6 +8,20 @@ var rpc_limit=Guard.new()
 var expires_at=0
 var connect_ms=0
 var warning:ConfirmationDialog
+# Phones send fingers and no mouse (project.godot), but the buttons of a dialog only listen to a mouse. While
+# one is open, fingers count as a mouse too. The buttons are also made big enough to hit.
+func present():
+	warning.add_theme_constant_override("buttons_min_height",72)
+	warning.add_theme_constant_override("buttons_min_width",220)
+	warning.add_theme_constant_override("buttons_separation",40)
+	for b in [warning.get_ok_button(),warning.get_cancel_button()]: b.add_theme_font_size_override("font_size",22)
+	warning.get_label().add_theme_font_size_override("font_size",20)
+	var fingers=Input.emulate_mouse_from_touch
+	Input.emulate_mouse_from_touch=true
+	warning.tree_exited.connect(func(): Input.emulate_mouse_from_touch=fingers)
+	warning.popup_centered()
+func asking(): return is_instance_valid(warning) and not warning.is_queued_for_deletion()
+func dismiss(): if asking(): warning.queue_free()
 func confirm_direct(host):
 	if is_instance_valid(warning): return
 	warning=ConfirmationDialog.new()
@@ -20,7 +34,7 @@ func confirm_direct(host):
 	warning.confirmed.connect(func():
 		warning.queue_free()
 		if panel and not peer and not relay and original==code: connect_room(host,false,true))
-	warning.popup_centered()
+	present()
 
 var game
 var peer
@@ -231,7 +245,7 @@ func direct_notice(as_host):
 		warning.queue_free()
 		Config.mark_notice()
 		if not peer and not relay and original==code: open_direct(as_host))
-	warning.popup_centered()
+	present()
 func connect_room(as_host,large=false,consent=false):
 	if (as_host and not Config.legacy() and not test_loopback) or (not as_host and code.begins_with("FD12")):
 		open_direct(as_host)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="23 MM"
+brief="Heavy shell for its size, a little slow."
+kind=1
+muzzle_speed=710.0
+reach=1100.0
+life=2.25
+damage=25.0
+far_damage=0.95
+spread=1.9
+delay=0.15
+size=1.25
+sound=2
+pitch=1.0
+tracer=Color(0.55, 1, 0.42, 1)

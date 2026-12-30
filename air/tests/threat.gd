@@ -22,7 +22,7 @@ func run():
 	var found=false
 	var warning=false
 	var locked=false
-	var released=false # Whether it works is chance, see seekers.gd. Here it only has to arrive in time.
+	var released=false # seekers.gd tests whether it works. Here it only has to arrive in time.
 	for i in 270:
 		await physics_frame
 		if g.arena.get("targeted"): locked=true
@@ -31,7 +31,7 @@ func run():
 		if g.arena.danger and not warning:
 			warning=true
 			g.action("chaff")
-		if h.net.slots.values()[0].decoys[1]==9 and a.shots.any(func(s): return s.owner==site): released=true
+		if h.net.slots.values()[0].jet.stores.decoys[1]==9 and a.shots.any(func(s): return s.owner==site): released=true
 	var radar=g.arena.contacts().any(func(c): return c.node==g.actors[0] and c.air)
 	var ok=radar and found and warning and locked and released and not h.arena.danger
 	print("Guest SAM target ",found," warning ",warning," lock ",locked," chaff in time ",released," radar ",radar," pass ",ok)

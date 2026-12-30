@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://combat/gun.gd" id="1"]
+[resource]
+script=ExtResource("1")
+title="20 MM"
+brief="Explosive shells, few of them."
+kind=1
+muzzle_speed=840.0
+reach=900.0
+life=1.8
+damage=24.0
+far_damage=0.9
+spread=1.8
+delay=0.17
+size=1.1
+sound=2
+pitch=1.12
+tracer=Color(1, 0.72, 0.3, 1)

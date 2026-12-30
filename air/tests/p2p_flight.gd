@@ -139,7 +139,7 @@ func run():
 		DirAccess.rename_absolute(opt.share+".tmp",opt.share+".truth")
 		result.hits=n.landed
 		var d=n.slots.values()[0]
-		result.rounds=d.jet.frame.rounds-d.ammo[0]
+		result.rounds=d.jet.stores.room(0)-d.jet.stores.count(0)
 		result.late_inputs=n.underruns
 		await create_timer(3.).timeout
 	else:

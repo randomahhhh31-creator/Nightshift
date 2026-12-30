@@ -1,0 +1,125 @@
+[gd_resource type="Resource" load_steps=16 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/boreal.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/boreal_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_30.tres" id="g1"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-0.42, -0.55, -3.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(0.42, -0.55, -3.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-0.42, -0.5, 1.6)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(0.42, -0.5, 1.6)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(-2.4, -0.12, 0)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s5"]
+script=ExtResource("4")
+at=Vector3(2.4, -0.12, 0)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s6"]
+script=ExtResource("4")
+at=Vector3(-3.6, -0.64, 0.38)
+holds=7
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s7"]
+script=ExtResource("4")
+at=Vector3(3.6, -0.64, 0.38)
+holds=7
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s8"]
+script=ExtResource("4")
+at=Vector3(-4.8, -0.52, 1.28)
+holds=1
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s9"]
+script=ExtResource("4")
+at=Vector3(4.8, -0.52, 1.28)
+holds=1
+usual=1
+drop=0.36
+[resource]
+script=ExtResource("1")
+title="BOREAL"
+role="STEALTH INTERCEPTOR"
+brief="The most agile of the stealth jets and the easiest of them to see. Bays in line under the belly."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.38, 0.38, 0.38, 1)
+era=4
+engine_name="TWIN TURBOFAN"
+mass=19800.0
+inertia=Vector3(296400, 343700, 70700)
+area=67.0
+span=14.0
+chord=5.6
+lift=4.2
+lift_max=1.68
+stall=30.0
+drag=0.0212
+induced=0.12
+brake=0.085
+thrust=142000.0
+spool_up=2.2
+spool_down=3.4
+nozzles=Array[Vector3]([Vector3(-1.45, -0.05, 6.15), Vector3(1.45, -0.05, 6.15)])
+vector_pitch=16.0
+vector_yaw=13.0
+vector_hinge=5.15
+post_stall=75.0
+post_stall_rate=1.35
+afterburner=2.01
+burner_time=18.0
+burner_cool=29.0
+max_g=9.0
+response=4.8
+roll_rate=2.8
+wheels=Array[Vector3]([Vector3(0, -1.65, -6.41), Vector3(-2.24, -1.65, 0.9), Vector3(2.24, -1.65, 0.9)])
+armor=1.08
+boxes=Array[AABB]([AABB(-1.5, -0.93, -12.32, 3, 1.97, 14.32), AABB(-7, -0.23, -3.57, 4.2, 0.64, 8.01), AABB(2.8, -0.23, -3.57, 4.2, 0.64, 8.01), AABB(-4.99, -0.23, 2.82, 2.99, 0.73, 3.6), AABB(2, -0.23, 2.82, 2.99, 0.73, 3.6), AABB(-3.61, 0.43, 1.67, 7.22, 1.9, 3.05), AABB(-2.8, -0.72, 1.91, 5.6, 1.33, 5.61), AABB(-1.2, -0.74, -6.56, 2.4, 1.23, 2.4)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7"), SubResource("s8"), SubResource("s9")])
+weapons=PackedInt32Array(6, 7, 2, 10, 9, 3)
+flares=12
+chaff=10
+radar_sign=0.4
+heat_sign=1.0
+engine_pitch=0.94
+cannon=ExtResource("g1")
+cannon_at=Array[Vector3]([Vector3(1.1, 0.5, -4)])
+cannon_rounds=220
+dash=1.75
+dash_low=1.14
+cruise=1.30
+stealth_range=4000.0

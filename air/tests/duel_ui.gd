@@ -29,11 +29,11 @@ func run():
 	for i in 90:
 		await physics_frame
 		seeking=seeking or a.cue_key=="radar_seek"
-	var ok=seeking and a.cue_key=="radar_ready" and a.lock>=1.25 and g.cam.fov<27.
+	var ok=seeking and a.cue_key=="radar_lock" and a.lock>=1.25 and g.cam.fov<27.
 	print("Radar ",ok," ",a.cue_key," fov ",g.cam.fov)
 	await capture("ready")
 	g.action("fire")
-	ok=ok and a.ammo[2]==5
+	ok=ok and a.ammo[2]==a.loadout(g.player)[2]-1
 	for i in 220:
 		await physics_frame
 		if not t.visible: break

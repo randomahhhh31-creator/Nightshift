@@ -1,0 +1,109 @@
+[gd_resource type="Resource" load_steps=14 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/longbow.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/longbow_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/rotary_20.tres" id="g1"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-0.35, -0.8, -1.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(0.35, -0.8, -1.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-0.95, -0.8, -1.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(0.95, -0.8, -1.2)
+mount=3
+holds=6
+usual=2
+drop=0.0
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(-1.9, 0, -3)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s5"]
+script=ExtResource("4")
+at=Vector3(1.9, 0, -3)
+mount=3
+holds=1
+usual=1
+drop=0.0
+[sub_resource type="Resource" id="s6"]
+script=ExtResource("4")
+at=Vector3(-3.4, -0.34, 1.91)
+holds=7
+usual=2
+drop=0.36
+[sub_resource type="Resource" id="s7"]
+script=ExtResource("4")
+at=Vector3(3.4, -0.34, 1.91)
+holds=7
+usual=2
+drop=0.36
+[resource]
+script=ExtResource("1")
+title="LONGBOW"
+role="STEALTH LONG RANGE"
+brief="A long, fast hunter with canards. Wins from far away and dislikes slow turning fights."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.36, 0.36, 0.36, 1)
+era=4
+engine_name="TWIN TURBOFAN"
+canard=true
+mass=20200.0
+inertia=Vector3(369100, 428000, 64100)
+area=61.0
+span=13.2
+chord=5.9
+lift=4.0
+lift_max=1.5
+stall=26.0
+drag=0.0195
+induced=0.15
+brake=0.085
+thrust=146500.0
+spool_up=2.1
+spool_down=3.3
+nozzles=Array[Vector3]([Vector3(-0.8, -0.08, 7.2), Vector3(0.8, -0.08, 7.2)])
+afterburner=2.07
+burner_time=24.0
+burner_cool=34.0
+max_g=8.2
+response=4.2
+roll_rate=2.5
+wheels=Array[Vector3]([Vector3(0, -1.85, -7.36), Vector3(-2.11, -1.85, 1.9), Vector3(2.11, -1.85, 1.9)])
+armor=1.05
+boxes=Array[AABB]([AABB(-1.5, -1.13, -14.16, 3, 2.27, 17.16), AABB(-6.6, -0.04, -1.81, 4.22, 0.84, 7.53), AABB(2.24, -0.04, -1.81, 4.36, 0.84, 7.53), AABB(-3.85, 0.3, -6.09, 1.9, 0.28, 2.73), AABB(1.95, 0.3, -6.09, 1.9, 0.28, 2.73), AABB(-3.48, 0.8, 4.4, 6.96, 1.82, 2.66), AABB(-3.4, -0.97, 3, 6.8, 1.77, 4.76), AABB(-1.2, -0.9, -6.98, 2.4, 1.44, 2.4)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5"), SubResource("s6"), SubResource("s7")])
+weapons=PackedInt32Array(7, 6, 10, 2, 3)
+flares=10
+chaff=12
+radar_sign=0.3
+heat_sign=1.0
+engine_pitch=0.9
+cannon=ExtResource("g1")
+cannon_at=Array[Vector3]([Vector3(0, -0.5, -5)])
+cannon_rounds=250
+dash=1.85
+dash_low=1.14
+cruise=1.15
+stealth_range=3500.0

@@ -54,16 +54,16 @@ func run():
 		a.launch(p,0,t,Vector3.FORWARD)
 		var s=a.shots.back()
 		s.node.position=p.position
-		s.v=p.linear_velocity+Vector3.FORWARD*a.Shot.MUZZLE
+		s.v=p.linear_velocity+Vector3.FORWARD*p.stores.main_gun().muzzle_speed
 		var shooter=p.position
 		t.position=Vector3(0,9000,0)
 		while shooter.distance_to(s.node.position)<far:
 			a.step_shot(s,1./60.)
 			shooter+=p.linear_velocity/60.
 		fall[far]=3000.-s.node.position.y
-		var mark=.5*a.Shot.FALL*pow(far/a.Shot.MUZZLE,2.) # What the HUD draws under the nose cross
+		var mark=.5*a.Shot.FALL*pow(far/p.stores.main_gun().muzzle_speed,2.) # What the HUD draws under the nose cross
 		check(absf(fall[far]-mark)<1.1,"round falls %.1f m at %d m in %.2f s, HUD mark %.1f m"%[fall[far],far,s.life,mark])
-	check(fall[900.]>12.,"the drop is easy to see")
+	check(fall[900.]>10.,"the drop is easy to see")
 	for c in [["same course",Vector3(0,0,-600),Vector3(0,0,-200),Vector3.ZERO],["crossing",Vector3(0,30,-600),Vector3(210,0,0),Vector3.ZERO],["climbing away",Vector3(80,60,-800),Vector3(30,120,-190),Vector3.ZERO],["6 g turn",Vector3(-60,0,-500),Vector3(-60,0,-200),Vector3(60,0,0)],["head on",Vector3(20,0,-900),Vector3(0,0,220),Vector3.ZERO]]:
 		var share=volley(c[1],c[2],c[3])
 		check(share>.8,"lead mark hits, %s: %.0f%%"%[c[0],share*100.])

@@ -30,9 +30,11 @@ func lan_payload(id,raw):
 	return raw.slice(12)
 
 # Per jet: place, turn, speed, hp, score, visible, throttle, cooldown, ai, then switches (gear,
-# brake, airframe), four bytes of parts, flags with elevator, aileron, afterburner heat (plus 2 when
-# overheated), and the AI state with the decoy counters.
-const STRIDE=24
+# brake, bay doors, airframe), four bytes of parts, flags with elevator, aileron with nozzles, afterburner heat
+# (plus 2 when overheated), the AI state with the decoy counters, the kit and one bit per loaded station.
+const STRIDE=26
+const SHOT=8 # Place, velocity, number, then weapon, station, owner and whether it is after this guest
+const SHOTS=10
 var g
 var server=false
 var online=false
@@ -58,8 +60,9 @@ var host_clock_offset=INF
 var incoming=-1
 var state={}
 var remote=[]
-var visuals=[]
+var tracers={} # Copies of the host's shots, by number. Negative numbers are this guest's own shells.
 var input=[0.,0.,0.]
+var repeat=[0,0,0] # Packets that still say again that a missile or decoy was released
 var last=0.
 var elapsed=0.
 var frames=0
@@ -133,8 +136,9 @@ func enter(host):
 	started=true
 	status="HOSTING" if host else "CONNECTING"
 	g.safe=false
-	g.player.tune=g.Jet.DEFAULT.duplicate()
+	g.player.tune=g.player.frame.numbers()
 	g.free_flight=false
+	g.end_battle()
 	waiting=host and g.panel.visible
 	if host:
 		if not waiting: g.host_sams=g.sams
@@ -169,6 +173,7 @@ func disconnected(id):
 	j.set_meta("ai",true)
 	j.instructor=true
 	j.manual=Vector3.ZERO
+	j.take_switches(0)
 	j.callsign="VIPER "+str(g.actors.find(j))
 	if not g.host_ai: g.apply_rules()
 	slots.erase(id)
@@ -192,7 +197,7 @@ func attach(id):
 	g.arena.revive(j)
 	if waiting: j.freeze=true
 	elif not is_instance_valid(g.arena.selected) or not g.arena.selected.visible: g.arena.cycle()
-	slots[id]={"jet":j,"seen":elapsed,"seq":-1,"weapon":0,"target":0,"lock":0.,"ammo":g.arena.loadout(j),"cool":0.,"decoys":[10,10],"signal":[0.,0.],"input":Vector3.ZERO,"fire":false,"request":[0,0],"deaths":j.deaths}
+	slots[id]={"jet":j,"seen":elapsed,"seq":-1,"weapon":0,"target":0,"lock":0.,"cool":0.,"signal":[0.,0.],"input":Vector3.ZERO,"fire":false,"request":[0,0],"deaths":j.deaths}
 	joined=true
 	g.pilots.sync_at=0
 func send_to(id,op,v):
@@ -272,6 +277,7 @@ func receive(id,op,v):
 		j.limiter=bool(bits&1)
 		j.gear=bool(bits&2)
 		j.brake=bool(bits&4)
+		j.take_switches((bits>>3)&255)
 		var k=clampi(int(v[8]),0,3)
 		if k!=d.weapon or d.target!=int(v[9]): d.lock=0.
 		d.weapon=k
@@ -285,7 +291,7 @@ func receive(id,op,v):
 func outdated(id):
 	g.pilots.send(id,33,g.pilots.encode_text("Host has a newer Air build. Update to join."))
 	pending[id]=mini(pending[id],Time.get_ticks_msec()+1200) if pending[id]>Time.get_ticks_msec()+1200 else pending[id]
-func guest_aim(j,target,kind): return g.arena.Shot.assist(j,target) if kind==0 else -j.basis.z
+func guest_aim(j,kind): return null if kind==0 else -j.basis.z
 # Tell one guest that its shot landed. Reliable and only for the shooter.
 func tell_hit(shooter,victim,part,big):
 	for id in slots:
@@ -295,8 +301,8 @@ func tell_seeker(jet,what):
 	for id in slots:
 		if slots[id].jet==jet: g.pilots.send(id,39,[what])
 func drop_decoy(d,i):
-	if d.decoys[i]<=0 or d.signal[i]>0. or not d.jet.visible: return
-	d.decoys[i]-=1
+	if d.jet.stores.decoys[i]<=0 or d.signal[i]>0. or not d.jet.visible: return
+	d.jet.stores.decoys[i]-=1
 	d.signal[i]=g.arena.Seekers.WAIT-.1 # A little slack for uneven input arrival
 	g.arena.seekers.pop(d.jet,i)
 func tick_guest(d,dt):
@@ -304,8 +310,6 @@ func tick_guest(d,dt):
 	var a=g.arena
 	if j.deaths!=d.deaths:
 		d.deaths=j.deaths
-		d.ammo=g.arena.loadout(j)
-		d.decoys=[10,10]
 		d.lock=0.
 	if not j.visible: return
 	d.cool=maxf(0.,d.cool-dt)
@@ -313,25 +317,32 @@ func tick_guest(d,dt):
 	var all=g.actors+a.sites
 	var target=all[d.target] if d.target>=0 and d.target<all.size() else null
 	var k=d.weapon
-	var dir=guest_aim(j,target,k)
-	var good=target is RigidBody3D and target!=j and target.visible and j.position.distance_to(target.position)<a.REACH[k] and dir.dot(j.position.direction_to(target.position))>.87
-	if k==1: good=good and g.weather.bank(j.position,g.scenario)<.7
-	d.lock=minf(d.lock+dt,a.LOCK[k]) if good else 0.
-	if d.fire and d.cool<=0 and d.ammo[k]>0 and (k in [0,3] or (good and d.lock>=a.LOCK[k])):
-		a.launch(j,k,target,dir)
-		d.cool=a.DELAY[k]
-		d.ammo[k]-=1
+	var good=k in [1,2] and a.why(j,k,target)==""
+	var need=a.lock_time(j,k)
+	d.lock=minf(d.lock+dt,need) if good else 0.
+	if d.fire and d.cool<=0 and (k in [0,3] or (good and d.lock>=need)) and a.shoot(j,k,target,guest_aim(j,k)):
+		d.cool=a.pause(j,k)
 		d.lock=0.
 		remote_fire+=1
 	d.fire=false
 func wire(j):
 	var b=j.hull.pack()
-	return PackedFloat32Array([int(j.gear)|(int(j.brake)<<1)|(j.frame_id<<2),b[0]|(b[1]<<8),b[2]|(b[3]<<8),b[4]|((roundi(j.surfaces.x*127.)+128)<<8),roundi(j.surfaces.z*127.),j.heat+(2. if j.cooked else 0.),Codec.mind(j)])
+	return PackedFloat32Array([int(j.gear)|(int(j.brake)<<1)|(int(doors_open(j))<<2)|(j.frame_id<<3),b[0]|(b[1]<<8),b[2]|(b[3]<<8),b[4]|((roundi(j.surfaces.x*127.)+128)<<8),(roundi(j.surfaces.z*127.)+128)|(Codec.nozzles(j)<<8),j.heat+(2. if j.cooked else 0.),Codec.mind(j),j.stores.kit,j.stores.loaded])
+func doors_open(j): return Codec.doors(j)
 # Condition and airframe as the host sees them. The skin notices missing parts by itself.
 func unwire(j,v,at,own):
 	var bits=int(v[at])
-	var id=mini(bits>>2,g.Jet.FRAMES.size()-1)
+	var id=mini(bits>>3,g.Jet.FRAMES.size()-1)
 	if id!=j.frame_id: g.refit(j,id)
+	var kit=j.stores.clean(j.frame,int(v[at+7]))
+	if kit!=j.stores.kit:
+		j.stores.fit(j.frame,j.hull,kit)
+		j.skin.hang()
+	var before=j.stores.counts()
+	j.stores.loaded=int(v[at+8])&((1<<j.stores.rack.size())-1)
+	if bits&4: j.stores.bay_open=.12
+	for i in [1,2]:
+		if own and joined and j.stores.count(i)<before[i] and not j.hull.crippled(): g.arena.say(j.stores.missile(i).title+"   /   LAUNCHED")
 	var e=int(v[at+3])
 	j.hull.unpack(PackedByteArray([int(v[at+1])&255,int(v[at+1])>>8,int(v[at+2])&255,int(v[at+2])>>8,e&255]),0)
 	if own:
@@ -347,7 +358,8 @@ func unwire(j,v,at,own):
 	j.set_meta("spent",was)
 	j.gear=bool(bits&1)
 	j.brake=bool(bits&2)
-	j.surfaces=Vector3(((e>>8)-128)/127.,0.,v[at+4]/127.)
+	j.surfaces=Vector3(((e>>8)-128)/127.,0.,((int(v[at+4])&255)-128)/127.)
+	j.nozzle=Codec.read_nozzles(int(v[at+4])>>8)
 # The host decides overheating. Both ends run the same rule, so this only trims small drift. Near
 # the switching points the guest is simply ahead of the host, and is left alone.
 func adopt_heat(j,heat,cooked):
@@ -361,9 +373,10 @@ func snapshot(id):
 		if shot.target==d.jet and shot.kind in [1,2]:
 			threat+=shot.kind
 			break
-	var shots=mini(10,a.shots.size())
+	var list=nearest_shots(d.jet,a.shots.duplicate(),SHOTS)
+	var shots=list.size()
 	var v=PackedFloat32Array([frames,-1. if waiting else g.scenario,g.duration,g.actors.find(d.jet),g.actors.size(),d.lock,float(threat),shots])
-	v.append_array(PackedFloat32Array(d.ammo+d.decoys))
+	v.append_array(PackedFloat32Array([d.jet.stores.rounds[0],strain(d.jet),d.jet.stores.rounds[1],0.]+d.jet.stores.decoys))
 	v.append(d.seq)
 	for t in a.sites: v.append(t.get_meta("hp"))
 	for j in g.actors:
@@ -372,11 +385,23 @@ func snapshot(id):
 		var u=j.linear_velocity
 		v.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,u.x,u.y,u.z,j.hp,j.kills,j.deaths,float(j.visible),j.demand(),a.cooldown.get(j,0.),float(j.get_meta("ai",false))])+wire(j))
 	for i in shots:
-		var s=a.shots[i]
+		var s=list[i]
 		var p=s.node.position
-		v.append_array(PackedFloat32Array([p.x,p.y,p.z,s.kind]))
+		var who=g.actors.find(s.owner)
+		v.append_array(PackedFloat32Array([p.x,p.y,p.z,s.v.x,s.v.y,s.v.z,s.id&65535,s.w|(maxi(0,s.station)<<4)|((who if who>=0 else 15)<<8)|(int(s.target==d.jet)<<12)]))
 	if relay: v.append_array(PackedFloat32Array([d.weapon,d.target]))
 	send_to(id,7,v)
+# What matters most to this pilot: missiles after them, then other missiles and bombs, then shells.
+func nearest_shots(j,list,limit):
+	if list.size()<=limit: return list
+	var weight=func(s): return j.position.distance_squared_to(s.node.position)*(1. if s.kind==0 else .01)*(0. if s.target==j and s.kind!=0 else 1.)
+	list.sort_custom(func(x,y): return weight.call(x)<weight.call(y))
+	list.resize(limit)
+	return list
+# How far the most urgent missile's resistance is used up, 0 to 255.
+func strain(j):
+	var t=g.arena.seekers.threat(j,g.arena.shots)
+	return roundi(t.share*255.) if t else 0
 # How far to carry a snapshot forward before it is drawn.
 func snapshot_age(v):
 	var echo=int(v[14])
@@ -391,7 +416,7 @@ func apply_snapshot(v):
 	var count=int(v[4])
 	var seat=int(v[3])
 	var shots=int(v[7])
-	if count<2 or count>12 or seat<=0 or seat>=count or shots<0 or shots>10 or v.size()!=18+STRIDE*count+4*shots+(2 if relay else 0): return
+	if count<2 or count>12 or seat<=0 or seat>=count or shots<0 or shots>SHOTS or v.size()!=18+STRIDE*count+SHOT*shots+(2 if relay else 0): return
 	incoming=v[0]
 	last=elapsed
 	var a=g.arena
@@ -412,15 +437,12 @@ func apply_snapshot(v):
 	if was_waiting and not waiting and g.panel.visible: g.toggle()
 	g.duration=v[2]
 	a.ended=g.scenario>=g.duration
-	if not is_instance_valid(a.selected) or not a.selected.visible: a.cycle()
-	a.lock=minf(v[5],a.LOCK[a.weapon]) if not relay or (int(v[-2])==a.weapon and int(v[-1])==(g.actors+a.sites).find(a.selected)) else 0.
+	a.keep_target()
+	a.lock=minf(v[5],a.lock_time(g.player,a.weapon)) if not relay or (int(v[-2])==a.weapon and int(v[-1])==(g.actors+a.sites).find(a.selected)) else 0.
 	a.enemy_lock=int(v[6])>>2
 	a.targeted=a.enemy_lock>0
-	a.missile_type=int(v[6])%4
-	a.danger=a.missile_type>0
-	for i in 4:
-		if not initial and a.ammo[i]>int(v[8+i]) and i in [1,2]: a.say(a.LABEL[i]+"   /   LAUNCHED")
-		a.ammo[i]=int(v[8+i])
+	g.player.stores.rounds=[int(v[8]),int(v[10])]
+	meter=v[9]/255.
 	for i in 2: a.decoys[i]=int(v[12+i])
 	for i in 3:
 		var site=a.sites[i]
@@ -463,12 +485,102 @@ func apply_snapshot(v):
 		j.visible=alive
 		if waiting: j.freeze=true
 		offset+=STRIDE
-	while visuals.size()<shots: visuals.append(a.bolt(Vector3.ZERO,Vector3.FORWARD,0))
-	for i in visuals.size():
-		visuals[i].visible=i<shots
-		if i<shots:
-			visuals[i].position=Vector3(v[offset],v[offset+1],v[offset+2])
-			offset+=4
+	if room: return
+	var list=[]
+	for i in shots:
+		var bits=int(v[offset+7])
+		list.append([int(v[offset+6]),bits&15,(bits>>8)&15,Vector3(v[offset],v[offset+1],v[offset+2]),Vector3(v[offset+3],v[offset+4],v[offset+5]),(bits>>4)&15,bool(bits&4096)])
+		offset+=SHOT
+	take_shots(list,age)
+var meter=0.
+# The host's shots, seen by a guest. A missile starts on the very station it left and then follows
+# the host. Smoke, flame and turning are drawn here and never sent.
+func take_shots(list,ahead):
+	var a=g.arena
+	var seen={}
+	for s in list:
+		seen[s[0]]=true
+		var pos=s[3]+s[4]*ahead
+		if not tracers.has(s[0]): tracers[s[0]]=track(s,pos)
+		var t=tracers[s[0]]
+		t.v=s[4]
+		t.goal=pos
+		t.target=g.player if s[6] else null
+	for key in tracers.keys():
+		if key<0 or seen.has(key): continue
+		if tracers[key].kind!=0: land(tracers[key])
+		tracers[key].node.queue_free()
+		tracers.erase(key)
+func track(s,pos):
+	var a=g.arena
+	var m=a.Arsenal.get_one(s[1])
+	var id=s[1] if m else 0
+	var owner=g.actors[s[2]] if s[2]<g.actors.size() else null
+	var gun=owner.stores.gun(s[5]&1) if owner and not m else null
+	if not m and not gun: gun=a.Arsenal.SPARE_GUN
+	if m and m.seeks() and owner: owner.stores.reveal()
+	var out={"node":null,"gun":gun,"v":s[4],"kind":a.Arsenal.slot(id),"m":m,"life":0.,"trail":0.,"goal":pos,"drop":0.,"press":0.,"target":null,"owner":owner}
+	if m and owner and s[5]<owner.frame.stations.size() and id==owner.stores.rack[s[5]] and owner.position.distance_to(pos)<220.:
+		var turn=owner.basis.orthonormalized()
+		out.node=a.bolt(owner.position+turn*owner.frame.stations[s[5]].at,s[4],id,false,turn)
+		out.drop=a.drop_time(m,owner,s[5])
+	else: out.node=a.bolt(pos,s[4],id,false,null,gun,m!=null or s[0]%gun.tracer_every==0)
+	if m:
+		if out.drop<=0.: a.ignite(out.node,m)
+		if owner!=g.player: a.launch_sound(owner,pos,out.drop>0.,m)
+	return out
+# A missile or bomb left the host's list. It went off only if something was there to hit.
+func land(s):
+	var a=g.arena
+	var at=s.node.position
+	var low=at.y-g.terrain.ground(at.x,at.z)<45.
+	if not low and s.m.blast<100. and not g.actors.any(func(j): return (j.visible or g.arena.cooldown.has(j)) and j.position.distance_to(at)<110.): return
+	a.fx.explode(at,20. if s.m.blast>100. else 9.)
+	g.audio.at("ground" if low or s.m.blast>100. else "burst",at)
+func move_tracers(dt):
+	var a=g.arena
+	for key in tracers.keys():
+		var s=tracers[key]
+		var node=s.node
+		s.life+=dt
+		if s.kind==0 or (s.m and s.m.burn<=0.): s.v.y-=dt*(a.Shot.FALL if s.kind==0 else a.TUNE.bomb_gravity)
+		var from=node.position
+		node.position+=s.v*dt
+		if key>=0:
+			s.goal+=s.v*dt
+			node.position=node.position.lerp(s.goal,.25)
+			if s.kind==0: a.point(node,s.v)
+			else:
+				a.swing(node,s.v,dt,s.life<s.drop and s.m.burn>0.)
+				if s.life>=s.drop:
+					if not node.has_meta("lit"):
+						a.ignite(node,s.m)
+						a.launch_sound(s.owner,node.position,false,s.m)
+					a.smoke_line(from,s.v,s.m,s.life-s.drop)
+			continue
+		var done=s.life>s.gun.life or node.position.y<=g.terrain.ground(node.position.x,node.position.z)
+		for j in g.actors:
+			if done or j==g.player or not j.visible: continue
+			if from.distance_squared_to(j.position)>40000.: continue
+			var inv=j.transform.affine_inverse()
+			done=a.Shot.strike(j.frame.boxes,inv*(from+j.linear_velocity*dt),inv*node.position,2.6)>=0
+		if done:
+			if s.life<=s.gun.life: strike(node.position,s)
+			node.queue_free()
+			tracers.erase(key)
+# The guest's own shells burst where it saw them land. The host alone decides the damage.
+func strike(at,s):
+	for j in g.actors:
+		if j!=g.player and j.visible and j.position.distance_squared_to(at)<1600.:
+			g.arena.strike_mark(at,j.linear_velocity,s.gun,true)
+			return
+	g.arena.strike_mark(Vector3(at.x,maxf(at.y,g.terrain.ground(at.x,at.z)),at.z),Vector3.ZERO,s.gun,false)
+# The missile warning of a guest: its own copies of the missiles and the host's meter.
+func watch():
+	var a=g.arena
+	var t=a.seekers.threat(g.player,tracers.values()) if g.player.visible else null
+	if t: t.share=meter
+	a.alarm(t)
 # Remote jets do not run physics here. Fill in the few values that sound, effects and the HUD read.
 func drift(j,dt):
 	var v=j.linear_velocity
@@ -482,6 +594,7 @@ func drift(j,dt):
 	j.previous_velocity=v
 	j.gs=(j.accel+Vector3.UP*9.81).dot(j.basis.y)/9.81
 	j.set_meta("damp",g.weather.bank(j.position,g.scenario))
+	j.stores.doors(dt)
 	g.arena.glow(j)
 func place(j,p,q,u):
 	j.position=p
@@ -501,18 +614,29 @@ func observe(j,p,q,u,_age): state[j]=[p,q,u]
 func request(what):
 	var a=g.arena
 	match what:
-		"weapon","target": a.handle(what)
+		"weapon","target","guns": a.handle(what)
 		"fire":
-			if a.delay<=0. and (a.weapon not in [1,2] or a.seeker_reason()=="") and a.lock>=a.LOCK[a.weapon] and a.ammo[a.weapon]>0:
+			if a.weapon==0:
+				if not g.player.visible: return
+				for i in g.player.stores.picks():
+					if not g.player.stores.trigger(i): continue
+					input[0]=1.
+					g.audio.gun(g.player,g.player.stores.gun(i))
+			elif a.delay<=0. and (a.weapon not in [1,2] or a.seeker_reason()=="") and a.lock>=a.lock_time(g.player,a.weapon) and a.ammo[a.weapon]>0:
 				input[0]=1.
-				a.delay=a.DELAY[a.weapon]
-				g.audio.play_fx("gun" if a.weapon==0 else "launch")
+				if a.weapon!=3: repeat[0]=3
+				a.delay=a.pause(g.player,a.weapon)
+				fire_sound(g.player,a.weapon)
 		"flare","chaff":
 			var i=0 if what=="flare" else 1
 			if a.decoys[i]<=0 or a.signal_time[i]>0. or not g.player.visible: return
 			a.signal_time[i]=a.Seekers.WAIT
 			input[1+i]=1.
+			repeat[1+i]=3
 			a.spill(g.player,i)
+func fire_sound(p,k):
+	var a=g.arena
+	a.launch_sound(p,p.position,a.drop_time(p.stores.missile(k),p,p.stores.next(k))>0.,p.stores.missile(k))
 func tick(dt):
 	frames+=1
 	elapsed+=dt
@@ -529,6 +653,9 @@ func tick(dt):
 	else:
 		var p=g.player
 		var a=g.arena
+		move_tracers(dt)
+		watch()
+		p.stores.doors(dt)
 		a.update_alerts(dt)
 		a.delay=maxf(0.,a.delay-dt)
 		a.vis=g.weather.bank(p.position,g.scenario)
@@ -539,8 +666,13 @@ func tick(dt):
 			sent_ms[frames]=Time.get_ticks_msec()
 			if sent_ms.size()>80: sent_ms.erase(sent_ms.keys()[0])
 			var aim=p.aim if p.instructor else Vector3.ZERO
-			send_to(1,5,PackedFloat32Array([frames,aim.x,aim.y,aim.z,p.manual.x,p.manual.y,p.manual.z,p.throttle,a.weapon,t]+input+[float(int(p.limiter)|(int(p.gear)<<1)|(int(p.brake)<<2))]))
-			input=[0.,0.,0.]
+			send_to(1,5,PackedFloat32Array([frames,aim.x,aim.y,aim.z,p.manual.x,p.manual.y,p.manual.z,p.throttle,a.weapon,t]+input+[float(int(p.limiter)|(int(p.gear)<<1)|(int(p.brake)<<2)|(p.switches()<<3))]))
+			# Packets can get lost. A single press goes out four times, and the host's own pauses keep
+			# it from counting twice.
+			for i in 3:
+				input[i]=0.
+				if repeat[i]>0 and (i or a.weapon in [1,2]): input[i]=1.
+				repeat[i]=maxi(0,repeat[i]-1)
 		for j in state:
 			var s=state[j]
 			var dest=s[0]+s[2]*minf(elapsed-last,.14)

@@ -58,8 +58,8 @@ void fragment(){
 	col=mix(col,mix(horizon,glow,.25+.5*mu),1.-exp(-max(0.,low)));
 	// March only between the lowest base and the highest top.
 	float bottom=sky_shape.w-120.;
-	float top=sky_shape.z>0.?5050.:sky_shape.w+1350.;
-	if(sky_shape.y>0.)top=max(top,sky_shape.w+4000.);
+	float top=sky_shape.z>0.?max(5050.,sky_shape.w+1350.*sky_size.y):sky_shape.w+1350.*sky_size.y;
+	if(sky_shape.y>0.)top=max(top,sky_shape.w+4000.*sky_size.y);
 	float t0=0.;
 	float t1=min(dist,24500.);
 	if(abs(ray.y)>.0004){
@@ -87,7 +87,7 @@ void fragment(){
 				a=clamp(a-(1.-a)*worn*.9*(1.-smoothstep(3200.,5200.,r)),0.,1.);
 			}
 			if(a>.001){
-				float alpha=1.-exp(-a*len*.0052);
+				float alpha=1.-exp(-a*len*.0052*sky_size.z);
 				float tau=0.;
 				if(looks>0)tau+=sky_bank(p+sun*130.).x*.9;
 				if(looks>1)tau+=sky_bank(p+sun*420.).x*1.5;

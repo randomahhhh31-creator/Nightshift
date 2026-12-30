@@ -13,6 +13,7 @@ Retain all vendor license texts. Links point to the reviewed upstream revisions.
 - [PSX visuals](https://github.com/scolastico/psx_visuals_gd4/tree/9668c203f25f559ac36b6d0e468f4ed446ca4eee) Bayer dither subset only.
 - [Simplified flight sim](https://github.com/fbcosentino/godot-simplified-flightsim/tree/06cefe53b29e1e557530b277a1ad8c41dc915119) optional axis drag.
 - [FlightSim](https://github.com/vazgriz/FlightSim) F-15 and missile models, Ryan Vazquez.
+- Thirteen aircraft and ten weapon models under CC BY 4.0. Creators, links and changes are in ASSET_MANIFEST.md.
 - Engine-generated JPGs for the F-16 and SAM are derived from the corresponding models.
 
 ## Online rooms

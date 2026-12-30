@@ -58,18 +58,16 @@ func run():
 	for i in 40: await physics_frame
 	count=seen.get_meta("spent",[0,0])
 	var truth=on_host.get_meta("spent",[0,0])
-	if was.decoys!=[9,9] or one.arena.decoys!=[9,9]: return bad("decoy count %s %s"%[was.decoys,one.arena.decoys])
+	if on_host.stores.decoys!=[9,9] or one.arena.decoys!=[9,9]: return bad("decoy count %s %s"%[on_host.stores.decoys,one.arena.decoys])
 	if count[0]!=truth[0]&3 or count[1]!=truth[1]&3: return bad("decoys shown %s %s"%[count,truth])
 	print("PASS decoys used once and shown to the other guest")
 	# The other guest is told what its missile does, nobody else.
-	host.arena.seekers.dice.seed=5
 	for g in games: g.arena.notice=""
 	var two_host=host.actors.filter(func(j): return j.callsign=="Pilot2")[0]
 	on_host.position=two_host.position+Vector3(0,0,-1500)
 	host.arena.launch(two_host,2,on_host,Vector3.FORWARD)
 	var shot=host.arena.shots.back()
-	shot.mark=on_host
-	host.arena.seekers.tell(shot,host.arena.seekers.FOOLED)
+	host.arena.seekers.beat(shot,host.arena.seekers.DECOYED,on_host.position)
 	for i in 30: await physics_frame
 	if not one.arena.notice.contains("DECOYED") or not two.arena.notice.begins_with("YOUR MISSILE") or host.arena.notice.contains("DECOYED"): return bad("messages '%s' '%s' '%s'"%[one.arena.notice,two.arena.notice,host.arena.notice])
 	print("PASS missile messages reach the shooter and the target only")

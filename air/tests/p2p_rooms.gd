@@ -108,7 +108,7 @@ func run():
 	for k in range(2,games.size()): games[k].pilot.heading=PI*.5
 	host.pilot.heading=0.
 	host.pilot.tilt=0.
-	var ammo=jet.frame.rounds
+	var ammo=jet.stores.room(0)
 	var full=ammo
 	var down=await until(func():
 		var a=shooter.arena
@@ -118,7 +118,7 @@ func run():
 		shooter.pilot.align_to(shooter.player.position.direction_to(a.lead_point()))
 		shooter.action("fire")
 		return victim.deaths>0,900)
-	ammo=seat[0].ammo[0]
+	ammo=jet.stores.count(0)
 	if not down: return fail("cannon, hp %.0f ammo %d"%[victim.hp,ammo])
 	if not await until(func(): return shooter.player.kills==1 and shooter.actors[0].deaths==1,120): return fail("score")
 	print("cannon kill after ",full-ammo," rounds of ",full)
@@ -128,7 +128,8 @@ func run():
 	host.arena.revive(victim)
 	victim.position=jet.position+Vector3(0,30,-1600)
 	victim.hp=60. # A Raven at full health can survive a glancing warhead
-	seat[0].ammo=[640,8,6,8]
+	jet.stores.refill()
+	var racks=jet.stores.count(2)
 	for i in 40: await physics_frame
 	shooter.arena.weapon=2
 	shooter.arena.selected=shooter.actors[0]
@@ -141,8 +142,8 @@ func run():
 		return false,400)
 	if not launched: return fail("lock %.2f"%shooter.arena.lock)
 	shooter.action("flare")
-	if not await until(func(): return seat[0].ammo[2]==5 and seat[0].decoys[0]==9,120): return fail("missile %s %s"%[seat[0].ammo,seat[0].decoys])
-	if not await until(func(): return shooter.arena.ammo[2]==5 and shooter.arena.decoys[0]==9,60): return fail("ammo")
+	if not await until(func(): return jet.stores.count(2)==racks-1 and jet.stores.decoys[0]==9,120): return fail("missile %s %s"%[jet.stores.counts(),jet.stores.decoys])
+	if not await until(func(): return shooter.arena.ammo[2]==racks-1 and shooter.player.stores.loaded==jet.stores.loaded and shooter.arena.decoys[0]==9,60): return fail("ammo")
 	if not await until(func(): return victim.deaths==2,900): return fail("intercept")
 	for g in games:
 		if g.pilots.history.size()!=guests: return fail("chat %s"%[g.pilots.history])

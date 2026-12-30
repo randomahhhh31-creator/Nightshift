@@ -1,0 +1,89 @@
+[gd_resource type="Resource" load_steps=12 format=3]
+[ext_resource type="Script" path="res://flight/airframe.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/falchion.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/falchion_far.glb" id="3"]
+[ext_resource type="Script" path="res://flight/station.gd" id="4"]
+[ext_resource type="Resource" path="res://combat/guns/cannon_30.tres" id="g1"]
+[sub_resource type="Resource" id="s0"]
+script=ExtResource("4")
+at=Vector3(-4.3, -1.1, 1.76)
+holds=1
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s1"]
+script=ExtResource("4")
+at=Vector3(4.3, -1.1, 1.76)
+holds=1
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s2"]
+script=ExtResource("4")
+at=Vector3(-3.4, -1.1, 1.17)
+holds=5
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s3"]
+script=ExtResource("4")
+at=Vector3(3.4, -1.1, 1.17)
+holds=5
+usual=1
+drop=0.36
+[sub_resource type="Resource" id="s4"]
+script=ExtResource("4")
+at=Vector3(-2.5, -1.12, 0.54)
+holds=7
+usual=2
+drop=0.36
+[sub_resource type="Resource" id="s5"]
+script=ExtResource("4")
+at=Vector3(2.5, -1.12, 0.54)
+holds=7
+usual=2
+drop=0.36
+[resource]
+script=ExtResource("1")
+title="FALCHION"
+role="DOGFIGHTER"
+brief="Superb nose authority and a hard-hitting cannon. Its afterburner overheats quickly."
+model=ExtResource("2")
+far_model=ExtResource("3")
+tint=Color(0.43, 0.43, 0.43, 1)
+era=3
+engine_name="TWIN TURBOFAN"
+mass=13400.0
+inertia=Vector3(134100, 155500, 31700)
+area=39.5
+span=11.4
+chord=3.9
+lift=4.6
+lift_max=1.72
+stall=28.0
+drag=0.0242
+induced=0.096
+wave=1.15
+thrust=97500.0
+spool_up=2.8
+spool_down=4.0
+nozzles=Array[Vector3]([Vector3(-1.05, -0.72, 5.2), Vector3(1.05, -0.72, 5.2)])
+afterburner=2.07
+burner_time=11.0
+burner_cool=22.0
+max_g=9.0
+response=5.3
+roll_rate=3.0
+wheels=Array[Vector3]([Vector3(0, -2.34, -5.42), Vector3(-1.82, -2.34, 0.9), Vector3(1.82, -2.34, 0.9)])
+armor=1.02
+boxes=Array[AABB]([AABB(-1.26, -1.62, -10.43, 2.52, 2.25, 12.49), AABB(-5.7, -0.62, -1.35, 4, 0.23, 4.92), AABB(1.7, -0.62, -1.35, 4, 0.23, 4.92), AABB(-3.85, -0.57, 3.6, 2.13, 0.2, 3.43), AABB(1.72, -0.57, 3.6, 2.13, 0.2, 3.43), AABB(-1.93, -0.47, -0.52, 3.86, 2.79, 6.31), AABB(-1.78, -1.43, 1.31, 3.56, 1.29, 4.32), AABB(-1.01, -1.3, -5.58, 2.02, 1.59, 2.4)])
+stations=Array[ExtResource("4")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5")])
+weapons=PackedInt32Array(6, 4, 7, 8, 9, 3, 11)
+flares=12
+chaff=10
+radar_sign=1.0
+heat_sign=1.2
+engine_pitch=1.04
+cannon=ExtResource("g1")
+cannon_at=Array[Vector3]([Vector3(-1, 0.1, -4.5)])
+cannon_rounds=200
+dash=1.92
+dash_low=1.20
+cruise=1.05

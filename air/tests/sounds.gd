@@ -33,6 +33,12 @@ func run():
 	check(used()[0].global_position.is_equal_approx(ear+Vector3(100,0,0)),"it comes from where it happened")
 	r.at("kill",ear+Vector3(-190,0,0))
 	check(used().size()==2,"another explosion elsewhere is heard too")
+	for f in g.Jet.FRAMES:
+		if not [f.gun,f.cannon].all(func(x): return x==null or r.FX.has(r.GUNS[x.sound])) or r.engine_of(f)!=("prop" if f.propeller else ("turbojet" if f.era in [1,2] else "fan")): check(false,f.title+" has an engine and a gun sound")
+	check(r.ENGINES.size()==3 and range(3).all(func(i): return r.ENGINES.values()[i].get_length()>1.),"three engine recordings")
+	fresh()
+	for id in 4: r.at(["launch","launch_big","rocket","rotary"][id],ear+Vector3(0,0,-90.-id*45.))
+	check(used().size()==4,"launches and rotary guns are heard from where they are")
 	var takes={}
 	var before=null
 	var repeats=0
@@ -63,4 +69,65 @@ func run():
 	var boom=used()[0]
 	for i in 100: r.place("gun",ear,.5,1.)
 	check(boom.stream in r.FX.kill,"a burst of gunfire does not cut off an explosion")
+	# Every danger has its own tone, and none of them runs in the menu.
+	var a=g.arena
+	var j=g.player
+	g.panel.visible=false
+	a.weapon=0
+	a.danger=false
+	a.targeted=false
+	check(r.tones(j).is_empty(),"quiet without a lock or a danger")
+	var heard_as={}
+	for c in [["heat lock",false,true,0,1],["radar lock",false,true,0,2],["heat missile",true,true,1,1],["radar missile",true,true,2,2]]:
+		a.danger=c[1]
+		a.targeted=c[2]
+		a.missile_type=c[3]
+		a.enemy_lock=c[4]
+		var t=r.tones(j)
+		heard_as[c[0]]=[t.keys()[0],t.values()[0][1]] if t.size()==1 else null
+	print("INFO ",heard_as)
+	check(not heard_as.values().has(null) and heard_as.values().all(func(x): return heard_as.values().count(x)==1),"four dangers, four different tones")
+	a.danger=false
+	a.targeted=false
+	var foe=g.actors[1]
+	for x in [j,foe]: x.freeze=true
+	j.position=Vector3(0,3000,0)
+	foe.position=Vector3(0,3000,-1500)
+	a.selected=foe
+	a.weapon=1
+	var growl=[]
+	for share in [0.,.5,1.]:
+		a.lock=share*a.lock_time(j,1)
+		growl.append(r.tones(j).growl[1])
+	check(a.seeker_reason()=="" and growl[0]<growl[1] and growl[2]>growl[1]*1.4,"the seeker growl rises to a high note when it locks %s"%[growl])
+	g.panel.visible=true
+	check(r.tones(j).is_empty(),"silent in the menu")
+	g.panel.visible=false
+	# The voice speaks when the path meets the ground, level flight above it stays quiet.
+	j.position=Vector3(0,g.terrain.ground(0,0)+700.,0)
+	j.linear_velocity=Vector3(0,-160,-160)
+	check(a.ground_ahead(j),"pull up in a dive at the ground")
+	j.position.y=4500.
+	j.linear_velocity=Vector3(0,0,-220)
+	check(not a.ground_ahead(j),"no pull up high above it")
+	check(r.FX.pull_up.get_length()>1.5 and r.TONES.values().all(func(s): return s.get_length()>.3),"recordings are there")
+	# Voice only where the real aircraft has one. Propellers say nothing at all.
+	var voices=g.Jet.FRAMES.filter(func(f): return f.voice).map(func(f): return f.title)
+	check(voices==["RAVEN","SPECTRE","SHRIKE"] and g.Jet.FRAMES.all(func(f): return not f.voice or f.era>=3),"voice warning on %s"%[voices])
+	# Loud enough where small speakers can play it: the share of each tone above about 300 Hz.
+	for key in ["growl","heat_on_you"]:
+		var data=r.TONES[key].duplicate()
+		var pb=data.instantiate_playback()
+		pb.start(0.)
+		var low=0.
+		var body=0.
+		var all=0.
+		var rate=AudioServer.get_mix_rate()
+		var x=PackedFloat32Array()
+		while x.size()<int(rate*.9): for v in pb.mix_audio(1.,2048): x.append((v.x+v.y)*.5)
+		for v in x:
+			low+=(v-low)*(1.-exp(-TAU*300./rate))
+			body+=(v-low)*(v-low)
+			all+=v*v
+		check(sqrt(body/x.size())>.12 and body/all>.6,"%s: %.2f loud above 300 Hz, %d%% of it"%[key,sqrt(body/x.size()),100.*body/all])
 	quit(0 if ok else 1)

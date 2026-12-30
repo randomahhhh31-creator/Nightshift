@@ -221,11 +221,13 @@ func _notification(what):
 		touch.clear()
 		if mode=="race" and not link.active: mode="paused"
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if social.board.cloud.panel or social.board.shown or front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
+		if link.asking(): link.dismiss()
+		elif social.board.cloud.panel or social.board.shown or front.settings or touch.editing or link.panel or link.active or (credits and credits.visible): touch.key(self,KEY_ESCAPE)
 		elif mode in ["paused","race"]: touch.key(self,KEY_P)
 		elif mode!="menu": menu()
 		else: get_tree().quit()
 func _input(e):
+	if link.asking(): return # The notice comes first. Nothing behind it may react.
 	if pad.event(self,e):
 		get_viewport().set_input_as_handled()
 		return

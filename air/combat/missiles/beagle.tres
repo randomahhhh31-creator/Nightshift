@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://combat/missile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/beagle.glb" id="2"]
+[resource]
+script=ExtResource("1")
+model=ExtResource("2")
+title="BEAGLE"
+era="EARLY RADAR"
+brief="Rides your radar beam. Keep your nose on the target until it hits."
+good="Biggest warhead of any missile"
+bad="You must keep pointing at the target, chaff works well"
+slot=2
+guidance=1
+launch=1
+acceleration=370.0
+top_speed=720.0
+burn=2.6
+turn=0.75
+reach=6000.0
+nearest=700.0
+lock=1.5
+cone=24.0
+view=45.0
+life=13.0
+damage=135.0
+delay=1.4
+grip=0.8
+window=Vector2(1.0, 3.4)
+smoke=1.4

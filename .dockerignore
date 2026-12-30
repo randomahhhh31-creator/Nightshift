@@ -74,3 +74,11 @@ air/vendor/*
 !air/vendor/*.txt
 !air/assets/*.ttf
 !air/assets/world/
+!air/assets/engines/
+!air/assets/warn/
+!air/assets/weapons/
+!air/combat/guns/*.tres
+!air/combat/missiles/*.tres
+
+!air/tuning/*.gd
+!air/tuning/*.tres
